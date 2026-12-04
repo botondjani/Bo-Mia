@@ -15,8 +15,14 @@ import app.tend.core.Budget
 import app.tend.core.Moods
 import app.tend.data.TendStore
 import app.tend.ui.CharacterPainter
+import app.tend.health.TaskSync
 
-/** 2x1: face, minutes left (or what earns them back), and how the companion is doing. */
+/** 2x2: this week's island, the week in a line (or what's growing now), and Start. */
+class TendWidgetGarden : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, force = true)
+}
+
+/** 2x1: Bo, minutes left (or what's growing), and Start. */
 class TendWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, force = true)
 }
@@ -51,7 +57,8 @@ object Widgets {
         val ids = { cls: Class<*> -> manager.getAppWidgetIds(ComponentName(context, cls)) }
         val wide = ids(TendWidget::class.java)
         val face = ids(TendWidgetFace::class.java)
-        if (wide.isEmpty() && face.isEmpty()) return
+        val garden = ids(TendWidgetGarden::class.java)
+        if (wide.isEmpty() && face.isEmpty() && garden.isEmpty()) return
 
         val store = TendStore(context)
         val cfg = store.config
@@ -62,7 +69,10 @@ object Widgets {
         val fresh = app.tend.data.Friends.unseen(context)
         // Evening (from the evening hour until 5:00): a dark card and a sleepy companion.
         // Cheap things only before the "has anything changed?" check: this runs on every store write.
-        val shown = listOf(store.avatar, mood, remaining, night, fresh?.id, store.worn, java.time.LocalTime.now().hour).joinToString("|")
+        // Phone down now: minutes to go (redrawn each minute the store is written).
+        val growing = TaskSync.focusSecondsLeft(store, System.currentTimeMillis())?.takeIf { it > 0 }?.let { ((it + 59) / 60).toInt() }
+        val plantCount = store.garden().size
+        val shown = listOf(store.avatar, mood, remaining, night, fresh?.id, store.worn, java.time.LocalTime.now().hour, growing, plantCount).joinToString("|")
         if (!force && shown == lastShown) return
         lastShown = shown
 
@@ -73,6 +83,10 @@ object Widgets {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         ) else PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val minutes = "${remaining.coerceAtLeast(0)}"
+        // Start: the phone goes down there and then, with the last length and seed.
+        val start = PendingIntent.getBroadcast(context, 31, Intent(context, app.tend.reminder.PlantNowReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val startText = tr("Start · ${store.focusTimerMinutes} min", "Indítás · ${store.focusTimerMinutes} p")
+        val species = store.focusSpecies
         val available = cfg.freeMinutes.coerceAtLeast(1)
 
         if (wide.isNotEmpty()) manager.updateAppWidget(wide, RemoteViews(context.packageName, R.layout.widget).apply {
@@ -81,7 +95,8 @@ object Widgets {
             setProgressBar(R.id.progress, 100, (remaining * 100 / available).coerceIn(0, 100), false)
                 setTextViewText(
                 R.id.status,
-                if (fresh != null) fresh.kind.received(fresh.name) + "!"
+                if (growing != null) tr("${species.title} growing · $growing min", "Nő: ${species.title.lowercase()} · $growing p")
+                else if (fresh != null) fresh.kind.received(fresh.name) + "!"
                 else if (remaining > 0) Moods.status(store.avatar.displayName, mood)
                 else tr("Fresh start tomorrow", "Holnap tiszta lappal"),
             )
@@ -91,7 +106,28 @@ object Widgets {
             setTextColor(R.id.status, if (night) NIGHT_TEXT else DAY_TEXT)
             setTextColor(R.id.caption, if (night) NIGHT_MUTED else DAY_MUTED)
             setTextViewText(R.id.caption, tr("min left", "perc maradt"))
+            setTextViewText(R.id.start, tr("Start", "Indítás"))
+            setViewVisibility(R.id.start, if (growing == null) android.view.View.VISIBLE else android.view.View.GONE)
+            setOnClickPendingIntent(R.id.start, start)
         })
+        if (garden.isNotEmpty()) {
+            val today = java.time.LocalDate.now()
+            val week = app.tend.core.Period.WEEK.range(today)
+            val plants = app.tend.core.Garden.between(store.garden(), week.start, week.endInclusive)
+            val s = app.tend.core.Garden.summary(plants)
+            manager.updateAppWidget(garden, RemoteViews(context.packageName, R.layout.widget_garden).apply {
+                setImageViewBitmap(R.id.island, app.tend.ui.gardenBitmap(context, plants, store.decor.sortedBy { it.ordinal }, today, 520))
+                setTextViewText(R.id.title, if (growing != null) tr("${species.title} is growing", "Nő: ${species.title.lowercase()}") else tr("This week: ${s.grown} plants", "A héten: ${s.grown} növény"))
+                setTextViewText(R.id.sub, if (growing != null) tr("$growing min to go", "még $growing perc") else tr("${app.tend.core.InsightsOf.hours(s.minutes)} phone down · ${remaining.coerceAtLeast(0)} min left", "${app.tend.core.InsightsOf.hours(s.minutes)} telefon nélkül · ${remaining.coerceAtLeast(0)} perc maradt"))
+                setTextViewText(R.id.start, startText)
+                setViewVisibility(R.id.start, if (growing == null) android.view.View.VISIBLE else android.view.View.GONE)
+                setOnClickPendingIntent(R.id.start, start)
+                setOnClickPendingIntent(R.id.root, open)
+                setInt(R.id.root, "setBackgroundResource", if (night) R.drawable.widget_bg_night else R.drawable.widget_bg)
+                setTextColor(R.id.title, if (night) NIGHT_TEXT else DAY_TEXT)
+                setTextColor(R.id.sub, if (night) NIGHT_MUTED else DAY_MUTED)
+            })
+        }
         if (face.isNotEmpty()) manager.updateAppWidget(face, RemoteViews(context.packageName, R.layout.widget_face).apply {
             // A friend did something: the companion lights up, and a badge says what.
             setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (fresh != null) app.tend.core.Mood.HAPPY else mood, 192, store.wornAccessories))

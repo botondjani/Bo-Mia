@@ -80,6 +80,9 @@ fun HomeScreen(
     onFixPermissions: () -> Unit,
     onStartFocus: (TaskDef) -> Unit,
     onOpenSettings: () -> Unit,
+    /** A day off from all rules (one day), and the rules' settings. */
+    onDayOff: () -> Unit = {},
+    onChangeRules: () -> Unit = {},
     /** The seeds to plant, the one chosen, and choosing one. */
     seeds: List<app.tend.core.Species> = listOf(app.tend.core.Species.DAISY),
     seed: app.tend.core.Species = app.tend.core.Species.DAISY,
@@ -164,7 +167,7 @@ fun HomeScreen(
     var widgetGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (widgetGuide) WidgetGuideDialog(avatar) { widgetGuide = false }
     var explain by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    if (explain) MinutesDialog(cfg, canClose = permissions.overlay) { explain = false }
+    if (explain) MinutesDialog(cfg, canClose = permissions.overlay, onDayOff = onDayOff, onChange = onChangeRules) { explain = false }
     val remaining = Budget.remainingMinutes(cfg, day)
     val context = androidx.compose.ui.platform.LocalContext.current
     Column(
@@ -174,6 +177,19 @@ fun HomeScreen(
     ) {
         TodayHeader(day.date, remaining to cfg.freeMinutes.coerceAtLeast(1), { explain = true }) {
             IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onOpenSettings)
+        }
+
+        // The rules in force today, in one line: a tap says them plainly, with a day off and a way to change them.
+        val ctxStore = androidx.compose.runtime.remember(day, pausedUntil) { app.tend.data.TendStore(context) }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(Brand.Card)
+                .tappable(label = tr("How tend protects you", "Így véd a tend")) { explain = true }.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TendIcons.Glyph("dial", 16.dp, tint = Brand.Moss)
+            Spacer(Modifier.width(8.dp))
+            Text(rulesLine(ctxStore), style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(16.dp))
         }
 
         // Bo speaks up only when it matters: minutes running low or gone, or back after a while.
@@ -302,19 +318,6 @@ fun HomeScreen(
 
         WeekGardenCard(garden, screenDays, appDays, onOpenGarden)
 
-        // Friends: who's at the fire, inviting, calling.
-        var friendsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        androidx.compose.runtime.LaunchedEffect(openFriends) { if (openFriends) { friendsOpen = true; onFriendsShown() } }
-        Notice(
-            "friends", tr("Friends", "Barátok"),
-            if (atFire.isNotEmpty()) tr("${atFire.size} at the fire now", "${atFire.size} barátod most a tűznél ül") else tr("Put your phones down together", "Tegyétek le együtt a telefont"),
-            { friendsOpen = true },
-        )
-        if (friendsOpen) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { friendsOpen = false }, containerColor = Brand.Sage, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.sheetBody()) {
-                FriendsCard({ friendsOpen = false; onOpenSettings() }, onFriendsChanged, openInvite)
-            }
-        }
 
     }
 }

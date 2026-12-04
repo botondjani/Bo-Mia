@@ -642,6 +642,7 @@ fun WidgetButton(avatar: Avatar, onAddWidget: () -> Boolean) {
 
 /** The home screen widgets (1x1 face, 2x1 with minutes). */
 enum class WidgetKind(val provider: Class<*>) {
+    GARDEN(app.tend.widget.TendWidgetGarden::class.java),
     FACE(app.tend.widget.TendWidgetFace::class.java),
     WIDE(app.tend.widget.TendWidget::class.java);
 

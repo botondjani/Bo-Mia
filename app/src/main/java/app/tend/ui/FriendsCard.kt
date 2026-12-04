@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
 import app.tend.data.Account
@@ -99,24 +101,34 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
         Friends.pendingCode(context)?.let { code -> Friends.setPendingCode(context, null); lookUp(code) }
     }
 
-    Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("FRIENDS", "BARÁTOK"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-            friends?.takeIf { it.isNotEmpty() }?.let { Text("${it.size}", style = MaterialTheme.typography.labelLarge, color = Brand.Moss) }
-        }
-        if (!signedIn) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+        if (!signedIn) Card {
             Text(
                 if (Friends.pendingCode(context) != null) tr("Someone invited you. Log in to accept.", "Valaki meghívott. Lépj be, hogy elfogadhasd.")
-                else tr("Add friends to put your phones down together. It needs an account (Settings → Account).", "Vegyél fel barátokat, és tegyétek le együtt a telefont. Fiók kell hozzá (Beállítások → Fiók)."),
+                else tr("Friends need an account, so you can find each other.", "A barátokhoz fiók kell, hogy megtaláljátok egymást."),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            ChipButton(tr("Log in", "Belépés"), onOpenSettings)
+            PrimaryButton(tr("Log in", "Belépés"), onOpenSettings)
         } else {
+            // What to do first, at the top: invite, or type the code someone sent.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton(tr("Invite a friend", "Meghívás"), { inviting = true }, modifier = Modifier.weight(1f))
+                SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f))
+            }
+        }
+        // What friends can do together, said once, plainly.
+        Card {
+            Text(tr("TOGETHER", "EGYÜTT"), style = MaterialTheme.typography.labelSmall)
+            Together("fire", tr("Call to the fire", "Hívás a tűzhöz"), tr("They get a note; put your phones down at the same time.", "Értesítést kap, és egyszerre teszitek le a telefont."))
+            Together("flower", tr("Visit their garden", "Kertlátogatás"), tr("See what grew for them this week.", "Megnézed, mi nőtt nála a héten."))
+            Together("heart", tr("A buddy", "Pajtás"), tr("Hears from tend if you turn Strict off, or go over 3 times in a week.", "Szólunk neki, ha kikapcsolod a Szigorút, vagy egy héten 3-szor túllépsz."))
+        }
+        if (signedIn) {
             val list = friends.orEmpty()
-            notes.forEach { n -> NoteRow(n) }
+            if (notes.isNotEmpty()) Card { notes.forEach { n -> NoteRow(n) } }
             // Asked to be someone's buddy: yes or no, right here.
             list.filter { it.buddyIn == "asked" }.forEach { f ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Sage).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         tr("${f.name} asks you to be their buddy: you'll hear from tend if they turn Strict off or go over their minutes 3 times in a week. Nothing else, and either of you can stop it any time.",
                             "${f.name} a pajtásának kér: szólunk neked, ha kikapcsolja a Szigorút, vagy egy héten háromszor túllépi a keretét. Mást nem, és bármelyikőtök bármikor kiléphet."),
@@ -128,15 +140,12 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                     }
                 }
             }
+            Text(if (list.isEmpty()) tr("YOUR FRIENDS", "A BARÁTAID") else tr("YOUR FRIENDS · ${list.size}", "A BARÁTAID · ${list.size}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             if (list.isEmpty()) Text(
-                if (offline) tr("Can't reach the server right now.", "Most nem érjük el a szervert.") else tr("No friends yet. Invite someone: when they accept, you can put your phones down together.", "Még nincs barátod. Hívj meg valakit: ha elfogadja, együtt tehetitek le a telefont."),
+                if (offline) tr("Can't reach the server right now.", "Most nem érjük el a szervert.") else tr("No friends yet. Invite someone: when they accept, they show up here.", "Még nincs barátod. Hívj meg valakit: ha elfogadja, itt jelenik meg."),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            // Many friends: five at a time.
-            var showAll by rememberSaveable { mutableStateOf(false) }
-            val sorted = list
-            val shown = if (showAll || sorted.size <= FRIENDS_SHOWN) sorted else sorted.take(FRIENDS_SHOWN)
-            shown.forEach { f ->
+            list.forEach { f ->
                 FriendRow(
                     f, onVisit = { visiting = f },
                     called = f.id in called,
@@ -151,38 +160,8 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                     onBlock = { blocking = f },
                 ) { removing = f }
             }
-            if (sorted.size > FRIENDS_SHOWN) Text(
-                if (showAll) tr("Show fewer", "Kevesebb") else tr("All ${sorted.size} friends", "Mind a ${sorted.size} barát"),
-                style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable { showAll = !showAll }.padding(vertical = 8.dp),
-            )
-            // What to do, as an even grid: inviting, and typing a code.
-            val actions = buildList {
-                add(Triple("friends", tr("Invite a friend", "Meghívás")) { inviting = true })
-                add(Triple("pen", tr("Enter a code", "Kód megadása")) { typing = true })
-            }
-            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                actions.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { (icon, label, go) ->
-                            // No friends yet: inviting is the one to do, filled.
-                            val main = list.isEmpty() && icon == "friends"
-                            Row(
-                                Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (main) Brand.Moss else Brand.Sage)
-                                    .tappable(onClick = go).padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                TendIcons.Glyph(icon, 18.dp, tint = if (main) Brand.OnMoss else Brand.Moss)
-                                Spacer(Modifier.width(8.dp))
-                                Text(label, style = MaterialTheme.typography.labelMedium, color = if (main) Brand.OnMoss else Brand.Moss, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            }
-                        }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
         }
-        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn) }
+        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
     }
 
     if (inviting) InviteDialog { inviting = false }
@@ -266,43 +245,82 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     }
 }
 
-/** Friends listed before "All N friends". */
-private const val FRIENDS_SHOWN = 5
 
+/** One thing friends can do together: an icon, what it is, what it does. */
 @Composable
-private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBuddy: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).tappable(onClick = onVisit).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    Face(f.companion, 40)
-    Spacer(Modifier.width(10.dp))
+private fun Together(icon: String, title: String, what: String) = Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+    TendIcons.Badge(icon, 36.dp)
+    Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-        Text(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        // At the fire now, a buddy, and how their garden is doing.
-        val now = System.currentTimeMillis()
-        val grown = app.tend.core.GardenShare.decode(f.garden).plants.count { it.grown }
-        val line = listOfNotNull(
-            tr("$grown plants", "$grown növény").takeIf { grown > 0 },
-            tr("At the fire", "A tűznél").takeIf { (f.focusUntil ?: 0) > now },
-            tr("Buddy", "Pajtás").takeIf { f.buddyOut == "yes" || f.buddyIn == "yes" },
-        ).joinToString(" · ")
-        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(what, style = MaterialTheme.typography.bodySmall)
     }
-    // One action up front: a call to the fire.
-    Text(
-        if (called) tr("Called", "Hívva") else tr("\uD83D\uDD25 Call", "🔥 Hívás"), style = MaterialTheme.typography.labelMedium,
-        color = if (called) Brand.Muted else Brand.Moss,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Sage)
-            .then(if (called) Modifier else Modifier.tappable(onClick = onCall)).padding(horizontal = 10.dp, vertical = 6.dp),
-    )
-    // The rarer things behind a small "more": a buddy, and removing (it asks first).
-    Box {
-        var more by remember { mutableStateOf(false) }
-        Text("\u22EE", style = MaterialTheme.typography.titleMedium, color = Brand.Muted,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).tappable { more = true }.semantics { contentDescription = tr("More", "Egyebek") }.padding(horizontal = 8.dp, vertical = 6.dp))
-        androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = Brand.Card) {
-            androidx.compose.material3.DropdownMenuItem(text = { Text(if (f.buddyOut != null || f.buddyIn == "yes") tr("Buddy", "Pajtás") else tr("Ask to be your buddy", "Pajtásnak kérem")) }, onClick = { more = false; onBuddy() })
-            androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Remove ${f.name}", "Eltávolítás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onRemove() })
-            androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Block ${f.name}", "Tiltás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onBlock() })
+}
+
+/** A friend: their face, how they're doing, and the two things to do with them; the rest behind ⋮. */
+@Composable
+private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBuddy: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Column(
+    Modifier.fillMaxWidth().surface(radius = 20.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Face(f.companion, 44)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            val now = System.currentTimeMillis()
+            val grown = app.tend.core.GardenShare.decode(f.garden).plants.count { it.grown }
+            val line = listOfNotNull(
+                tr("Phone down now", "Most leteszi a telefont").takeIf { (f.focusUntil ?: 0) > now },
+                tr("$grown plants", "$grown növény"),
+                tr("Your buddy", "Pajtás").takeIf { f.buddyOut == "yes" || f.buddyIn == "yes" },
+            ).joinToString(" · ")
+            Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        }
+        Box {
+            var more by remember { mutableStateOf(false) }
+            Box(Modifier.size(44.dp).clip(CircleShape).tappable(label = tr("More", "Egyebek")) { more = true }.semantics { contentDescription = tr("More", "Egyebek") }, contentAlignment = Alignment.Center) {
+                Text("\u22EE", style = MaterialTheme.typography.titleLarge, color = Brand.Muted)
+            }
+            androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = Brand.Card) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text(if (f.buddyOut != null || f.buddyIn == "yes") tr("Buddy", "Pajtás") else tr("Ask to be your buddy", "Pajtásnak kérem")) }, onClick = { more = false; onBuddy() })
+                androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Remove ${f.name}", "Eltávolítás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onRemove() })
+                androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Block ${f.name}", "Tiltás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onBlock() })
+            }
         }
     }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(if (called) Brand.Sage else Brand.Moss)
+                .then(if (called) Modifier else Modifier.tappable(onClick = onCall)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+        ) {
+            TendIcons.Glyph("fire", 16.dp, tint = if (called) Brand.Muted else Brand.OnMoss)
+            Spacer(Modifier.width(6.dp))
+            Text(if (called) tr("Called", "Hívva") else tr("Call to the fire", "Hívás a tűzhöz"), style = MaterialTheme.typography.labelMedium, color = if (called) Brand.Muted else Brand.OnMoss, maxLines = 1)
+        }
+        Row(
+            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Sage).tappable(onClick = onVisit),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+        ) {
+            TendIcons.Glyph("flower", 16.dp, tint = Brand.Moss)
+            Spacer(Modifier.width(6.dp))
+            Text(tr("Their garden", "A kertje"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1)
+        }
+    }
+}
+
+/** The friends page: what to do first at the top, what you can do together, then your friends. */
+@Composable
+fun FriendsScreen(onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite: Boolean, onBack: () -> Unit) = Column(
+    Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.s, bottom = Space.xl),
+    verticalArrangement = Arrangement.spacedBy(Space.m),
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
+        Spacer(Modifier.width(Space.m))
+        Text(tr("Friends", "Barátok"), style = MaterialTheme.typography.headlineMedium)
+    }
+    FriendsCard(onOpenSettings, onChanged, openInvite)
 }
 
 /** "Anna calls you to the campfire · 2 hours ago" */

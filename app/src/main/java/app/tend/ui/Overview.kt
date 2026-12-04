@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
 import app.tend.core.InsightsOf
 import app.tend.core.Period
@@ -68,6 +69,9 @@ private fun label(p: Period, day: LocalDate): String {
 /** "this week" / "last week", and so on, for the sentences. */
 private fun now(p: Period) = when (p) { Period.WEEK -> tr("this week", "a héten"); Period.MONTH -> tr("this month", "ebben a hónapban"); Period.YEAR -> tr("this year", "idén") }
 private fun before(p: Period) = when (p) { Period.WEEK -> tr("last week", "múlt héten"); Period.MONTH -> tr("last month", "múlt hónapban"); Period.YEAR -> tr("last year", "tavaly") }
+
+/** "3,5": a bar's value in hours, in a few characters (the chart says it's hours). */
+private fun short(m: Int): String = "%.1f".format(app.tend.core.Lang.locale, m / 60f)
 
 /** A chart's labels under its bars: weekdays, a few day numbers, month initials. */
 private fun barLabels(p: Period, day: LocalDate): List<String> {
@@ -163,41 +167,33 @@ fun OverviewScreen(
         // How it went, in one sentence from Bo.
         Verdict(avatar, period, cur, prev)
 
-        // The numbers, against the stretch before.
+        // The numbers, against the stretch before: three, centred.
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            Stat(tr("Phone down", "Telefon le"), InsightsOf.hours(cur.phoneDown), cur.phoneDown, prev.phoneDown, moreIsBetter = true, Modifier.weight(1f))
-            Stat(tr("Plants grown", "Kinőtt növény"), "${cur.grown}", cur.grown, prev.grown, moreIsBetter = true, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            Stat(tr("Phone, a day", "Telefon, naponta"), cur.screenPerDay?.let { InsightsOf.hours(it) } ?: "–", cur.screenPerDay, prev.screenPerDay, moreIsBetter = false, Modifier.weight(1f))
-            Stat(tr("Picked apps, a day", "Appok, naponta"), cur.appsPerDay?.let { InsightsOf.hours(it) } ?: "–", cur.appsPerDay, prev.appsPerDay, moreIsBetter = false, Modifier.weight(1f))
+            Stat(tr("phone down", "telefon nélkül"), InsightsOf.hours(cur.phoneDown), cur.phoneDown, prev.phoneDown, moreIsBetter = true, Modifier.weight(1f))
+            Stat(tr("plants grown", "kinőtt növény"), "${cur.grown}", cur.grown, prev.grown, moreIsBetter = true, Modifier.weight(1f))
+            Stat(tr("on the phone a day", "telefonon naponta"), cur.screenPerDay?.let { InsightsOf.hours(it) } ?: "–", cur.screenPerDay, prev.screenPerDay, moreIsBetter = false, Modifier.weight(1f))
         }
 
-        // The charts: each bar a day (a month, for a year).
+        // One chart: how long you were on the phone each day (a year: each month's daily average).
         val buckets = remember(period, anchor) { period.buckets(day) }
         val labels = remember(period, anchor) { barLabels(period, day) }
         val todayAt = buckets.indexOfFirst { today in it }
-        val phoneDown = buckets.map { b -> app.tend.core.Garden.between(plants, b.start, b.endInclusive).filter { it.grown }.sumOf { it.minutes } }
-        Card {
-            Text(tr("PHONE DOWN", "TELEFON LE"), style = MaterialTheme.typography.labelSmall)
-            Text(tr("Minutes that grew a plant", "Percek, amikből növény nőtt"), style = MaterialTheme.typography.bodySmall)
-            Bars(phoneDown.map { it }, labels, todayAt, Brand.Moss, Modifier.padding(top = 8.dp))
-        }
         val screenBars = buckets.map { b ->
             val days = generateSequence(b.start) { it.plusDays(1) }.takeWhile { it <= b.endInclusive }.mapNotNull { screen[it] }.toList()
-            // A year's bars are a month's daily average, so they read the same as the days.
             if (days.isEmpty()) null else if (period == Period.YEAR) days.sum() / days.size else days.sum()
         }
         Card {
-            Text(tr("ON THE PHONE", "TELEFONOZÁS"), style = MaterialTheme.typography.labelSmall)
             Text(
-                if (cur.screenPerDay != null) tr("A day on average: ${InsightsOf.hours(cur.screenPerDay!!)}", "Napi átlag: ${InsightsOf.hours(cur.screenPerDay!!)}")
-                else tr("Shows once tend can see screen time.", "Akkor látszik, ha a tend látja a képernyőidőt."),
-                style = MaterialTheme.typography.bodySmall,
+                if (period == Period.YEAR) tr("On the phone, a day, month by month", "Telefonon töltött idő naponta, havonta") else tr("On the phone, day by day", "Telefonon töltött idő naponta"),
+                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
-            Bars(screenBars, labels, todayAt, Brand.Sky.copy(alpha = 1f), Modifier.padding(top = 8.dp), average = cur.screenPerDay)
+            Text(
+                if (cur.screenPerDay != null) tr("Hours, every app counted. The dashed line is your average: ${InsightsOf.hours(cur.screenPerDay!!)} a day.", "Órában, minden app számít. A szaggatott vonal az átlagod: napi ${InsightsOf.hours(cur.screenPerDay!!)}.")
+                else tr("Shows once tend can see screen time.", "Akkor látszik, ha a tend látja a képernyőidőt."),
+                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+            Bars(screenBars, labels, todayAt, Brand.Moss, Modifier.padding(top = 10.dp), average = cur.screenPerDay, valueLabels = period != Period.MONTH)
         }
-        SecondaryButton(tr("Shop", "Bolt"), onShop)
     }
 }
 
@@ -236,13 +232,13 @@ private fun Verdict(avatar: Avatar, p: Period, cur: PeriodStats, prev: PeriodSta
     Text(down + phone, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
 }
 
-/** One number with its change against the stretch before (green when it's the good way). */
+/** One number, its name under it, and its change against the stretch before (green when it's the good way); centred. */
 @Composable
 private fun Stat(title: String, value: String, now: Int?, before: Int?, moreIsBetter: Boolean, modifier: Modifier) = Column(
-    modifier.surface(radius = 20.dp).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+    modifier.surface(radius = 20.dp).padding(horizontal = 8.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
 ) {
-    Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-    Text(value, style = MaterialTheme.typography.titleLarge, color = Brand.Ink, maxLines = 1)
+    Text(value, style = MaterialTheme.typography.titleLarge, color = Brand.Ink, maxLines = 1, textAlign = TextAlign.Center)
+    Text(title, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 2, minLines = 2)
     if (now != null && before != null && before > 0 && now != before) {
         val pct = ((now - before) * 100f / before).toInt()
         val good = (now > before) == moreIsBetter
@@ -256,7 +252,11 @@ private fun Stat(title: String, value: String, now: Int?, before: Int?, moreIsBe
 
 /** Bars, one a bucket; [today] stands out; an optional dashed line at [average]. */
 @Composable
-private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Color, modifier: Modifier = Modifier, average: Int? = null) = Column(modifier) {
+private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Color, modifier: Modifier = Modifier, average: Int? = null, valueLabels: Boolean = false) = Column(modifier) {
+    // Each bar's value over it, short ("3,5 ó", "45 p"), when there's room (a week, a year).
+    if (valueLabels) Row(Modifier.fillMaxWidth()) {
+        values.forEach { v -> Text(v?.takeIf { it > 0 }?.let { short(it) } ?: "", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = Brand.Ink, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f)) }
+    }
     val max = (values.filterNotNull().maxOrNull() ?: 0).coerceAtLeast(1)
     val track = Brand.Mint.copy(alpha = 0.18f)
     Canvas(

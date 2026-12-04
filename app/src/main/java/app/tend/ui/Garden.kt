@@ -160,111 +160,119 @@ fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDat
             } else Modifier)
             .semantics { contentDescription = gardenDescription(plants, decor, season, special) },
     ) {
-        val w = size.width
-        val cx = ISLAND_CX * w; val cy = ISLAND_CY * w
-        val rx = ISLAND_RX * w; val ry = ISLAND_RY * w; val depth = ISLAND_DEPTH * w
-        val turf = turfOf(season)
-        val top = androidx.compose.ui.geometry.Rect(cx - rx, cy - ry, cx + rx, cy + ry)
-
-        // Its shadow, far below: it floats.
-        drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), Offset(cx, cy + ry + depth * 1.9f), rx * 0.6f),
-            Offset(cx - rx * 0.6f, cy + ry + depth * 1.65f), Size(rx * 1.2f, ry * 0.5f))
-
-        // The body: soil under the rim, rounding in to a point below.
-        val body = Path().apply {
-            moveTo(cx - rx, cy)
-            cubicTo(cx - rx, cy + ry * 1.1f, cx - rx * 0.8f, cy + ry + depth * 0.5f, cx - rx * 0.62f, cy + ry + depth * 0.7f)
-            // The underside: rocks hanging at different depths.
-            val drops = listOf(1.0f, 1.2f, 1.1f, 1.4f, 1.55f, 1.35f, 1.45f, 1.2f, 1.25f, 1.0f)
-            drops.forEachIndexed { i, d ->
-                val x0 = cx - rx * 0.62f + rx * 1.24f * (i / drops.size.toFloat())
-                val x1 = cx - rx * 0.62f + rx * 1.24f * ((i + 1) / drops.size.toFloat())
-                quadraticTo((x0 + x1) / 2, cy + ry + depth * d * (1f - kotlin.math.abs(i - 4.5f) * 0.05f), x1, cy + ry + depth * (d * 0.9f - kotlin.math.abs(i - 4.5f) * 0.05f))
-            }
-            cubicTo(cx + rx * 0.8f, cy + ry + depth * 0.5f, cx + rx, cy + ry * 1.1f, cx + rx, cy)
-            close()
-        }
-        drawPath(body, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFA47A52), Color(0xFF7E5A3C), Color(0xFF5A3E28)), cx - rx, cx + rx))
-        // Layers of the soil, following the rim's curve, and stones in them; darker lower down, a shadow under the rim.
-        clipPath(body) {
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)), cy + ry, cy + ry + depth * 1.6f))
-            drawArc(Color.Black.copy(alpha = 0.18f), 0f, 180f, true, Offset(cx - rx, cy - ry + depth * 0.3f), Size(rx * 2, ry * 2))
-            for (k in 1..4) {
-                val dy = depth * 0.28f * k
-                drawArc(Color(0xFF4A321F).copy(alpha = 0.22f), 0f, 180f, false, Offset(cx - rx * (1f - k * 0.08f), cy - ry + dy), Size(rx * 2 * (1f - k * 0.08f), ry * 2), style = Stroke(w * 0.006f))
-            }
-            for (i in 0 until 12) {
-                val t = ((i * 0.618f) % 1f)
-                val sx = cx - rx * 0.7f + t * rx * 1.4f
-                val sy = cy + ry * 1.05f + depth * (0.15f + ((i * 0.381f) % 1f) * 0.9f)
-                val sr = w * (0.008f + (i % 3) * 0.004f)
-                drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB9A48C), Color(0xFF7C6A57)), Offset(sx - sr * 0.4f, sy - sr * 0.4f), sr * 1.6f), Offset(sx - sr, sy - sr * 0.7f), Size(sr * 2, sr * 1.4f))
-            }
-        }
-        // The grass lip over the soil: thick at the front, hanging a little, with blades.
-        drawArc(turf.rim, 0f, 180f, true, Offset(cx - rx, cy - ry + depth * 0.18f), Size(rx * 2, ry * 2))
-        val bladeColor = if (season == Season.WINTER) Color(0xFFDCE8F0) else turf.rim.darker()
-        for (i in 0..30) {
-            val a = PI.toFloat() * (i / 30f)
-            val bx = cx + cos(a) * rx * 0.995f; val by = cy + sin(a) * ry + depth * 0.18f
-            val len = w * (0.012f + ((i * 7) % 5) * 0.003f)
-            drawLine(bladeColor, Offset(bx, by - w * 0.004f), Offset(bx + (((i * 13) % 5) - 2) * w * 0.002f, by + len * 0.8f), w * 0.0035f, StrokeCap.Round)
-        }
-        // The top: lit from the upper left, darker toward the front right, a soft brighter rim at the back.
-        drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(turf.light, turf.dark), Offset(cx - rx * 0.35f, cy - ry * 0.55f), rx * 1.25f), top.topLeft, top.size)
-        drawArc(Color.White.copy(alpha = 0.35f), 195f, 150f, false, top.topLeft + Offset(w * 0.004f, w * 0.004f), Size(top.width - w * 0.008f, top.height - w * 0.008f), style = Stroke(w * 0.006f))
-        // Patches and blades on the grass; snow, leaves or petals by the season.
-        clipPath(Path().apply { addOval(top) }) {
-            for (i in 0 until 26) {
-                val a = i * 2.39996f; val rr = kotlin.math.sqrt((i + 0.5f) / 26f) * 0.95f
-                val p = Offset(cx + cos(a) * rr * rx, cy + sin(a) * rr * ry)
-                when (season) {
-                    Season.WINTER -> drawOval(Color(0xFFC9DAE6).copy(alpha = 0.5f), p - Offset(w * 0.03f, w * 0.006f), Size(w * 0.06f, w * 0.012f))
-                    else -> {
-                        drawOval(turf.light.copy(alpha = 0.35f), p - Offset(w * 0.03f, w * 0.006f), Size(w * 0.06f, w * 0.012f))
-                        drawLine(turf.rim.copy(alpha = 0.6f), p, p + Offset(-w * 0.004f, -w * 0.012f), w * 0.0035f, StrokeCap.Round)
-                        drawLine(turf.rim.copy(alpha = 0.6f), p + Offset(w * 0.004f, 0f), p + Offset(w * 0.007f, -w * 0.01f), w * 0.0035f, StrokeCap.Round)
-                    }
-                }
-                if (season == Season.AUTUMN && i % 3 == 0) drawOval(if (i % 2 == 0) Color(0xFFD9822B) else Color(0xFFC0532E), p + Offset(w * 0.02f, 0f), Size(w * 0.016f, w * 0.008f))
-                if (season == Season.SPRING && i % 4 == 1) drawCircle(if (i % 2 == 0) Color(0xFFFFF4B8) else Color.White, w * 0.005f, p + Offset(w * 0.025f, w * 0.004f))
-                if (season == Season.SUMMER && i % 5 == 2) drawCircle(Color(0xFFFFFFFF), w * 0.004f, p + Offset(w * 0.02f, 0f))
-            }
-        }
-        // Advent: a ring of little lights along the back rim.
-        if (special == SpecialTime.ADVENT) for (i in 0..18) {
-            val a = PI.toFloat() + PI.toFloat() * (i / 18f)
-            val p = Offset(cx + cos(a) * rx * 0.97f, cy + sin(a) * ry * 0.97f - w * 0.012f)
-            val col = listOf(Color(0xFFFFD36B), Color(0xFFE85A4F), Color(0xFF8FD3AE))[i % 3]
-            drawCircle(col.copy(alpha = 0.3f), w * 0.013f, p); drawCircle(col, w * 0.0055f, p)
-        }
-        // What stands on it, back to front.
-        val things = plants.mapIndexedNotNull { i, p -> pSpots.getOrNull(i)?.let { it to (p as Any) } } +
-            shownDecor.mapIndexedNotNull { i, d -> dSpots.getOrNull(i)?.let { it to (d as Any) } }
-        if (plants.isEmpty()) {
-            // Nothing yet: a little mound with a sprout, waiting.
-            drawOval(Soil, Offset(cx - w * 0.05f, cy - w * 0.012f), Size(w * 0.1f, w * 0.03f))
-            drawPlant(Species.DAISY, 1, true, cx, cy, w * 0.16f, growth = 0.2f)
-        }
-        for ((s, thing) in things.sortedBy { it.first.y }) {
-            when (thing) {
-                is Plant -> drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing))
-                is app.tend.core.Decor -> drawDecor(thing, s.x * w, s.y * w, s.unit * w * 1.3f)
-            }
-        }
-        // The air: snow, fireflies, a dusk tint at pumpkin night.
-        when {
-            special == SpecialTime.MIDSUMMER -> for (i in 0 until 12) {
-                val p = Offset(((i * 59 + 13) % 100) / 100f * w, ((i * 37 + 29) % 100) / 100f * size.height * 0.75f)
-                drawCircle(Color(0xFFFFF0A0).copy(alpha = 0.4f), w * 0.012f, p); drawCircle(Color(0xFFFFF6C8), w * 0.0045f, p)
-            }
-            season == Season.WINTER -> for (i in 0 until 20) {
-                val p = Offset(((i * 73 + 11) % 100) / 100f * w, ((i * 41 + 7) % 100) / 100f * size.height * 0.9f)
-                drawCircle(Color.White.copy(alpha = 0.9f), w * (0.005f + (i % 3) * 0.0025f), p)
-            }
-        }
-        if (special == SpecialTime.HALLOWEEN) drawOval(Color(0xFF3B2B5C).copy(alpha = 0.12f), top.topLeft, top.size)
+        drawGarden(plants, shownDecor, date)
     }
+}
+
+/** The garden island itself, on any canvas (the app's screens and the home-screen widgets). */
+internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend.core.Decor>, date: LocalDate) {
+    val season = Season.of(date)
+    val special = SpecialTime.on(date)
+    val w = size.width
+    val cx = ISLAND_CX * w; val cy = ISLAND_CY * w
+    val rx = ISLAND_RX * w; val ry = ISLAND_RY * w; val depth = ISLAND_DEPTH * w
+    val turf = turfOf(season)
+    val top = androidx.compose.ui.geometry.Rect(cx - rx, cy - ry, cx + rx, cy + ry)
+
+    // Its shadow, far below: it floats.
+    drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), Offset(cx, cy + ry + depth * 1.9f), rx * 0.6f),
+        Offset(cx - rx * 0.6f, cy + ry + depth * 1.65f), Size(rx * 1.2f, ry * 0.5f))
+
+    // The body: soil under the rim, rounding in to a point below.
+    val body = Path().apply {
+        moveTo(cx - rx, cy)
+        cubicTo(cx - rx, cy + ry * 1.1f, cx - rx * 0.8f, cy + ry + depth * 0.5f, cx - rx * 0.62f, cy + ry + depth * 0.7f)
+        // The underside: rocks hanging at different depths.
+        val drops = listOf(1.0f, 1.2f, 1.1f, 1.4f, 1.55f, 1.35f, 1.45f, 1.2f, 1.25f, 1.0f)
+        drops.forEachIndexed { i, d ->
+            val x0 = cx - rx * 0.62f + rx * 1.24f * (i / drops.size.toFloat())
+            val x1 = cx - rx * 0.62f + rx * 1.24f * ((i + 1) / drops.size.toFloat())
+            quadraticTo((x0 + x1) / 2, cy + ry + depth * d * (1f - kotlin.math.abs(i - 4.5f) * 0.05f), x1, cy + ry + depth * (d * 0.9f - kotlin.math.abs(i - 4.5f) * 0.05f))
+        }
+        cubicTo(cx + rx * 0.8f, cy + ry + depth * 0.5f, cx + rx, cy + ry * 1.1f, cx + rx, cy)
+        close()
+    }
+    drawPath(body, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFA47A52), Color(0xFF7E5A3C), Color(0xFF5A3E28)), cx - rx, cx + rx))
+    // Layers of the soil, following the rim's curve, and stones in them; darker lower down, a shadow under the rim.
+    clipPath(body) {
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)), cy + ry, cy + ry + depth * 1.6f))
+        drawArc(Color.Black.copy(alpha = 0.18f), 0f, 180f, true, Offset(cx - rx, cy - ry + depth * 0.3f), Size(rx * 2, ry * 2))
+        for (k in 1..4) {
+            val dy = depth * 0.28f * k
+            drawArc(Color(0xFF4A321F).copy(alpha = 0.22f), 0f, 180f, false, Offset(cx - rx * (1f - k * 0.08f), cy - ry + dy), Size(rx * 2 * (1f - k * 0.08f), ry * 2), style = Stroke(w * 0.006f))
+        }
+        for (i in 0 until 12) {
+            val t = ((i * 0.618f) % 1f)
+            val sx = cx - rx * 0.7f + t * rx * 1.4f
+            val sy = cy + ry * 1.05f + depth * (0.15f + ((i * 0.381f) % 1f) * 0.9f)
+            val sr = w * (0.008f + (i % 3) * 0.004f)
+            drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB9A48C), Color(0xFF7C6A57)), Offset(sx - sr * 0.4f, sy - sr * 0.4f), sr * 1.6f), Offset(sx - sr, sy - sr * 0.7f), Size(sr * 2, sr * 1.4f))
+        }
+    }
+    // The grass lip over the soil: thick at the front, hanging a little, with blades.
+    drawArc(turf.rim, 0f, 180f, true, Offset(cx - rx, cy - ry + depth * 0.18f), Size(rx * 2, ry * 2))
+    val bladeColor = if (season == Season.WINTER) Color(0xFFDCE8F0) else turf.rim.darker()
+    for (i in 0..30) {
+        val a = PI.toFloat() * (i / 30f)
+        val bx = cx + cos(a) * rx * 0.995f; val by = cy + sin(a) * ry + depth * 0.18f
+        val len = w * (0.012f + ((i * 7) % 5) * 0.003f)
+        drawLine(bladeColor, Offset(bx, by - w * 0.004f), Offset(bx + (((i * 13) % 5) - 2) * w * 0.002f, by + len * 0.8f), w * 0.0035f, StrokeCap.Round)
+    }
+    // The top: lit from the upper left, darker toward the front right, a soft brighter rim at the back.
+    drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(turf.light, turf.dark), Offset(cx - rx * 0.35f, cy - ry * 0.55f), rx * 1.25f), top.topLeft, top.size)
+    drawArc(Color.White.copy(alpha = 0.35f), 195f, 150f, false, top.topLeft + Offset(w * 0.004f, w * 0.004f), Size(top.width - w * 0.008f, top.height - w * 0.008f), style = Stroke(w * 0.006f))
+    // Patches and blades on the grass; snow, leaves or petals by the season.
+    clipPath(Path().apply { addOval(top) }) {
+        for (i in 0 until 26) {
+            val a = i * 2.39996f; val rr = kotlin.math.sqrt((i + 0.5f) / 26f) * 0.95f
+            val p = Offset(cx + cos(a) * rr * rx, cy + sin(a) * rr * ry)
+            when (season) {
+                Season.WINTER -> drawOval(Color(0xFFC9DAE6).copy(alpha = 0.5f), p - Offset(w * 0.03f, w * 0.006f), Size(w * 0.06f, w * 0.012f))
+                else -> {
+                    drawOval(turf.light.copy(alpha = 0.35f), p - Offset(w * 0.03f, w * 0.006f), Size(w * 0.06f, w * 0.012f))
+                    drawLine(turf.rim.copy(alpha = 0.6f), p, p + Offset(-w * 0.004f, -w * 0.012f), w * 0.0035f, StrokeCap.Round)
+                    drawLine(turf.rim.copy(alpha = 0.6f), p + Offset(w * 0.004f, 0f), p + Offset(w * 0.007f, -w * 0.01f), w * 0.0035f, StrokeCap.Round)
+                }
+            }
+            if (season == Season.AUTUMN && i % 3 == 0) drawOval(if (i % 2 == 0) Color(0xFFD9822B) else Color(0xFFC0532E), p + Offset(w * 0.02f, 0f), Size(w * 0.016f, w * 0.008f))
+            if (season == Season.SPRING && i % 4 == 1) drawCircle(if (i % 2 == 0) Color(0xFFFFF4B8) else Color.White, w * 0.005f, p + Offset(w * 0.025f, w * 0.004f))
+            if (season == Season.SUMMER && i % 5 == 2) drawCircle(Color(0xFFFFFFFF), w * 0.004f, p + Offset(w * 0.02f, 0f))
+        }
+    }
+    // Advent: a ring of little lights along the back rim.
+    if (special == SpecialTime.ADVENT) for (i in 0..18) {
+        val a = PI.toFloat() + PI.toFloat() * (i / 18f)
+        val p = Offset(cx + cos(a) * rx * 0.97f, cy + sin(a) * ry * 0.97f - w * 0.012f)
+        val col = listOf(Color(0xFFFFD36B), Color(0xFFE85A4F), Color(0xFF8FD3AE))[i % 3]
+        drawCircle(col.copy(alpha = 0.3f), w * 0.013f, p); drawCircle(col, w * 0.0055f, p)
+    }
+    // What stands on it, back to front.
+    val (pSpots, dSpots) = spots(plants.size, shownDecor.size)
+    val things = plants.mapIndexedNotNull { i, p -> pSpots.getOrNull(i)?.let { it to (p as Any) } } +
+        shownDecor.mapIndexedNotNull { i, d -> dSpots.getOrNull(i)?.let { it to (d as Any) } }
+    if (plants.isEmpty()) {
+        // Nothing yet: a little mound with a sprout, waiting.
+        drawOval(Soil, Offset(cx - w * 0.05f, cy - w * 0.012f), Size(w * 0.1f, w * 0.03f))
+        drawPlant(Species.DAISY, 1, true, cx, cy, w * 0.16f, growth = 0.2f)
+    }
+    for ((s, thing) in things.sortedBy { it.first.y }) {
+        when (thing) {
+            is Plant -> drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing))
+            is app.tend.core.Decor -> drawDecor(thing, s.x * w, s.y * w, s.unit * w * 1.3f)
+        }
+    }
+    // The air: snow, fireflies, a dusk tint at pumpkin night.
+    when {
+        special == SpecialTime.MIDSUMMER -> for (i in 0 until 12) {
+            val p = Offset(((i * 59 + 13) % 100) / 100f * w, ((i * 37 + 29) % 100) / 100f * size.height * 0.75f)
+            drawCircle(Color(0xFFFFF0A0).copy(alpha = 0.4f), w * 0.012f, p); drawCircle(Color(0xFFFFF6C8), w * 0.0045f, p)
+        }
+        season == Season.WINTER -> for (i in 0 until 20) {
+            val p = Offset(((i * 73 + 11) % 100) / 100f * w, ((i * 41 + 7) % 100) / 100f * size.height * 0.9f)
+            drawCircle(Color.White.copy(alpha = 0.9f), w * (0.005f + (i % 3) * 0.0025f), p)
+        }
+    }
+    if (special == SpecialTime.HALLOWEEN) drawOval(Color(0xFF3B2B5C).copy(alpha = 0.12f), top.topLeft, top.size)
 }
 
 private fun Color.darker() = androidx.compose.ui.graphics.lerp(this, Color.Black, 0.18f)
@@ -605,4 +613,15 @@ internal fun SeedSheet(seeds: List<Species>, chosen: Species, bloom: app.tend.co
         Text(tr("IN THE SHOP", "A BOLTBAN"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
         TileGrid(more) { sp, m -> Tile(sp, false, m) }
     }
+}
+
+/** The garden island as a bitmap [px] wide, for the home-screen widget. */
+fun gardenBitmap(context: android.content.Context, plants: List<Plant>, decor: List<app.tend.core.Decor>, date: LocalDate, px: Int): android.graphics.Bitmap {
+    val h = (px * ISLAND_HEIGHT).toInt()
+    val bmp = android.graphics.Bitmap.createBitmap(px, h, android.graphics.Bitmap.Config.ARGB_8888)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+        androidx.compose.ui.unit.Density(context), androidx.compose.ui.unit.LayoutDirection.Ltr,
+        androidx.compose.ui.graphics.Canvas(android.graphics.Canvas(bmp)), Size(px.toFloat(), h.toFloat()),
+    ) { drawGarden(plants, decor, date) }
+    return bmp
 }

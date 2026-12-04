@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onLongClick
@@ -217,5 +219,35 @@ fun StepButton(plus: Boolean, description: String, enabled: Boolean = true, diam
         val w = 2.2.dp.toPx()
         drawLine(col, androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), w, androidx.compose.ui.graphics.StrokeCap.Round)
         if (plus) drawLine(col, androidx.compose.ui.geometry.Offset(size.width / 2, 0f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** The four places of the app, always at hand at the bottom: the garden (home), the week, the shop, friends. */
+enum class Tab(val icon: String, val label: String) {
+    HOME("sprout", tr("Today", "Ma")),
+    WEEK("calendar", tr("Week", "Hét")),
+    SHOP("bag", tr("Shop", "Bolt")),
+    FRIENDS("friends", tr("Friends", "Barátok")),
+}
+
+@Composable
+fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Row(
+    Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), ambientColor = Brand.Shade.copy(alpha = 0.06f), spotColor = Brand.Shade.copy(alpha = 0.1f))
+        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Brand.Card).padding(horizontal = 8.dp, vertical = 6.dp)
+        .selectableGroup(),
+    horizontalArrangement = Arrangement.SpaceEvenly,
+) {
+    Tab.entries.forEach { t ->
+        val on = t == selected
+        Column(
+            Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp))
+                .semantics { this.selected = on }.tappable(role = Role.Tab) { onSelect(t) }.padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            Box(Modifier.size(width = 52.dp, height = 30.dp).clip(RoundedCornerShape(50)).background(if (on) Brand.Picked else Color.Transparent), contentAlignment = Alignment.Center) {
+                TendIcons.Glyph(t.icon, 22.dp, tint = if (on) Brand.Moss else Brand.Muted)
+            }
+            Text(t.label, style = MaterialTheme.typography.labelMedium, color = if (on) Brand.Moss else Brand.Muted, maxLines = 1)
+        }
     }
 }

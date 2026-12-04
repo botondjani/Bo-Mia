@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
     private enum class Launched { NONE, TRIP, APP_INFO, OVERLAY, USAGE }
 
-    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, PLUS, GARDEN, SHOP }
+    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, PLUS, GARDEN, SHOP, FRIENDS }
 
     /** Set when the evening notification was tapped. */
     private var openRecap by mutableStateOf(false)
@@ -406,7 +406,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
         LaunchedEffect(openWeek) { if (openWeek) { screen = Screen.GARDEN; openWeek = false } }
-        LaunchedEffect(openFriends) { if (openFriends) screen = Screen.HOME }
+        LaunchedEffect(openFriends) { if (openFriends) { screen = Screen.FRIENDS; openFriends = false } }
 
         // The shared campfire: who's phone-free now (heard every minute while tend is open), and joining them.
         var atFire by remember { mutableStateOf(app.tend.data.Friends.atFire(this)) }
@@ -580,6 +580,8 @@ class MainActivity : ComponentActivity() {
                 },
             )
 
+            p == "FRIENDS" -> app.tend.ui.FriendsScreen({ screen = Screen.SETTINGS }, { saveProfile(); refresh++ }, openInvite.also { if (it) openInvite = false }) { screen = Screen.HOME }
+
             p == "PERMISSIONS" -> PermissionsScreen(store.avatar, permissionActions()) {
                 MonitorService.start(this)
                 screen = Screen.HOME
@@ -628,6 +630,8 @@ class MainActivity : ComponentActivity() {
                 focusSecondsLeft = TaskSync.focusSecondsLeft(store, now),
                 onFixPermissions = { screen = Screen.PERMISSIONS },
                 onStartFocus = startFocus,
+                onDayOff = { if (store.isStrict) strictNo() else store.pause(1); refresh++ },
+                onChangeRules = { settingsSection = "minutes"; screen = Screen.SETTINGS },
                 onOpenSettings = { screen = Screen.SETTINGS },
                 seeds = remember(refresh) { app.tend.core.Species.entries.filter { it in store.seeds } },
                 seed = store.focusSpecies,
@@ -724,7 +728,16 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(360)) togetherWith
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300))
             },
-        ) { p -> pageContent(p) }
+        ) { p ->
+            // The four places stay at hand at the bottom; elsewhere (setup, phone down, settings) the page has the screen.
+            val tab = when (p) { "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS" -> app.tend.ui.Tab.WEEK; "SHOP" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS; else -> null }
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { pageContent(p) }
+                if (tab != null) app.tend.ui.TabBar(tab) { t ->
+                    screen = when (t) { app.tend.ui.Tab.HOME -> Screen.HOME; app.tend.ui.Tab.WEEK -> Screen.GARDEN; app.tend.ui.Tab.SHOP -> { shopBack = Screen.HOME; Screen.SHOP }; app.tend.ui.Tab.FRIENDS -> Screen.FRIENDS }
+                }
+            }
+        }
         if (signUp) androidx.compose.ui.window.Dialog(onDismissRequest = { signUp = false }) {
             androidx.compose.foundation.layout.Column(
                 androidx.compose.ui.Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(app.tend.ui.Brand.Sage).padding(20.dp),
@@ -928,8 +941,8 @@ class MainActivity : ComponentActivity() {
     private fun pinWidget(): Boolean {
         val manager = android.appwidget.AppWidgetManager.getInstance(this)
         if (!manager.isRequestPinAppWidgetSupported) return false
-        // The 1x1 Bo first: it can take the app icon's place. Where the launcher won't, the 2x1.
-        return listOf(app.tend.ui.WidgetKind.FACE, app.tend.ui.WidgetKind.WIDE).any { kind ->
+        // The garden first (the week, and Start); where the launcher won't, Bo, then the 2x1.
+        return listOf(app.tend.ui.WidgetKind.GARDEN, app.tend.ui.WidgetKind.FACE, app.tend.ui.WidgetKind.WIDE).any { kind ->
             runCatching { manager.requestPinAppWidget(android.content.ComponentName(this, kind.provider), null, null) }.getOrDefault(false)
         }
     }
