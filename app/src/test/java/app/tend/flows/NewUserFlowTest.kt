@@ -39,7 +39,10 @@ class NewUserFlowTest {
         rule.onNodeWithText("Folytatom nélküle").performClick(); rule.waitForIdle(); save("n3b")
         rule.onNodeWithText("Folytatom így").performClick(); save("n4")
         rule.onNodeWithText("Tovább 1 appal").performClick(); save("n5")
-        rule.onNodeWithText("Indítás").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Tovább").performClick(); save("n6")
+        // The last page offers the first plant; "Later" finishes without it.
+        rule.onNodeWithText("Elültetem", substring = true).assertExists()
+        rule.onNodeWithText("Később").performClick(); rule.waitForIdle()
         org.junit.Assert.assertTrue(finished)
     }
     @Test fun backFromAppsWithPermissionsOn() {

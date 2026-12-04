@@ -37,8 +37,9 @@ class SettingsWorkTest {
     @Test fun appModes() {
         s.blockedPackages = setOf("a.b")
         assertTrue(s.pausesOnOpen("a.b"))
+        // "Only count" is gone: an old setting of it still gets the Megállító.
         s.setAppMode("a.b", AppMode.COUNT)
-        assertFalse(s.pausesOnOpen("a.b"))
+        assertTrue(s.pausesOnOpen("a.b"))
         s.setAppMode("a.b", AppMode.STOP)
         assertTrue(s.pausesOnOpen("a.b"))
     }

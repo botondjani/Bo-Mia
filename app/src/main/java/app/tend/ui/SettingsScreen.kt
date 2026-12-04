@@ -123,8 +123,6 @@ fun SettingsScreen(
         "minutes" -> {
             Card {
                 BudgetSteppers(cfg, onConfig)
-                Divider()
-                WeekendRow(strict)
             }
             StrictCard(plus, strict, if (plus || strict) strictEndsAt else 0, onStrict, { onPlus(PlusFrom.STRICT) }, avatar.displayName)
             PeriodsCard(catalog, blocked, strict, eveningFrom, onEvening, lockSchedules, onLockSchedule, onAccountChanged)
@@ -381,7 +379,6 @@ private fun AppsCard(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (St
     var modes by remember { androidx.compose.runtime.mutableStateOf(store.appModes) }
     var askShorts by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     fun modeLabel(m: app.tend.core.AppMode?) = when (m) {
-        app.tend.core.AppMode.COUNT -> tr("Only counts", "Csak számol")
         app.tend.core.AppMode.SHORTS -> tr("Only Reels and Shorts closed", "Csak a Reels és a Shorts zárva")
         else -> tr("Opens with the pause", "Megállítóval nyílik")
     }
@@ -437,7 +434,7 @@ private fun AppsCard(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (St
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // What opening it does: the Megállító (the default), only counting, or only Reels and Shorts closed.
                     Text(tr("When it opens", "Megnyitáskor"), style = MaterialTheme.typography.bodyMedium)
-                    val modeOptions = listOfNotNull(app.tend.core.AppMode.STOP, app.tend.core.AppMode.COUNT, app.tend.core.AppMode.SHORTS.takeIf { app.tend.monitor.ShortsGuard.supports(pkg) })
+                    val modeOptions = listOfNotNull(app.tend.core.AppMode.STOP, app.tend.core.AppMode.SHORTS.takeIf { app.tend.monitor.ShortsGuard.supports(pkg) })
                     val current = modes[pkg] ?: app.tend.core.AppMode.STOP
                     modeOptions.forEach { m ->
                         OptionCard(
@@ -575,15 +572,15 @@ private fun StrictCard(plus: Boolean, strict: Boolean, strictEndsAt: Long, onStr
     val store = remember { app.tend.data.TendStore(ctx) }
     var chosen by remember { androidx.compose.runtime.mutableStateOf(if (strict) app.tend.core.StrictLevel.STRICT else store.effectiveStrict) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OptionCard(tr("Easy", "Laza"), tr("A 3 s wait (8 s in the evening). $avatarName peeks in after 20 minutes. Every way in is there.", "3 mp várakozás (este 8). $avatarName 20 perc után néz be. Minden kiskapu megvan."), chosen == app.tend.core.StrictLevel.EASY) {
+        OptionCard(tr("Easy", "Laza"), tr("A 3 s wait (8 s in the evening). $avatarName peeks in after 20 minutes. Out of minutes: 5 more for coins, once a day.", "3 mp várakozás (este 8). $avatarName 20 perc után néz be. Ha elfogyott: 5 perc érméért, naponta egyszer."), chosen == app.tend.core.StrictLevel.EASY) {
             if (strict && strictEndsAt == 0L) onStrict(false)
             store.strictLevel = app.tend.core.StrictLevel.EASY; chosen = store.strictLevel
         }
-        OptionCard(tr("Balanced", "Kiegyensúlyozott"), tr("A 5 s wait (10 s in the evening). $avatarName peeks in after 15 minutes. Quick look 3 times a day.", "5 mp várakozás (este 10). $avatarName 15 perc után néz be. Gyors belesés naponta 3-szor."), chosen == app.tend.core.StrictLevel.BALANCED) {
+        OptionCard(tr("Balanced", "Kiegyensúlyozott"), tr("A 5 s wait (10 s in the evening). $avatarName peeks in after 15 minutes. Out of minutes: 5 more for coins, once a day.", "5 mp várakozás (este 10). $avatarName 15 perc után néz be. Ha elfogyott: 5 perc érméért, naponta egyszer."), chosen == app.tend.core.StrictLevel.BALANCED) {
             if (strict && strictEndsAt == 0L) onStrict(false)
             store.strictLevel = app.tend.core.StrictLevel.BALANCED; chosen = store.strictLevel
         }
-        OptionCard(tr("Strict", "Szigorú"), tr("A 10 s wait, no quick look, no 5 minutes for coins, no day off; the minutes only get fewer; off only from the next day.", "10 mp várakozás, nincs Gyors belesés, nincs 5 perc érméért, nincs Szabadnap; a keret csak csökkenhet; kikapcsolni csak másnaptól lehet."), chosen == app.tend.core.StrictLevel.STRICT, plusMark = !plus) {
+        OptionCard(tr("Strict", "Szigorú"), tr("A 10 s wait, no 5 minutes for coins, no day off; the minutes only get fewer; off only from the next day.", "10 mp várakozás, nincs 5 perc érméért, nincs Szabadnap; a keret csak csökkenhet; kikapcsolni csak másnaptól lehet."), chosen == app.tend.core.StrictLevel.STRICT, plusMark = !plus) {
             if (!plus) onPlus()
             else { if (!strict || strictEndsAt > 0) onStrict(true); store.strictLevel = app.tend.core.StrictLevel.STRICT; chosen = app.tend.core.StrictLevel.STRICT }
         }

@@ -497,6 +497,8 @@ class MainActivity : ComponentActivity() {
                     // Logged in: straight into the app (after a restore offer, if there's a backup).
                     account = { done -> app.tend.ui.AccountCard(onChanged = { refresh++ }, onRestored = ::restartFresh, onSignedIn = done) },
                     onFinish = finish,
+                    // The first plant: setup ends, and the phone goes down for 25 minutes.
+                    onFirstPlant = { finish(); startFocus(app.tend.core.Tasks.timer(25)) },
                 )
             }
 

@@ -40,7 +40,7 @@ APPKORLÁT, AMINEK VAN ÉRTELME
 • Napi keret, amit te állítasz be; nullánál az appok holnapig pihennek
 • Megállító: egy lélegzetvételnyi szünet a kiválasztott appok előtt, és gyakran ennyi is elég
 • Csak a Reels és a Shorts zár be, ha így szeretnéd: az üzenetek és a keresés működnek
-• Esti lassítás vagy zár, munkaidő, hétvégi plusz óra
+• Esti lassítás vagy zár, munkaidős zár, Szabadnap
 
 HETI ÖSSZESÍTÉS
 A heted egy pillantással: mennyit voltál telefon nélkül, mi nőtt ki, mennyit telefonoztál naponta, a múlt héthez képest. Hónapokra és évekre visszamenőleg is.

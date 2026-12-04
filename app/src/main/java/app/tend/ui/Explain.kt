@@ -70,8 +70,8 @@ fun MinutesDialog(cfg: BudgetConfig, canClose: Boolean = true, onDayOff: (() -> 
                 }
                 Rule("friends", tr("Bo peeks in", "Bo benéz"), tr("After $peek minutes in a row in a picked app: a small face at the edge, nothing to tap away.", "$peek perc egyhuzamban egy kiválasztott appban: egy kis arc a képernyő szélén, nem kell elkoppintani."))
                 Rule("star", levelName(store), when (level) {
-                    app.tend.core.StrictLevel.EASY -> tr("The gentlest: the shortest pause.", "A legszelídebb: a legrövidebb szünet.")
-                    app.tend.core.StrictLevel.BALANCED -> tr("Once a day, if it can't wait: 5 minutes for ${Coins.BORROW} coins, from the pause screen.", "Naponta egyszer, ha nem várhat: 5 perc ${Coins.BORROW} érméért, a Megállítóról.")
+                    app.tend.core.StrictLevel.EASY -> tr("The gentlest: the shortest pause. Out of minutes: 5 more for ${Coins.BORROW} coins, once a day.", "A legszelídebb: a legrövidebb szünet. Ha elfogyott: 5 perc ${Coins.BORROW} érméért, naponta egyszer.")
+                    app.tend.core.StrictLevel.BALANCED -> tr("Out of minutes, if it can't wait: 5 more for ${Coins.BORROW} coins, once a day.", "Ha elfogyott és nem várhat: 5 perc ${Coins.BORROW} érméért, naponta egyszer.")
                     app.tend.core.StrictLevel.STRICT -> tr("No way round: no extra minutes, no day off, apps can't be taken off the list.", "Kiskapuk nélkül: nincs plusz perc, nincs szabadnap, appot nem vehetsz le a listáról.")
                 })
             }

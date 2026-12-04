@@ -268,7 +268,6 @@ fun HomeScreen(
         if (main != "fire" && focusSecondsLeft == null) atFire.firstOrNull()?.let { f ->
             todo += { Notice("friends", tr("${f.name} is at the fire", "${f.name} a tűznél ül"), tr("Put your phone down too.", "Tedd le te is a telefont."), { onJoin(f) }) }
         }
-        if (weekendExtra) todo += { Notice("sun", tr("It's the weekend: one more hour?", "Hétvége van: kérsz még egy órát?"), tr("Today's minutes are gone. Tap to see how it works.", "A mai keret elfogyott. Koppints, és megnézheted, hogy működik."), { weekendAsk = true }) }
         // The trial's last days: said once a day on home, never in the way.
         if (plusDaysLeft != null && plusDaysLeft <= 3) todo += {
             Notice(

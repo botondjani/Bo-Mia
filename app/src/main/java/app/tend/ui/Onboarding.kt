@@ -64,6 +64,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
 import app.tend.core.BudgetConfig
@@ -102,7 +104,7 @@ private const val STEP_MS = 650L
 /** How big the companion is at the top of setup (the same on every page). */
 private val COMPANION_SIZE = 104.dp
 
-private enum class Step { WELCOME, PERMS, APPS, MINUTES }
+private enum class Step { WELCOME, PERMS, APPS, MINUTES, PLANT }
 
 /**
  * Setup, only what's needed: what tend is (and the language), the two switches, the apps, the minutes.
@@ -120,6 +122,8 @@ fun Onboarding(
     onToggleApp: (String) -> Unit,
     signedIn: Boolean = false,
     account: @Composable (onDone: () -> Unit) -> Unit = {},
+    /** Setup done, and the first plant planted there and then (the phone goes down). */
+    onFirstPlant: () -> Unit = {},
     onFinish: () -> Unit,
 ) {
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -243,6 +247,8 @@ fun Onboarding(
                     Says(avatar, tr("Which apps take your time?", "Mely appok viszik el az idődet?"), tr("Their time comes off your daily minutes.", "Ezek ideje fogy a napi keretből."), figure = 0.dp)
                     // The most used, in that order, and nothing else: picking doesn't move them (ones found by search are counted below).
                     val tiles = catalog.suggested.take(8)
+                    // Nothing picked yet: the three most used are, to start with (a tap takes one off).
+                    LaunchedEffect(Unit) { if (blocked.isEmpty()) tiles.take(3).forEach { onToggleApp(it.pkg) } }
                     if (tiles.isNotEmpty()) AppGrid(catalog, tiles, blocked, onToggleApp)
                     // Picked from the search: shown under the tiles with their icons (tap to take one off).
                     val hidden = blocked.filter { b -> tiles.none { it.pkg == b } }
@@ -267,7 +273,7 @@ fun Onboarding(
                 }
 
                 // How much a day: one number.
-                Step.MINUTES -> StepPage(cta = tr("Start", "Indítás"), onCta = onFinish, scroll = false) {
+                Step.MINUTES -> StepPage(cta = tr("Continue", "Tovább"), onCta = next, scroll = false) {
                     val now = blocked.sumOf { catalog.dailyMinutes[it] ?: 0 }
                     Says(avatar,
                         tr("How much time a day for them?", "Mennyi idő jár rájuk naponta?"),
@@ -275,6 +281,15 @@ fun Onboarding(
                         figure = 0.dp,
                     )
                     Card { BudgetSteppers(cfg, onConfig) }
+                }
+
+                // The first plant, there and then: what grows, and the phone goes down.
+                Step.PLANT -> StepPage(cta = tr("Plant it · 25 min", "Elültetem · 25 perc"), onCta = onFirstPlant, scroll = false) {
+                    Says(avatar, tr("Plant your first seed!", "Ültesd el az első magod!"), tr("25 minutes without the phone, and a daisy grows. Open an app meanwhile, and it wilts.", "25 perc telefon nélkül, és nő egy százszorszép. Ha közben megnyitsz egy appot, elhervad."), figure = 0.dp, smallLines = 2)
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxHeight().aspectRatio(1f)) { plantOnIsland(app.tend.core.Species.DAISY, app.tend.core.Bloom.of(25).size, size.width, size.height, 3) }
+                    }
+                    LinkText(tr("Later", "Később"), onFinish)
                 }
 
             }
@@ -478,34 +493,23 @@ private fun AppIcon(catalog: AppCatalog, pkg: String, size: Dp, modifier: Modifi
 /** The day's minutes: one number. */
 @Composable
 fun BudgetSteppers(cfg: BudgetConfig, onConfig: (BudgetConfig) -> Unit) {
-    Stepper(tr("Minutes a day", "Napi perc"), tr("For the picked apps, together", "A kiválasztott appokra, együtt"), listOf(15, 30, 45, 60, 90, 120), cfg.freeMinutes) {
-        onConfig(cfg.copy(freeMinutes = it))
-    }
-    Text(tr("At 0 the picked apps rest until tomorrow. Every day starts fresh.", "Nullánál a kiválasztott appok holnapig pihennek. Minden nap tiszta lappal indul."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-}
-
-@Composable
-private fun Stepper(title: String, hint: String, options: List<Int>, value: Int, onPick: (Int) -> Unit) =
+    val options = BudgetConfig.MINUTE_CHOICES
+    val i = options.indexOfFirst { it >= cfg.freeMinutes }.let { if (it < 0) options.lastIndex else it }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(hint, style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Minutes a day", "Napi perc"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("For the picked apps, together", "A kiválasztott appokra, együtt"), style = MaterialTheme.typography.bodyMedium)
         }
-        val i = options.indexOf(value).let { if (it < 0) options.indexOfFirst { o -> o >= value }.coerceAtLeast(0) else it }
-        StepButton("−", i > 0) { onPick(options[i - 1]) }
+        StepButton(false, tr("Fewer minutes", "Kevesebb perc"), i > 0, diameter = 40.dp) { onConfig(cfg.copy(freeMinutes = options[i - 1])) }
         Text(
-            tr("$value min", "$value perc"), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, textAlign = TextAlign.Center,
-            modifier = Modifier.width(70.dp),
+            app.tend.core.InsightsOf.hours(options[i]), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, textAlign = TextAlign.Center, maxLines = 1,
+            modifier = Modifier.width(76.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
         )
-        StepButton("+", i < options.lastIndex) { onPick(options[i + 1]) }
+        StepButton(true, tr("More minutes", "Több perc"), i < options.lastIndex, diameter = 40.dp) { onConfig(cfg.copy(freeMinutes = options[i + 1])) }
     }
+    Text(tr("From half an hour to four hours. At 0 the picked apps rest until tomorrow; every day starts fresh.", "Fél órától négy óráig. Nullánál a kiválasztott appok holnapig pihennek; minden nap tiszta lappal indul."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+}
 
-@Composable
-private fun StepButton(label: String, enabled: Boolean, onClick: () -> Unit) = Box(
-    Modifier.size(36.dp).clip(CircleShape).background(if (enabled) Brand.Mint.copy(alpha = 0.25f) else Brand.Sage)
-        .clickable(enabled = enabled, onClick = onClick),
-    contentAlignment = Alignment.Center,
-) { Text(label, style = MaterialTheme.typography.titleLarge, color = if (enabled) Brand.Moss else Brand.Muted.copy(alpha = 0.4f)) }
 
 @Composable
 fun PermissionSteps(perms: PermissionActions) {

@@ -59,7 +59,7 @@ APP LIMITS THAT MAKE SENSE
 • A daily allowance you set; at zero the apps rest until tomorrow
 • A pause before the apps you pick: a breath, and often that's all it takes
 • Close only Reels & Shorts if you like: messages and search keep working
-• Slower or closed in the evening, work hours, an extra hour at the weekend
+• Slower or closed in the evening, work hours, a day off
 
 YOUR WEEK
 Your week at a glance: how long you were off the phone, what grew, how long you were on it a day, against last week. Months and years back, too.

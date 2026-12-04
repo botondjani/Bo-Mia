@@ -20,6 +20,10 @@ data class BudgetConfig(
 
     companion object {
         const val WEEKEND_PLUS = 60
+        /** The day's minutes can be set from half an hour to four hours. */
+        const val MIN_MINUTES = 30
+        const val MAX_MINUTES = 240
+        val MINUTE_CHOICES = listOf(30, 45, 60, 90, 120, 180, 240)
 
         fun isWeekend(date: java.time.LocalDate) = date.dayOfWeek.value >= 6
 

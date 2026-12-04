@@ -245,56 +245,12 @@ class InterstitialActivity : ComponentActivity() {
             })
         }
         PrimaryButton(notNowLabel(), ::notNow)
-        // The chosen time ran out: no second countdown, just five more minutes (they come off the day's).
-        if (v.timeUp && !store.isStrict) {
-            SecondaryButton(tr("5 more minutes", "Még 5 perc"), { openFor(app.tend.core.TimeBox.CHOICES.first()) })
-            return@Column
-        }
-        OpenLinks(v, left, openFor)
-        // Just answering someone: in at once, for a few minutes, a few times a day (not in strict mode).
-        val quick = store.quickLooksLeft()
-        if (quick > 0) Text(
-            tr("Quick look · $REPLY_MINUTES\u00A0min, now ($quick left today)", "Gyors belesés · $REPLY_MINUTES\u00A0perc, most (ma még $quick)"),
-            style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-                store.useQuickLook()
-                store.logAnswer("looking_for", pkg, "Messages")
-                openFor(REPLY_MINUTES)
-            }.padding(vertical = 10.dp),
+        // After the wait, one way in: open until you leave it; its time comes off the day's minutes.
+        SecondaryButton(
+            if (left > 0) tr("Open ${v.label} · $left", "${v.label} megnyitása · $left") else tr("Open ${v.label}", "${v.label} megnyitása"),
+            { openFor(0) }, enabled = left == 0,
         )
         }
-    }
-
-    /**
-     * Ways in, side by side: 5 or 15 min after the countdown (replying to a message goes in at once, below).
-     * When the time is up, tend checks in again.
-     */
-    @Composable
-    private fun OpenLinks(v: View, left: Int, openFor: (Int) -> Unit) {
-        Text(
-            tr("Open ${v.label} for", "${v.label} megnyitása ennyi időre:"),
-            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
-        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            app.tend.core.TimeBox.CHOICES.forEach { minutes ->
-                OpenChip(
-                    tr("$minutes min", "$minutes perc"), if (left > 0) tr("in $left s", "$left mp múlva") else tr("open", "nyitható"),
-                    enabled = left == 0, filled = false, modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) { openFor(minutes) }
-            }
-        }
-    }
-
-    @Composable
-    private fun OpenChip(title: String, caption: String, enabled: Boolean, filled: Boolean, modifier: Modifier, onClick: () -> Unit) = Column(
-        modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (filled) Brand.Mint.copy(alpha = 0.35f) else Color.Transparent)
-            .border(1.5.dp, if (enabled) Brand.Mint else Brand.Mint.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, onClick = onClick).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = if (enabled) Brand.Moss else Brand.Muted, maxLines = 1)
-        Text(caption, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
     }
 
     /** A scheduled lock: no way in until it ends, only something better or "Not now". */
@@ -311,17 +267,6 @@ class InterstitialActivity : ComponentActivity() {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
             if (instead != null) PrimaryButton(instead.first, { decide("instead"); instead.second() })
             SecondaryButton(notNowLabel(), ::notNow)
-            // Once a day, five minutes for coins (not in strict mode).
-            // Only where it would open the app: not when the day's minutes or its own limit are gone too.
-            if (store.lockPassLeft && !v.locked) SecondaryButton(
-                tr("5 minutes · ${TendStore.LOCK_PASS_COINS} coins (once a day)", "5 perc · ${TendStore.LOCK_PASS_COINS} érme (naponta egyszer)"), {
-                    if (store.takeLockPass(pkgName)) {
-                        decide("lock_pass")
-                        packageManager.getLaunchIntentForPackage(pkgName)?.let { startActivity(it) }
-                        finish()
-                    }
-                },
-            )
         }
     }
 
@@ -335,15 +280,6 @@ class InterstitialActivity : ComponentActivity() {
         )
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
-        // The weekend: once a day, when the minutes run out, an extra hour on offer (for today only).
-        var weekendAsk by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        if (store.weekendExtraOffered) PrimaryButton(tr("It's the weekend: one more hour today", "Hétvége van: még egy óra mára"), { weekendAsk = true })
-        if (weekendAsk) app.tend.ui.WeekendExtraDialog(onTake = {
-            weekendAsk = false
-            store.takeWeekendExtra()
-            decide("weekend_extra")
-            view = view?.copy(locked = false, remaining = Budget.remainingMinutes(store.config, store.today()))
-        }, onDismiss = { weekendAsk = false })
         PrimaryButton(tr("Plant something instead", "Ültess inkább valamit"), {
             decide("instead")
             startActivity(Intent(this@InterstitialActivity, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.reminder.RecapReminder.OPEN_HOME)

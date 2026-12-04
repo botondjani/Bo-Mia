@@ -235,7 +235,8 @@ class TendStore(private val context: Context) {
         null -> true
         // Only Reels and Shorts close, but only once Precise mode is on: till then, the Megállító.
         app.tend.core.AppMode.SHORTS -> !app.tend.monitor.ShortsGuard.enabled(context)
-        else -> false
+        // "Only count" is gone: every picked app gets the Megállító.
+        else -> true
     }
 
     /** A break from all limits until this moment (epoch ms); 0 = none. */
@@ -379,8 +380,8 @@ class TendStore(private val context: Context) {
         get() = prefs.getStringSet("blocked", emptySet())!!
         set(v) = edit { putStringSet("blocked", v) }
 
-    /** The day's budget: [baseConfig], with the weekend's extra hour when it was taken today (never in strict mode). */
-    val config: BudgetConfig get() = baseConfig.let { if ((weekendExtraToday || weekendAlways) && !isStrict) it.withWeekendExtra() else it }
+    /** The day's budget: the minutes set, all of them from the morning. */
+    val config: BudgetConfig get() = baseConfig
 
     /** The weekend's extra hour set to "always", and it's the weekend now. */
     private val weekendAlways: Boolean
@@ -391,7 +392,7 @@ class TendStore(private val context: Context) {
 
     /** Saturday or Sunday, the minutes gone, not in strict mode, and not taken yet today: the extra hour is on offer. */
     val weekendExtraOffered: Boolean
-        get() = weekendMode == app.tend.core.WeekendMode.ASK && BudgetConfig.isWeekend(LocalDateTime.now()) && !isStrict && !weekendExtraToday && app.tend.core.Budget.remainingMinutes(baseConfig, today()) <= 0
+        get() = false // the weekend's extra hour is gone: one simple daily budget
 
     /** Takes the weekend's extra hour, for today only. */
     fun takeWeekendExtra() {
@@ -402,7 +403,7 @@ class TendStore(private val context: Context) {
     /** The budget as set in Settings, without the weekend's extra. */
     var baseConfig: BudgetConfig
         get() = BudgetConfig(
-            freeMinutes = prefs.getInt("cfg_free", BudgetConfig().freeMinutes),
+            freeMinutes = prefs.getInt("cfg_free", BudgetConfig().freeMinutes).coerceIn(BudgetConfig.MIN_MINUTES, BudgetConfig.MAX_MINUTES),
             // Only the picked apps count, unless other kinds were turned on (after this change) in Settings.
         )
         set(v) = edit { putInt("cfg_free", v.freeMinutes) }
