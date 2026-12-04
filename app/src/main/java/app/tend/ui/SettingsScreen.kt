@@ -211,7 +211,7 @@ fun SettingsScreen(
         }
         if (shown != null) Section(shown)
         else {
-            PlusCard(plus, trialDaysLeft, plusPaid, onTestTrial) { onPlus(PlusFrom.SETTINGS) }
+            // tend Plus isn't on sale yet: nothing of it shows (everything is included).
             // What decides the picked apps right now, in one line; and a day off, one tap away.
             var dayOff by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             NowLine(onDayOff = { dayOff = true })
@@ -225,7 +225,7 @@ fun SettingsScreen(
             val summaries = mapOf(
                 "apps" to if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app"),
                 "minutes" to tr("${cfg.freeMinutes} min a day", "napi ${cfg.freeMinutes} perc") + " · " + level,
-                "notes" to when (store.notesLevel) { app.tend.core.NotesLevel.QUIET -> tr("Quiet", "Csendes"); app.tend.core.NotesLevel.NORMAL -> tr("Normal", "Normál"); app.tend.core.NotesLevel.CHATTY -> tr("Chatty", "Beszédes") },
+                "notes" to listOfNotNull(tr("invite", "meghívó").takeIf { store.notesMorning }, tr("minutes", "percek").takeIf { store.notesNudges }, tr("weekly", "heti").takeIf { store.weeklyLetter }).joinToString(", ").ifEmpty { tr("Only the plant you started", "Csak az indított növény") }.replaceFirstChar { it.uppercase() },
                 "account" to if (app.tend.data.Account.user(ctx) != null) tr("Signed in · backup", "Belépve · mentés") else tr("Sign in, backup, friends", "Belépés, mentés, barátok"),
                 "app" to tr("Language, theme, sounds, widget", "Nyelv, téma, hangok, widget"),
             )
@@ -263,7 +263,7 @@ fun SettingsScreen(
 private val SETTINGS_PAGES = listOf(
     Triple("apps", tr("Picked apps", "Kiválasztott appok"), "lock"),
     Triple("minutes", tr("Minutes, strictness, times", "Keret, szigor, időszakok"), "dial"),
-    Triple("notes", tr("Bo's notes", "Bo üzenetei"), "bell"),
+    Triple("notes", tr("Notifications", "Értesítések"), "bell"),
     Triple("account", tr("Account & friends", "Fiók és barátok"), "person"),
     Triple("app", tr("Look & sound", "Megjelenés és hangok"), "sparkle"),
 )
@@ -609,41 +609,17 @@ private fun WeekendRow(strict: Boolean) {
     Choice(listOf(tr("Off", "Ki"), tr("Always", "Mindig"), tr("Ask me", "Kérdezzen")), modes.indexOf(mode)) { store.weekendMode = modes[it]; mode = modes[it] }
 }
 
-/** How much Bo says: three levels, the single notes under "Details". */
+/** What Bo tells you, one switch each: one level for everyone, at most three a day, never at night. */
 @Composable
 private fun NotesCard(
-    avatarName: String, reminderEnabled: Boolean, onReminder: (Boolean) -> Unit, notesMorning: Boolean, notesNudges: Boolean,
-    onNotes: (String, Boolean) -> Unit, weeklyLetter: Boolean, onWeeklyLetter: (Boolean) -> Unit, onChanged: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") avatarName: String, @Suppress("UNUSED_PARAMETER") reminderEnabled: Boolean, @Suppress("UNUSED_PARAMETER") onReminder: (Boolean) -> Unit,
+    notesMorning: Boolean, notesNudges: Boolean,
+    onNotes: (String, Boolean) -> Unit, weeklyLetter: Boolean, onWeeklyLetter: (Boolean) -> Unit, @Suppress("UNUSED_PARAMETER") onChanged: () -> Unit,
 ) = Card {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val store = remember { app.tend.data.TendStore(ctx) }
-    var level by remember { androidx.compose.runtime.mutableStateOf(store.notesLevel) }
-    val levels = app.tend.core.NotesLevel.entries
-    Choice(listOf(tr("Quiet", "Csendes"), tr("Normal", "Normál"), tr("Chatty", "Beszédes")), levels.indexOf(level)) {
-        store.applyNotesLevel(levels[it]); level = levels[it]
-        // The evening recap and the Sunday letter are alarms: set again (or cancelled) for the new level.
-        app.tend.reminder.RecapReminder.schedule(ctx); app.tend.reminder.WeeklyLetter.schedule(ctx)
-        onChanged()
-    }
-    Text(
-        when (level) {
-            app.tend.core.NotesLevel.QUIET -> tr("Only what you start yourself (timers) and calls to the fire.", "Csak amit te indítasz (időzítők), és a tűzhöz hívás.")
-            app.tend.core.NotesLevel.NORMAL -> tr("The morning plan, a heads-up at 10 minutes left, the evening recap, the Sunday letter. At most 3 a day.", "Reggeli terv, jelzés 10 percnél, esti összefoglaló, vasárnapi levél. Naponta legfeljebb 3.")
-            app.tend.core.NotesLevel.CHATTY -> tr("All of those, and $avatarName may say one more a day. At most 4 a day.", "Mindez, és $avatarName naponta egyszer többet szólhat. Naponta legfeljebb 4.")
-        },
-        style = MaterialTheme.typography.bodySmall, color = Brand.Muted, minLines = 2,
-    )
-    var details by remember { androidx.compose.runtime.mutableStateOf(false) }
-    Text(
-        if (details) tr("Hide details", "Részletek elrejtése") else tr("Details", "Részletek"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).tappable { details = !details }.padding(vertical = 6.dp),
-    )
-    if (details) {
-        SwitchRow(tr("Morning plan", "Reggeli terv"), tr("Today's minutes, and the garden", "A mai percek, és a kert"), notesMorning) { onNotes("morning", it) }
-        SwitchRow(tr("Gentle nudges", "Finom emlékeztetők"), tr("When 10 minutes are left", "Amikor 10 perc maradt"), notesNudges) { onNotes("nudges", it) }
-        SwitchRow(tr("Evening recap", "Esti összefoglaló"), tr("A note when the evening starts", "Üzenet, amikor kezdődik az este"), reminderEnabled, onReminder)
-        SwitchRow(tr("Sunday letter", "Vasárnapi levél"), tr("Your week, on Sunday evening", "A heted, vasárnap este"), weeklyLetter, onWeeklyLetter)
-    }
+    SwitchRow(tr("An invite to the garden", "Meghívó a kertbe"), tr("Late afternoon, on a day nothing has grown yet", "Délután, ha aznap még nem nőtt semmi"), notesMorning) { onNotes("morning", it) }
+    SwitchRow(tr("Minutes running out", "Fogyó percek"), tr("When 10 minutes are left", "Amikor 10 perc maradt"), notesNudges) { onNotes("nudges", it) }
+    SwitchRow(tr("Weekly overview", "Heti összesítés"), tr("On Sunday evening", "Vasárnap este"), weeklyLetter, onWeeklyLetter)
+    Text(tr("Your plant growing and your friends' calls always come. At most three others a day, never at night.", "A növényed és a barátaid hívása mindig jön. Másból naponta legfeljebb három, éjjel soha."), style = MaterialTheme.typography.bodySmall)
 }
 
 /** The day as a bar, midnight to midnight: when the evening slows things down and when locks close them. */

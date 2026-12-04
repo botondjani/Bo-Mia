@@ -46,7 +46,6 @@ import app.tend.core.Recap
 import app.tend.reminder.RecapReminder
 import app.tend.reminder.WeeklyLetter
 import java.time.LocalDate
-import app.tend.ui.RecapScreen
 import java.time.LocalTime
 import app.tend.health.TaskSync
 import app.tend.data.TendStore
@@ -404,7 +403,7 @@ class MainActivity : ComponentActivity() {
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
             screen = when (screen) { Screen.PLUS -> plusBack; Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; else -> Screen.HOME }
         }
-        LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.RECAP; openRecap = false } }
+        LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
         LaunchedEffect(openWeek) { if (openWeek) { screen = Screen.GARDEN; openWeek = false } }
         LaunchedEffect(openFriends) { if (openFriends) screen = Screen.HOME }
@@ -581,20 +580,6 @@ class MainActivity : ComponentActivity() {
                 },
             )
 
-            p == "SLEEP" -> app.tend.ui.SleepScreen(store.avatar) { screen = Screen.HOME }
-
-            p == "RECAP" -> {
-                LaunchedEffect(Unit) { store.recapSeenOn = LocalDate.now().toString() }
-                RecapScreen(
-                    avatar = store.avatar,
-                    recap = Recap.of(store.config, store.today(), store.worthItToday(), store.normalMinutes),
-                    plants = remember(refresh) { store.garden().filter { it.date() == LocalDate.now() } },
-                    reminderHour = store.eveningFrom.takeIf { !store.reminderPrompted },
-                    onReminder = ::setReminder,
-                    onGoodNight = { store.goodNight(); screen = Screen.SLEEP; maybeAskReview() },
-                )
-            }
-
             p == "PERMISSIONS" -> PermissionsScreen(store.avatar, permissionActions()) {
                 MonitorService.start(this)
                 screen = Screen.HOME
@@ -701,9 +686,6 @@ class MainActivity : ComponentActivity() {
                 },
                 weekendExtra = store.weekendExtraOffered,
                 onWeekendExtra = { store.takeWeekendExtra(); app.tend.data.Stats.log(this, "weekend_extra", mapOf("from" to "home")); refresh++ },
-                sleeping = now < store.sleepUntil,
-                onWakeUp = { store.wakeUp(); refresh++ },
-                onOpenRecap = { screen = Screen.RECAP },
                 // Right after setup; after a "Not now", the important ones once more a week later.
                 showNextSteps = store.tourDone && (!store.widgetTipDone || store.nextStepsAgainAt in 1..now),
                 nextStepsImportantOnly = store.widgetTipDone,

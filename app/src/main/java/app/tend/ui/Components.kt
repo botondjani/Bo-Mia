@@ -152,12 +152,15 @@ fun brandTend(text: String): androidx.compose.ui.text.AnnotatedString = androidx
     append(text.substring(at))
 }
 
+/** How long every "hold to…" button is held: the same everywhere. */
+const val HOLD_SECONDS = 7f
+
 /**
  * A button that has to be held (a few seconds) for [onDone]: for undoing a promise to yourself, like
  * good night. It fills while held; let go early and it empties again.
  */
 @Composable
-fun HoldToConfirm(label: String, modifier: Modifier = Modifier, seconds: Float = 3f, onDone: () -> Unit) {
+fun HoldToConfirm(label: String, modifier: Modifier = Modifier, seconds: Float = HOLD_SECONDS, onDone: () -> Unit) {
     val progress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val view = androidx.compose.ui.platform.LocalView.current

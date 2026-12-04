@@ -130,22 +130,10 @@ class TendStore(private val context: Context) {
         prefs.edit().putString("worth_asked_day", LocalDate.now().toString()).putInt("worth_asked", worthItAskedToday() + 1).apply()
     }
 
-    /** "Good night" pressed: the paused apps rest until this time (epoch ms); 0 when not. */
-    var sleepUntil: Long
-        get() = prefs.getLong("sleep_until", 0)
-        set(v) { prefs.edit().putLong("sleep_until", v).apply() }
-
-    /** Good night: the paused apps rest until 7:00. */
-    fun goodNight(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) {
-        val wake = (if (now.hour < 7) now.toLocalDate() else now.toLocalDate().plusDays(1)).atTime(7, 0)
-        sleepUntil = wake.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-    }
-
-    /** The lock in force now: a bedtime or work-hours schedule, or "Good night" until 7:00. */
+    /** The lock in force now: a bedtime or work-hours schedule (none in the first gentle days). */
     fun activeLock(pkg: String? = null): LockSchedule? =
-        if (isPaused || (pkg != null && lockPassFor(pkg))) null
-        // The first days: no scheduled lock yet; a good night asked for still holds.
-        else (if (gentleDays) null else LockSchedule.activeOf(lockSchedules, pkg = pkg)) ?: LockSchedule.GOOD_NIGHT.takeIf { System.currentTimeMillis() < sleepUntil }
+        if (isPaused || (pkg != null && lockPassFor(pkg)) || gentleDays) null
+        else LockSchedule.activeOf(lockSchedules, pkg = pkg)
 
     /** Once a day, not in strict mode: 5 minutes of [pkg] during a scheduled lock, for [LOCK_PASS_COINS] coins. */
     val lockPassLeft: Boolean
@@ -160,10 +148,6 @@ class TendStore(private val context: Context) {
     }
 
     private fun lockPassFor(pkg: String) = prefs.getString("lock_pass_pkg", null) == pkg && System.currentTimeMillis() < prefs.getLong("lock_pass_until", 0)
-
-    /** Woken up before 7:00: the apps are back. */
-    /** Up again before 7:00: the apps wake (not in strict mode). */
-    fun wakeUp() { if (!isStrict) sleepUntil = 0 }
 
     /** What each picked app does when opened, where it isn't the Megállító (the default). */
     val appModes: Map<String, app.tend.core.AppMode>

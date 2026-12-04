@@ -304,19 +304,16 @@ class InterstitialActivity : ComponentActivity() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Header(v)
             Text(
-                if (lock == app.tend.core.LockSchedule.GOOD_NIGHT) tr("You said good night: your apps rest until 7:00.", "Jó éjt kívántál: az appjaid 7:00-ig pihennek.")
-                else tr("You can change ${lock.label.lowercase()} in tend's settings.", "Ezt a tend beállításaiban módosíthatod: ${lock.label.lowercase()}."),
+                tr("You can change ${lock.label.lowercase()} in tend's settings.", "Ezt a tend beállításaiban módosíthatod: ${lock.label.lowercase()}."),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
             if (instead != null) PrimaryButton(instead.first, { decide("instead"); instead.second() })
             SecondaryButton(notNowLabel(), ::notNow)
-            // Good night is a promise to yourself, not a cage: a way out when something really can't wait.
-            // Held for a few seconds, not just tapped: it's undoing a promise.
-            // Any other lock: once a day, five minutes for coins (not in strict mode).
+            // Once a day, five minutes for coins (not in strict mode).
             // Only where it would open the app: not when the day's minutes or its own limit are gone too.
-            if (lock != app.tend.core.LockSchedule.GOOD_NIGHT && store.lockPassLeft && !v.locked) SecondaryButton(
+            if (store.lockPassLeft && !v.locked) SecondaryButton(
                 tr("5 minutes · ${TendStore.LOCK_PASS_COINS} coins (once a day)", "5 perc · ${TendStore.LOCK_PASS_COINS} érme (naponta egyszer)"), {
                     if (store.takeLockPass(pkgName)) {
                         decide("lock_pass")
@@ -325,13 +322,6 @@ class InterstitialActivity : ComponentActivity() {
                     }
                 },
             )
-            if (lock == app.tend.core.LockSchedule.GOOD_NIGHT && !store.isStrict) app.tend.ui.HoldToConfirm(tr("Hold if it can't wait", "Tartsd nyomva, ha nem várhat"), seconds = 7f) {
-                decide("woke")
-                store.wakeUp()
-                store.grantPass(pkgName, 5)
-                packageManager.getLaunchIntentForPackage(pkgName)?.let { startActivity(it) }
-                finish()
-            }
         }
     }
 
@@ -406,7 +396,7 @@ class InterstitialActivity : ComponentActivity() {
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
             PrimaryButton(tr("Back to it", "Vissza hozzá"), ::backToIt)
-            app.tend.ui.HoldToConfirm(tr("Hold to let it wilt and open $label", "Tartsd nyomva, ha elengednéd, és megnyitnád: $label"), seconds = 3f) {
+            app.tend.ui.HoldToConfirm(tr("Hold to let it wilt and open $label", "Tartsd nyomva, ha elengednéd, és megnyitnád: $label")) {
                 app.tend.data.Stats.log(this@InterstitialActivity, "focus_left")
                 TaskSync.giveUp(this@InterstitialActivity)
                 packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }

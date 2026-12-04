@@ -37,8 +37,6 @@ data class LockSchedule(
         val WEEKDAYS: Set<DayOfWeek> = ALL_DAYS - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
         val BEDTIME = LockSchedule(false, 23, 7, ALL_DAYS, tr("Bedtime", "Lefekvésidő"), "bed")
         val WORK = LockSchedule(false, 9, 17, WEEKDAYS, tr("Work hours", "Munkaidő"), "work")
-        /** After "Good night", until 7:00: the picked apps rest like at bedtime. */
-        val GOOD_NIGHT = LockSchedule(true, 0, 7, ALL_DAYS, tr("Good night", "Jó éjt"), "night")
 
         /** The schedule locking right now, if any (for [pkg]: one that closes it). */
         fun activeOf(schedules: List<LockSchedule>, t: LocalDateTime = LocalDateTime.now(), pkg: String? = null) =

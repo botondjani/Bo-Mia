@@ -12,7 +12,6 @@ import android.content.Context
 import android.content.Intent
 import app.tend.MainActivity
 import app.tend.R
-import app.tend.core.Patterns
 import app.tend.data.TendStore
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -20,7 +19,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
-/** A short note every Sunday evening: what the week gave back, and what grew. Opens the week. */
+/** The weekly overview on Sunday evening: the phone down, what grew, the phone a day, against last week. Opens the overview. */
 object WeeklyLetter {
     private const val CHANNEL = "weekly"
     const val OPEN_WEEK = "week"
@@ -35,21 +34,21 @@ object WeeklyLetter {
         alarms.setWindow(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), 20 * 60_000L, pi)
     }
 
-    /** The week in two sentences; also used for the text of the notification. */
-    fun text(store: TendStore): Pair<String, String> {
-        val week = Patterns.week(LocalDate.now(), store.daySummaries(), store.answers())
-        val h = week.gotBackMinutes / 60
-        val m = week.gotBackMinutes % 60
-        val gotBack = if (h > 0) tr("$h h $m min", "$h ó $m p") else tr("$m min", "$m perc")
-        val title = tr("Your week with ${store.avatar.displayName}", "A heted, ${store.avatar.displayName} társaságában")
+    /** The week in a sentence or two, against the last: the phone down, what grew, the phone a day. */
+    fun text(store: TendStore, context: Context): Pair<String, String> {
+        val today = LocalDate.now()
+        val p = app.tend.core.Period.WEEK
+        val screen = app.tend.monitor.ScreenTime.days(context, today.minusWeeks(2))
+        val apps = store.daySummaries().associate { it.date to it.usedMinutes }
+        val cur = app.tend.core.PeriodStats.of(p.range(today), store.garden(), screen, apps, today)
+        val prev = app.tend.core.PeriodStats.of(p.range(today.minusWeeks(1)), store.garden(), screen, apps, today)
+        val h = app.tend.core.InsightsOf::hours
+        val title = tr("Your week is ready", "Kész a heti összesítőd")
         val body = buildString {
-            append(tr("You got back $gotBack", "Ennyi időt nyertél vissza: $gotBack"))
+            append(if (cur.grown > 0) tr("${cur.grown} plants grew, ${h(cur.phoneDown)} with the phone down", "${cur.grown} növény nőtt ki, ${h(cur.phoneDown)} telefon nélkül") else tr("Nothing grew this week", "A héten nem nőtt semmi"))
+            if (prev.phoneDown > 0) append(tr(" (last week ${h(prev.phoneDown)})", " (múlt héten ${h(prev.phoneDown)})"))
             append(".")
-            if (week.pauses > 0) append(tr(" You let the scroll go ${week.letGo} of ${week.pauses} times.", " A görgetést ${week.pauses} alkalomból ennyiszer engedted el: ${week.letGo}."))
-        // The garden's week: what grew, and how long the phone was down.
-        val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val g = app.tend.core.Garden.summary(app.tend.core.Garden.between(store.garden(), monday, LocalDate.now()))
-        if (g.grown > 0) append(tr(" ${g.grown} plants grew, ${app.tend.core.InsightsOf.hours(g.minutes)} with the phone down.", " ${g.grown} növény nőtt ki, ${app.tend.core.InsightsOf.hours(g.minutes)} telefon nélkül."))
+            cur.screenPerDay?.let { append(tr(" On the phone ${h(it)} a day.", " Telefonon naponta ${h(it)}.")) }
         }
         return title to body
     }
@@ -57,10 +56,10 @@ object WeeklyLetter {
     internal fun post(context: Context) {
         val store = TendStore(context)
         if (!store.weeklyLetter || !store.onboarded || !RecapReminder.canNotify(context)) return
-        val (title, body) = text(store)
+        val (title, body) = text(store, context)
         store.countNote()
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Weekly letter", "Heti levél"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Weekly overview", "Heti összesítés"), NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
             context, 7,
             Intent(context, MainActivity::class.java).putExtra(RecapReminder.EXTRA_OPEN, OPEN_WEEK)

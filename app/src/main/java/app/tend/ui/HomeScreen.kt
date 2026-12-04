@@ -136,10 +136,6 @@ fun HomeScreen(
     /** Saturday or Sunday with the minutes gone: one more hour on offer, for today only. */
     weekendExtra: Boolean = false,
     onWeekendExtra: () -> Unit = {},
-    /** "Good night" was pressed and it's not 7:00 yet. */
-    sleeping: Boolean = false,
-    onWakeUp: () -> Unit = {},
-    onOpenRecap: () -> Unit,
     /** Show the next steps; called when they're put away. */
     showNextSteps: Boolean = false,
     /** Once, on Android 15+: how to hide Android's "displaying over other apps" note; [onOverlayNoteTip] when seen. */
@@ -180,22 +176,22 @@ fun HomeScreen(
             IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onOpenSettings)
         }
 
-        // The companion, and what they say.
-        Row(Modifier.fillMaxWidth().surface(radius = 22.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val mood = app.tend.core.Moods.atNight(Moods.of(cfg, day), isEvening)
-            CharacterView(avatar, if (sleeping) app.tend.core.Mood.SLEEPING else mood, 64.dp)
-            Spacer(Modifier.width(12.dp))
-            Text(Moods.line(cfg, day, welcomeBack, canClose = permissions.overlay), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        // Bo speaks up only when it matters: minutes running low or gone, or back after a while.
+        val left = Budget.remainingMinutes(cfg, day)
+        if (welcomeBack || left < app.tend.core.Moods.LOW_BUDGET_MINUTES) Row(
+            Modifier.fillMaxWidth().surface(radius = 20.dp).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CharacterView(avatar, app.tend.core.Moods.atNight(Moods.of(cfg, day), isEvening), 48.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(Moods.line(cfg, day, welcomeBack, canClose = permissions.overlay), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, modifier = Modifier.weight(1f))
         }
 
-        // One main thing to do, by the moment: a day off or the night, a friend at the fire, tonight's
-        // recap, or putting the phone down.
+        // One main thing to do, by the moment: a day off, a friend at the fire, or putting the phone down.
         val now = System.currentTimeMillis()
         val main = when {
-            pausedUntil > now || sleeping -> "rest"
+            pausedUntil > now -> "rest"
             focusSecondsLeft == null && atFire.isNotEmpty() -> "fire"
             focusSecondsLeft == null && fireCall != null -> "call"
-            isEvening -> "recap"
             else -> "phone"
         }
         @Composable
@@ -209,25 +205,6 @@ fun HomeScreen(
         when (main) {
             "rest" -> {
                 if (pausedUntil > System.currentTimeMillis()) Notice("sun", tr("Day off until ${breakEnd(pausedUntil)}", "Szabadnap eddig: ${breakEnd(pausedUntil)}"), tr("No pauses, locks or counting. Tap to come back.", "Nincs Megállító, zárás, számolás. Koppints, ha visszajönnél."), onResume)
-                // After "Good night": the paused apps rest until morning, with a way back.
-                else if (sleeping) {
-                    // Waking them takes a moment's thought: a dialog, and a button held for a few seconds.
-                    var waking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-                    GoodNightCard(avatar, strict) { waking = true }
-                    if (waking) androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { waking = false },
-                        icon = { CharacterView(avatar, app.tend.core.Mood.SLEEPING, 72.dp, lightweight = true) },
-                        title = { Text(tr("Wake the apps?", "Felébreszted az appokat?")) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Text(tr("You said good night, and ${avatar.displayName} is asleep. The apps rest until 7:00. Do you really need them now?", "Jó éjt kívántál, és ${avatar.displayName} már alszik. Az appok 7:00-ig pihennek. Tényleg most kellenek?"))
-                                HoldToConfirm(tr("Hold to wake the apps", "Tartsd nyomva az ébresztéshez"), seconds = 7f) { waking = false; onWakeUp() }
-                            }
-                        },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { waking = false }) { Text(tr("Let them rest", "Hadd pihenjenek")) } },
-                        containerColor = Brand.Card,
-                    )
-                }
             }
             "fire" -> atFire.firstOrNull()?.let { f ->
                 // A friend at the fire: join them.
@@ -247,11 +224,6 @@ fun HomeScreen(
                     ChipButton(tr("Join", "Csatlakozom"), onAnswerCall)
                     ChipButton(tr("Not now", "Most nem"), onDismissCall, filled = false)
                 }
-            }
-            "recap" -> {
-                // The evening: tonight's recap.
-                val seen = app.tend.data.TendStore(context).recapSeenOn == day.date.toString()
-                Notice("moon", if (seen) tr("Tonight's recap", "A ma esti összefoglaló") else tr("Tonight's recap is ready", "Kész a ma esti összefoglaló"), if (seen) tr("See it again", "Megnézem újra") else tr("See what today gave back", "Nézd meg, mit adott vissza a mai nap"), onOpenRecap)
             }
             else -> PhoneDown()
         }
@@ -467,81 +439,93 @@ private fun greeting(): String = when (java.time.LocalTime.now().hour) {
     else -> tr("Good evening", "Szép estét")
 }
 
+/**
+ * While the phone is down: the plant growing on its island, as far as it has got (a bud by now, a bunch
+ * soon), Bo beside it keeping you company (tap him, and he talks; he says so when the plant gets finer),
+ * the time left, and how far to the bloom it's growing to. Giving up is a 7-second hold.
+ */
 @Composable
 fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Species, secondsLeft: Long, onCancel: () -> Unit) {
-    // A short start: the screen settles in, the ring draws itself, Bo pops in and says "Here we go!".
     val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    var hello by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        appear.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 220f))
-        kotlinx.coroutines.delay(900)
-        hello = false
+    androidx.compose.runtime.LaunchedEffect(Unit) { appear.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 220f)) }
+    val total = task.target * 60L
+    val elapsedMin = ((total - secondsLeft) / 60).toInt()
+    val progress = ((total - secondsLeft).toFloat() / total).coerceIn(0f, 1f)
+    val target = app.tend.core.Bloom.of(task.target)
+    val now = app.tend.core.Bloom.entries.last { elapsedMin >= it.from && it.ordinal <= target.ordinal }
+    // What Bo says: on a tap, a new line; when the plant gets finer, he says so. Each fades after a while.
+    val lines = listOf(
+        tr("Shh, it's growing.", "Psszt, nő."),
+        tr("You're doing well.", "Jól csinálod."),
+        tr("I'll keep an eye on it.", "Figyelek rá."),
+        tr("Look how it's coming along!", "Nézd, hogy halad!"),
+        tr("The apps can wait. This can't.", "Az appok várhatnak. Ez nem."),
+    ) + (now.next?.takeIf { it.ordinal <= target.ordinal }?.let { n -> listOf(tr("${app.tend.core.InsightsOf.hours(n.from - elapsedMin)} more, and it's ${n.title.lowercase()}.", "Még ${app.tend.core.InsightsOf.hours(n.from - elapsedMin)}, és ${n.title.lowercase()} lesz.")) } ?: emptyList())
+    var said by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(tr("Here we go!", "Kezdjük!")) }
+    var tap by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var lastBloom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(now) }
+    androidx.compose.runtime.LaunchedEffect(now) {
+        if (now != lastBloom) { said = tr("It's ${now.title.lowercase()} now!", "${now.title} lett belőle!"); lastBloom = now }
     }
-    var asking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    FocusTimerContent(avatar, task, species, secondsLeft, { asking = true }, appear.value, hello)
-    if (asking) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text(tr("Let it wilt?", "Elengeded?")) },
-        text = { Text(tr("If you stop now, ${species.the} wilts. It stays in your garden, dry.", "Ha most abbahagyod, ${species.the} elhervad. Szárazon a kertedben marad.")) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; onCancel() }) { Text(tr("Stop", "Abbahagyom"), color = Brand.Warn) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text(tr("Keep growing", "Hadd nőjön"), color = Brand.Moss) } },
-        containerColor = Brand.Card,
-    )
-}
+    androidx.compose.runtime.LaunchedEffect(said, tap) { if (said != null) { kotlinx.coroutines.delay(4500); said = null } }
+    val hop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(tap) { if (tap > 0) { hop.animateTo(1f, androidx.compose.animation.core.tween(160)); hop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.4f)) } }
 
-@Composable
-private fun FocusTimerContent(
-    avatar: Avatar, task: TaskDef, species: app.tend.core.Species, secondsLeft: Long, onCancel: () -> Unit, appear: Float, hello: Boolean,
-) = Column(
-    Modifier.fillMaxSize().background(Brand.Sage).graphicsLayer {
-        alpha = appear.coerceIn(0f, 1f)
-        scaleX = 0.94f + 0.06f * appear
-        scaleY = scaleX
-    }.padding(24.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-) {
-    Text(if (hello) tr("HERE WE GO!", "KEZDJÜK!") else tr("GROWING: ${species.title.uppercase()}", "NŐ: ${species.title.uppercase()}"), style = MaterialTheme.typography.labelSmall)
-    // The ring holds only what grows and the time left; everything else sits outside it.
-    Box(Modifier.size(272.dp), contentAlignment = Alignment.Center) {
-        val total = task.target * 60f
-        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-            val w = 12.dp.toPx()
-            val inset = w / 2
-            val arc = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
-            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
-            val style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            // A soft disc inside the ring, so the plant stands on something.
-            drawCircle(Brand.Card, size.minDimension / 2 - w)
-            drawArc(Brand.Mint.copy(alpha = 0.3f), 0f, 360f, false, topLeft, arc, style = style)
-            drawArc(Brand.Moss, -90f, 360f * (1f - secondsLeft / total) * appear.coerceIn(0f, 1f), false, topLeft, arc, style = style)
+    Column(
+        Modifier.fillMaxSize().background(Brand.Sage).graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    ) {
+        Text(tr("GROWING: ${species.title.uppercase()}", "NŐ: ${species.title.uppercase()}"), style = MaterialTheme.typography.labelSmall)
+        // Said in whole minutes: a screen reader doesn't need every second.
+        val minutesLeft = ((secondsLeft + 59) / 60).toInt()
+        Text(
+            "%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.displayLarge, color = Brand.Moss,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = tr("$minutesLeft min left", "még $minutesLeft perc") },
+        )
+        // The island, the plant on it as far as it has got, and Bo beside it.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1.15f)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "${species.title}, ${now.title.lowercase()}" }) {
+                plantOnIsland(species, now.size, size.width, size.height, 3, growth = 0.55f + 0.45f * progress, cxFrac = 0.4f, scale = 1.35f)
+            }
+            // Bo stands on the grass, to the right of the plant.
+            val bo = 72.dp
+            Box(Modifier.offset(x = maxWidth * 0.66f - bo / 2, y = maxHeight * 0.74f - bo)) {
+                Box(
+                    Modifier.graphicsLayer { translationY = -14f * density * hop.value }
+                        .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { tap++; said = lines[tap % lines.size] },
+                ) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 84.dp) }
+            }
+            // What Bo says, in a bubble above him.
+            androidx.compose.animation.AnimatedVisibility(
+                said != null, Modifier.align(Alignment.TopEnd).offset(y = maxHeight * 0.74f - bo - 58.dp),
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
+                exit = androidx.compose.animation.fadeOut(),
+            ) {
+                Text(
+                    said.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink,
+                    modifier = Modifier.widthIn(max = 200.dp).surface(radius = 18.dp).padding(horizontal = 14.dp, vertical = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer {
-            val pop = 0.6f + 0.4f * appear
-            scaleX = pop; scaleY = pop
-        }) {
-            GrowingPlant(species, task.target, (1f - secondsLeft / total).coerceIn(0f, 1f), Modifier.size(150.dp))
-            // Said in whole minutes: a screen reader doesn't need every second.
-            val minutesLeft = ((secondsLeft + 59) / 60).toInt()
-            Text(
-                "%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.headlineLarge, color = Brand.Moss,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = tr("$minutesLeft min left", "még $minutesLeft perc") },
-            )
+        // How far: the bar, where it is now and what it's growing to.
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Brand.Mint.copy(alpha = 0.28f))) {
+                Box(Modifier.fillMaxWidth(progress).height(10.dp).clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Brand.Mint, Brand.Moss))))
+            }
+            Row {
+                Text(tr("Now: ${now.title.lowercase()}", "Most: ${now.title.lowercase()}"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss, modifier = Modifier.weight(1f))
+                Text(tr("Growing to: ${target.title.lowercase()} · +${target.coins} coins", "Cél: ${target.title.lowercase()} · +${target.coins} érme"), style = MaterialTheme.typography.bodySmall)
+            }
         }
+        Text(
+            tr("Open an app, and it wilts. Calls and the clock stay open.", "Ha megnyitsz egy appot, elhervad. A hívások és az óra elérhetők."),
+            style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        HoldToConfirm(tr("Hold to give up", "Tartsd nyomva, ha feladnád"), Modifier.padding(horizontal = Space.l), onDone = onCancel)
     }
-    // Under the ring: Bo, keeping the phone company while it sleeps face down.
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        CharacterView(avatar, app.tend.core.Mood.HAPPY, 64.dp)
-        FaceDownPhone()
-    }
-    Text(
-        tr("Open an app, and ${species.the} wilts. Grown: +${app.tend.core.Bloom.of(task.target).coins} coins.", "Ha megnyitsz egy appot, ${species.the} elhervad. Ha kinő: +${app.tend.core.Bloom.of(task.target).coins} érme."),
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-    )
-    SecondaryButton(tr("Give up", "Feladom"), onCancel, modifier = Modifier.padding(horizontal = Space.xxl))
 }
-
 
 /**
  * A phone lying face down on the ground, seen from a little above: the back up (camera bump, lenses,
@@ -604,42 +588,6 @@ internal fun FaceDownPhone(modifier: Modifier = Modifier) {
             drawPath(androidx.compose.ui.graphics.Path().apply {
                 moveTo(zx - zs / 2, zy - zs / 2); lineTo(zx + zs / 2, zy - zs / 2); lineTo(zx - zs / 2, zy + zs / 2); lineTo(zx + zs / 2, zy + zs / 2)
             }, Brand.Moss.copy(alpha = 0.8f * a), style = androidx.compose.ui.graphics.drawscope.Stroke(2.4f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        }
-    }
-}
-
-/**
- * After "Good night": a small night sky (deep blue, a crescent and a few stars) with the companion
- * asleep, the apps resting until 7:00, and (unless strict) a quiet way to wake them.
- */
-@Composable
-private fun GoodNightCard(avatar: Avatar, strict: Boolean, onWake: () -> Unit) = Box(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF1E2A4A), Color(0xFF34406B)))),
-) {
-    // The sky: a crescent and stars, drawn behind.
-    androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-        val stars = listOf(0.62f to 0.18f, 0.74f to 0.42f, 0.86f to 0.22f, 0.55f to 0.7f, 0.93f to 0.62f, 0.68f to 0.84f, 0.8f to 0.08f)
-        stars.forEachIndexed { i, (x, y) -> drawCircle(Color.White.copy(alpha = if (i % 2 == 0) 0.75f else 0.4f), (if (i % 3 == 0) 1.8f else 1.2f) * density, androidx.compose.ui.geometry.Offset(x * size.width, y * size.height)) }
-        val m = androidx.compose.ui.geometry.Offset(size.width - 26.dp.toPx(), 24.dp.toPx())
-        val r = 10.dp.toPx()
-        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFF4E7B9).copy(alpha = 0.22f), Color.Transparent), m, r * 2.6f), r * 2.6f, m)
-        // A crescent: the moon with a bite of sky taken out of it.
-        val moon = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(m, r)) }
-        val bite = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(m + androidx.compose.ui.geometry.Offset(r * 0.5f, -r * 0.35f), r * 0.85f)) }
-        drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moon, bite), Color(0xFFF4E7B9))
-    }
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        CharacterView(avatar, app.tend.core.Mood.SLEEPING, 64.dp, lightweight = true)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f).padding(end = 34.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(tr("Good night", "Jó éjt"), style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text(tr("Your apps rest until 7:00.", "Az appjaid reggel 7:00-ig pihennek."), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
-            if (strict) Text(tr("Strict mode: they wake at 7:00", "Szigorú fokozat: 7:00-kor ébrednek"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
-            else Text(
-                tr("Need them?", "Kellenek?"), style = MaterialTheme.typography.labelLarge, color = Color.White,
-                modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).tappable(onClick = onWake).padding(horizontal = 14.dp, vertical = 8.dp),
-            )
         }
     }
 }

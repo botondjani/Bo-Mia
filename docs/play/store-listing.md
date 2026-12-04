@@ -60,10 +60,9 @@ APP LIMITS THAT MAKE SENSE
 • A pause before the apps you pick: a breath, and often that's all it takes
 • Close only Reels & Shorts if you like: messages and search keep working
 • Slower or closed in the evening, work hours, an extra hour at the weekend
-• Good night: your apps rest until 7:00, Bo sleeps too
 
-EVERY DAY, EVERY WEEK
-In the evening, the day's garden and the time you won back; on Sunday your week: how long you were off the phone, what grew, how much less time the apps took.
+YOUR WEEK
+Your week at a glance: how long you were off the phone, what grew, how long you were on it a day, against last week. Months and years back, too.
 
 BETTER TOGETHER
 Add friends, visit their gardens, call them to the fire and put your phones down at the same time. No chat, no feed, no likes.

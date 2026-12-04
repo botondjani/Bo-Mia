@@ -314,7 +314,7 @@ fun CoinIcon(size: androidx.compose.ui.unit.Dp) = Canvas(Modifier.size(size)) {
 /** The season, and the special time if one is on: "Winter · Advent, 22 more days". */
 @Composable
 fun SeasonLine(date: LocalDate) {
-    val special = SpecialTime.on(date)
+    val special = SpecialTime.on(date).takeIf { date == LocalDate.now() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(Season.of(date).title, style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
         special?.let {
@@ -463,9 +463,10 @@ private fun lengthText(m: Int) = when {
 }
 
 /** A plant on a little round of grass, the garden's island in small: the preview and the seed tiles. */
-private fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float, seed: Int) {
-    val cx = w / 2; val gy = h * 0.72f
+internal fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float, seed: Int, growth: Float = 1f, cxFrac: Float = 0.5f, scale: Float = 1f) {
+    val gy = h * 0.72f
     val rx = w * 0.36f; val ry = w * 0.095f; val depth = w * 0.07f
+    val cx = w / 2
     // Its shadow, then the soil body (the grass round's lower half, deepened), then the grass on top.
     drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.14f), Color.Transparent), Offset(cx, gy + ry + depth * 2.1f), rx * 0.7f), Offset(cx - rx * 0.7f, gy + ry + depth * 1.7f), Size(rx * 1.4f, ry * 0.9f))
     val body = Path().apply {
@@ -478,8 +479,8 @@ private fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float, 
     drawArc(Color(0xFF5E9E45), 0f, 180f, true, Offset(cx - rx, gy - ry + ry * 0.35f), Size(rx * 2, ry * 2))
     drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB4E08A), Color(0xFF6FB050)), Offset(cx - rx * 0.3f, gy - ry * 0.5f), rx * 1.2f), Offset(cx - rx, gy - ry), Size(rx * 2, ry * 2))
     // Tall ones a little smaller, so the finest still fits.
-    val unit = w * (if (sp == Species.SUNFLOWER) 0.5f else 0.62f) * (if (size >= 5) 0.88f else 1f)
-    drawPlant(sp, size, true, cx, gy, unit, seed = seed)
+    val unit = w * (if (sp == Species.SUNFLOWER) 0.5f else 0.62f) * (if (size >= 5) 0.88f else 1f) * scale
+    drawPlant(sp, size, true, w * cxFrac, gy, unit, growth = growth, seed = seed)
 }
 
 /**
@@ -554,10 +555,20 @@ fun PlantCard(
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(52.dp).clip(CircleShape)) {
-                val gy = size.height * 0.84f
-                drawOval(Soil, Offset(size.width * 0.25f, gy - size.width * 0.045f), Size(size.width * 0.5f, size.width * 0.1f))
-                drawPlant(chosen, 3, true, size.width / 2, gy, size.width * (if (chosen == Species.SUNFLOWER) 0.7f else 0.95f), seed = 1)
+            // Not the plant itself (that's above): a seed bag, the sign for "choose what to plant".
+            Canvas(Modifier.size(30.dp)) {
+                val w = size.width; val h = size.height
+                val bag = Path().apply {
+                    moveTo(w * 0.22f, h * 0.18f); lineTo(w * 0.78f, h * 0.18f)
+                    quadraticTo(w * 0.86f, h * 0.55f, w * 0.8f, h * 0.92f); lineTo(w * 0.2f, h * 0.92f)
+                    quadraticTo(w * 0.14f, h * 0.55f, w * 0.22f, h * 0.18f); close()
+                }
+                drawPath(bag, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFE2C38E), Color(0xFFC79A5A)), 0f, w))
+                drawLine(Color(0xFF9C7440), Offset(w * 0.2f, h * 0.3f), Offset(w * 0.8f, h * 0.3f), w * 0.05f, StrokeCap.Round)
+                // A sprout printed on it.
+                drawLine(Brand.Moss, Offset(w * 0.5f, h * 0.8f), Offset(w * 0.5f, h * 0.5f), w * 0.07f, StrokeCap.Round)
+                drawOval(Brand.Moss, Offset(w * 0.27f, h * 0.44f), Size(w * 0.24f, h * 0.13f))
+                drawOval(Brand.Moss, Offset(w * 0.5f, h * 0.38f), Size(w * 0.24f, h * 0.13f))
             }
         }
         PrimaryButton(tr("Start", "Indítás"), onStart, modifier = Modifier.weight(1f))

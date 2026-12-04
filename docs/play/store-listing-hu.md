@@ -41,10 +41,9 @@ APPKORLÁT, AMINEK VAN ÉRTELME
 • Megállító: egy lélegzetvételnyi szünet a kiválasztott appok előtt, és gyakran ennyi is elég
 • Csak a Reels és a Shorts zár be, ha így szeretnéd: az üzenetek és a keresés működnek
 • Esti lassítás vagy zár, munkaidő, hétvégi plusz óra
-• Jó éjt: az appjaid reggel 7:00-ig pihennek, Bo is alszik
 
-NAPI ÉS HETI VISSZAJELZÉS
-Este a nap kertje és a visszanyert idő, vasárnap a heted: mennyit voltál telefon nélkül, mi nőtt ki, mennyivel kevesebb időt vittek el az appok.
+HETI ÖSSZESÍTÉS
+A heted egy pillantással: mennyit voltál telefon nélkül, mi nőtt ki, mennyit telefonoztál naponta, a múlt héthez képest. Hónapokra és évekre visszamenőleg is.
 
 EGYÜTT KÖNNYEBB
 Vedd fel a barátaidat, nézd meg a kertjüket, hívd őket a tűzhöz, és tegyétek le egyszerre a telefont. Nincs chat, nincs hírfolyam, nincsenek lájkok.

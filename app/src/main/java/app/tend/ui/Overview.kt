@@ -140,18 +140,22 @@ fun OverviewScreen(
                 Text(label(period, day), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 Arrow(back = false, enabled = !atEnd) { anchor = period.shift(day, 1).toEpochDay(); picked = null }
             }
-            if (today in range) SeasonLine(today)
+            // Always a line here (the season of that stretch), so the island doesn't move when paging.
+            SeasonLine(minOf(range.endInclusive, today))
             GardenBed(shown, Modifier.padding(horizontal = 12.dp), date = minOf(range.endInclusive, today), minRows = if (period == Period.WEEK) 2 else 4) { picked = it }
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Count(tr("grown", "kinőtt"), cur.grown, Brand.Moss)
                 Count(tr("wilted", "elhervadt"), cur.wilted, Brand.Muted)
             }
-            picked?.let { p ->
+            // A tapped plant, said below; the line is always there, so nothing below moves either.
+            val tapped = picked
+            if (tapped == null) Text(tr("Tap a plant", "Koppints egy növényre"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+            tapped?.let { p ->
                 val at = java.time.Instant.ofEpochMilli(p.start).atZone(java.time.ZoneId.systemDefault())
                 Text(
                     "${p.species.title} · " + at.toLocalDate().format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) +
                         " · " + InsightsOf.hours(p.minutes) + if (p.grown) "" else tr(" · wilted", " · elhervadt"),
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
