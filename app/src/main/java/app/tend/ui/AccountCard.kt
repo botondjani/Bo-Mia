@@ -108,7 +108,7 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
                 ChipButton(tr("Delete account", "Fiók törlése"), { confirmDelete = true }, filled = false)
             }
         } else {
-            Text(tr("Back up your camp, and visit your friends' camps. Optional: tend works fully without it.", "Mentsd el a táborod, és látogasd meg a barátaidét. Nem kötelező: a tend enélkül is teljes."), style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Back up your garden, and put the phone down with friends. Optional: tend works fully without it.", "Mentsd el a kerted, és tedd le a telefont a barátaiddal. Nem kötelező: a tend enélkül is teljes."), style = MaterialTheme.typography.bodyMedium)
             if (!useEmail) {
                 PrimaryButton(if (busy) tr("Opening Google…", "Google megnyitása…") else tr("Continue with Google", "Folytatás Google-lel"), {
                     // Inside a popup the context is a wrapper: the activity is found under it.
@@ -154,16 +154,16 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
         // What's in the backup, so it's clear what "Keep this phone's" would throw away.
         val prefs = saved.data.optJSONObject("prefs")
         fun pref(key: String) = prefs?.optJSONObject(key)?.opt("v")
-        val things = (pref("placed") as? String).orEmpty().split(',').count { it.contains(':') } + (pref("chest") as? String).orEmpty().split(',').count { it.isNotBlank() }
-        val acorns = (pref("acorns") as? Number)?.toInt() ?: 0
+        val coins = (pref("coins") as? Number)?.toInt() ?: 0
+        val plants = saved.data.optJSONObject("files")?.optString("garden.csv").orEmpty().lines().count { it.isNotBlank() }
         var sure by androidx.compose.runtime.remember { mutableStateOf(false) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
-            title = { Text(if (sure) tr("Replace the backup?", "Felülírod a mentést?") else tr("Restore your camp?", "Visszaállítod a táborod?")) },
+            title = { Text(if (sure) tr("Replace the backup?", "Felülírod a mentést?") else tr("Restore your garden?", "Visszaállítod a kerted?")) },
             text = {
                 Text(
-                    if (sure) tr("The camp in the backup ($things things, $acorns acorns) will be gone for good.", "A mentett tábor ($things tárgy, $acorns makk) végleg elvész.")
-                    else tr("There's a backup from $date: $things things, $acorns acorns. Restoring brings it to this phone.", "Van egy mentésed ($date): $things tárgy, $acorns makk. A visszaállítás ezt hozza vissza erre a telefonra."),
+                    if (sure) tr("The garden in the backup ($plants plants, $coins coins) will be gone for good.", "A mentett kert ($plants növény, $coins érme) végleg elvész.")
+                    else tr("There's a backup from $date: $plants plants, $coins coins. Restoring brings it to this phone.", "Van egy mentésed ($date): $plants növény, $coins érme. A visszaállítás ezt hozza vissza erre a telefonra."),
                 )
             },
             confirmButton = {

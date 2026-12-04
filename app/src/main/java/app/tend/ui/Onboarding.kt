@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
-import app.tend.core.AppKinds
 import app.tend.core.BudgetConfig
 import app.tend.core.Budget
 import app.tend.core.DayState
@@ -298,18 +297,10 @@ fun Onboarding(
                     Says(avatar,
                         tr("How much time a day for them?", "Mennyi idő jár rájuk naponta?"),
                         (if (now > 0) tr("They take about $now min a day now. ", "Most nagyjából napi $now percet visznek el. ") else "") +
-                            tr("A little comes free; the rest you unlock.", "Egy kevés ingyen jár, a többit te oldod fel."),
+                            tr("When they're gone, those apps rest until tomorrow.", "Ha elfogy, ezek az appok holnapig pihennek."),
                         figure = 0.dp,
                     )
-                    Card {
-                        Stepper(tr("Free every day", "Ingyen naponta"), tr("For the picked apps", "A kiválasztott appokra"), listOf(15, 30, 45, 60), cfg.freeMinutes) {
-                            onConfig(cfg.copy(freeMinutes = it, totalMinutes = maxOf(cfg.totalMinutes, it)))
-                        }
-                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Brand.Sage))
-                        Stepper(tr("At most a day", "Naponta legfeljebb"), tr("With the minutes you unlock", "A feloldott percekkel együtt"), listOf(90, 120, 180, 240), cfg.totalMinutes) {
-                            onConfig(cfg.copy(totalMinutes = it, freeMinutes = minOf(cfg.freeMinutes, it)))
-                        }
-                    }
+                    Card { BudgetSteppers(cfg, onConfig) }
                 }
 
             }
@@ -542,36 +533,13 @@ private fun AppIcon(catalog: AppCatalog, pkg: String, size: Dp, modifier: Modifi
 }
 
 
-/** The two steppers on their own, for a card that holds more. */
+/** The day's minutes: one number. */
 @Composable
 fun BudgetSteppers(cfg: BudgetConfig, onConfig: (BudgetConfig) -> Unit) {
-    Stepper(tr("Free every day", "Minden nap jár"), tr("No effort needed", "Semmit nem kell tenned érte"), listOf(15, 30, 45, 60), cfg.freeMinutes) {
-        onConfig(cfg.copy(freeMinutes = it, totalMinutes = maxOf(cfg.totalMinutes, it)))
+    Stepper(tr("Minutes a day", "Napi perc"), tr("For the picked apps, together", "A kiválasztott appokra, együtt"), listOf(15, 30, 45, 60, 90, 120), cfg.freeMinutes) {
+        onConfig(cfg.copy(freeMinutes = it))
     }
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Brand.Sage))
-    Stepper(tr("Max per day", "Napi maximum"), tr("With earned minutes", "A megszerzett percekkel együtt"), listOf(90, 120, 180, 240), cfg.totalMinutes) {
-        onConfig(cfg.copy(totalMinutes = it, freeMinutes = minOf(cfg.freeMinutes, it)))
-    }
-    Text(tr("At 0 the picked apps stay closed until you earn more with an activity. Every day starts fresh.", "Nullánál a kiválasztott appok zárva maradnak, amíg egy tevékenységgel nem szerzel többet. Minden nap tiszta lappal indul."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
-}
-
-/** Other apps of these kinds (not picked) count against the minutes too, with no Megállító. */
-@Composable
-fun CountedKinds(cfg: BudgetConfig, onConfig: (BudgetConfig) -> Unit) {
-    Text(tr("The rest count too", "A többi is számít"), style = MaterialTheme.typography.titleMedium)
-    Text(tr("Other social, video and game apps you didn't pick: no pause, their time just comes off the same minutes", "A nem kiválasztott közösségi, videós és játékappok: Megállító nélkül, csak az idejük fogy ugyanabból a keretből"), style = MaterialTheme.typography.bodyMedium)
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(AppKinds.SOCIAL to tr("Social", "Közösségi"), AppKinds.VIDEO to tr("Video", "Videó"), AppKinds.GAMES to tr("Games", "Játékok")).forEach { (kind, label) ->
-            val on = kind in cfg.counted
-            Text(
-                label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), textAlign = TextAlign.Center,
-                color = if (on) Color.White else Brand.Moss,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Brand.Moss else Brand.Sage)
-                    .border(1.dp, if (on) Brand.Moss else Brand.Mint, RoundedCornerShape(14.dp))
-                    .clickable { onConfig(cfg.copy(counted = if (on) cfg.counted - kind else cfg.counted + kind)) }.padding(vertical = 10.dp),
-            )
-        }
-    }
+    Text(tr("At 0 the picked apps rest until tomorrow. Every day starts fresh.", "Nullánál a kiválasztott appok holnapig pihennek. Minden nap tiszta lappal indul."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
 }
 
 @Composable
@@ -796,7 +764,7 @@ fun LimitedModeDialog(p: Permissions, onConfirm: () -> Unit, onDismiss: () -> Un
         ) {
             Text(tr("Continue in limited mode?", "Folytatod korlátozott módban?"), style = MaterialTheme.typography.titleLarge)
             if (!p.usageAccess) Text(
-                tr("Without usage access, tend can't see screen time or app opens. Activities, the reading timer and the camp still work.", "Használati hozzáférés nélkül a tend nem látja a képernyőidőt és az appmegnyitásokat. A tevékenységek, az olvasásidőzítő és a tábor így is működnek."),
+                tr("Without usage access, tend can't see screen time or app opens. Phone down and the garden still work.", "Használati hozzáférés nélkül a tend nem látja a képernyőidőt és az appmegnyitásokat. A Telefon le és a kert így is működik."),
                 style = MaterialTheme.typography.bodyLarge,
             )
             if (p.usageAccess && !p.overlay) Text(
@@ -826,7 +794,7 @@ private fun Says(avatar: Avatar, line: String, small: String? = null, figure: Dp
     }
 }
 
-/** Where acorns come from, at a glance: three small tiles, each a picture and what it gives. */
+/** Where coins come from, at a glance: three small tiles, each a picture and what it gives. */
 @Composable
 private fun Point(icon: String, text: String) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.Card).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
     TendIcons.Badge(icon, 36.dp)

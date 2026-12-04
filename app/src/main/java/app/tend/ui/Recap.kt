@@ -46,6 +46,8 @@ import app.tend.core.Recap
 fun RecapScreen(
     avatar: Avatar,
     recap: Recap,
+    /** What grew today (and wilted). */
+    plants: List<app.tend.core.Plant> = emptyList(),
     reminderHour: Int?,
     onReminder: (Boolean) -> Unit,
     onGoodNight: () -> Unit,
@@ -59,12 +61,26 @@ fun RecapScreen(
         style = MaterialTheme.typography.headlineLarge,
     )
     Text(
-        if (recap.tonightAcorns > 0) tr("Minutes you could have scrolled, and didn't. +${recap.tonightAcorns} acorns at midnight.", "Percek, amiket elgörgethettél volna, de nem tetted. Éjfélkor +${recap.tonightAcorns} makk.")
+        if (recap.tonightCoins > 0) tr("Minutes you could have scrolled, and didn't. +${recap.tonightCoins} coins at midnight.", "Percek, amiket elgörgethettél volna, de nem tetted. Éjfélkor +${recap.tonightCoins} érme.")
         else tr("That happens. Tomorrow's a fresh start.", "Előfordul. Holnap tiszta lappal indulunk."),
         style = MaterialTheme.typography.bodyLarge, color = Brand.Muted,
     )
 
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { CharacterView(avatar, Mood.SLEEPY, 160.dp) }
+    // Tonight's harvest: what grew today, and Bo by it.
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("TODAY'S GARDEN", "A MAI KERT"), style = MaterialTheme.typography.labelSmall)
+                Text(
+                    if (plants.isEmpty()) tr("Nothing planted today. Tomorrow, maybe?", "Ma nem ültettél semmit. Holnap talán?")
+                    else gardenLine(plants) + tr(" · +${app.tend.core.Garden.summary(plants).minutes} coins", " · +${app.tend.core.Garden.summary(plants).minutes} érme"),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            CharacterView(avatar, Mood.SLEEPY, 64.dp, lightweight = true)
+        }
+        if (plants.isNotEmpty()) GardenBed(plants, minRows = 1)
+    }
 
     if (recap.worthItAnswers > 0) Card {
         Text(tr("WORTH IT? TODAY", "MEGÉRTE? MA"), style = MaterialTheme.typography.labelSmall)

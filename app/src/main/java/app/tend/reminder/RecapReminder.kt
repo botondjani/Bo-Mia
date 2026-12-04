@@ -29,8 +29,8 @@ object RecapReminder {
     private const val CHANNEL = "recap"
     private const val WINDOW_MS = 10 * 60_000L
     const val EXTRA_OPEN = "open"
-    /** Opened from a pause: home, with the activities in view. */
-    const val OPEN_ACTIVITIES = "activities"
+    /** Opened from a pause: home. */
+    const val OPEN_HOME = "home"
     const val OPEN_RECAP = "recap"
 
     fun schedule(context: Context) {
@@ -54,10 +54,12 @@ object RecapReminder {
         if (store.recapSeenOn == LocalDate.now().toString()) return // already looked tonight
         val recap = Recap.of(store.config, store.today(), store.worthItToday(), store.normalMinutes)
         val name = store.avatar.displayName
+        val grown = store.garden().count { it.grown && it.date() == LocalDate.now() }
+        val garden = if (grown > 0) tr(" $grown new in the garden.", " $grown új növény a kertben.") else ""
         val text = when {
-            recap.gotBackMinutes > 0 && recap.tonightAcorns > 0 -> tr("You got back ${recap.gotBackMinutes} min today: +${recap.tonightAcorns} acorns for the camp at midnight.", "Ma ${recap.gotBackMinutes} percet nyertél vissza: éjfélkor +${recap.tonightAcorns} makk jár érte a tábornak.")
-            recap.gotBackMinutes > 0 -> tr("You got back ${recap.gotBackMinutes} min today. $name is by the fire.", "Ma ${recap.gotBackMinutes} percet nyertél vissza. $name a tűznél ül.")
-            else -> tr("Today used it all, and that's okay. $name saved you a seat by the fire.", "A mai nap mindet elvitte, és ez rendben van. $name foglalt neked helyet a tűznél.")
+            recap.gotBackMinutes > 0 && recap.tonightCoins > 0 -> tr("You got back ${recap.gotBackMinutes} min today: +${recap.tonightCoins} coins at midnight.", "Ma ${recap.gotBackMinutes} percet nyertél vissza: éjfélkor +${recap.tonightCoins} érme.") + garden
+            recap.gotBackMinutes > 0 -> tr("You got back ${recap.gotBackMinutes} min today.", "Ma ${recap.gotBackMinutes} percet nyertél vissza.") + garden
+            else -> tr("Today used it all, and that's okay. $name is waiting in the garden.", "A mai nap mindet elvitte, és ez rendben van. $name a kertben vár.")
         }
 
         val nm = context.getSystemService(NotificationManager::class.java)

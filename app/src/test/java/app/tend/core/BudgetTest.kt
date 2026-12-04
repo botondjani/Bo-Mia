@@ -7,12 +7,11 @@ import org.junit.Test
 import java.time.LocalDate
 
 class BudgetTest {
-    private val cfg = BudgetConfig(totalMinutes = 180, freeMinutes = 45)
+    private val cfg = BudgetConfig(freeMinutes = 45)
     private val day = DayState(LocalDate.of(2026, 10, 26))
 
-    @Test fun `fresh day shows free budget and everything else earnable`() {
+    @Test fun `fresh day shows the day's minutes`() {
         assertEquals(45, Budget.remainingMinutes(cfg, day))
-        assertEquals(135, Budget.earnableMinutes(cfg, day))
         assertFalse(Budget.isLocked(cfg, day))
     }
 
@@ -21,13 +20,11 @@ class BudgetTest {
         assertEquals(43, Budget.remainingMinutes(cfg, d))
     }
 
-    @Test fun `overuse goes negative and locks until phone down lifts it above zero`() {
-        var d = day.copy(usedSeconds = 50 * 60L)
+    @Test fun `overuse goes negative and locks, the weekend hour opens it again`() {
+        val d = day.copy(usedSeconds = 50 * 60L)
         assertEquals(-5, Budget.remainingMinutes(cfg, d))
         assertTrue(Budget.isLocked(cfg, d))
-        d = Budget.creditPhoneDown(cfg, d, 20)
-        assertEquals(15, Budget.remainingMinutes(cfg, d))
-        assertFalse(Budget.isLocked(cfg, d))
+        assertFalse(Budget.isLocked(cfg.withWeekendExtra(), d))
     }
 
     @Test fun `opens wait 5 s, one second more each time, at most 10 s`() {
@@ -60,15 +57,5 @@ class BudgetTest {
     @Test fun `status names the companion's mood`() {
         assertEquals("Bo is happy", Moods.status("Bo", Mood.HAPPY))
         assertEquals("Mia is sleepy", Moods.status("Mia", Mood.TIRED))
-    }
-
-    @org.junit.Test fun `phone down gives minutes back, up to half of what can be earned`() {
-        val cfg = BudgetConfig(totalMinutes = 180, freeMinutes = 45) // 135 can be earned: phone down up to 67
-        var d = Budget.creditPhoneDown(cfg, day, 50)
-        assertEquals(50, d.earnedMinutes)
-        d = Budget.creditPhoneDown(cfg, d, 50)
-        assertEquals(67, d.earnedMinutes) // capped at half
-        d = Budget.creditPhoneDown(cfg, d, 25)
-        assertEquals(67, d.earnedMinutes)
     }
 }

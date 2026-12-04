@@ -20,10 +20,10 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
-/** A short note every Sunday evening: what the week gave back. Opens the clearing and the week. */
+/** A short note every Sunday evening: what the week gave back, and what grew. Opens the week. */
 object WeeklyLetter {
     private const val CHANNEL = "weekly"
-    const val OPEN_CLEARING = "garden"
+    const val OPEN_WEEK = "week"
 
     fun schedule(context: Context) {
         val alarms = context.getSystemService(AlarmManager::class.java)
@@ -46,6 +46,10 @@ object WeeklyLetter {
             append(tr("You got back $gotBack", "Ennyi időt nyertél vissza: $gotBack"))
             append(".")
             if (week.pauses > 0) append(tr(" You let the scroll go ${week.letGo} of ${week.pauses} times.", " A görgetést ${week.pauses} alkalomból ennyiszer engedted el: ${week.letGo}."))
+        // The garden's week: what grew, and how long the phone was down.
+        val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val g = app.tend.core.Garden.summary(app.tend.core.Garden.between(store.garden(), monday, LocalDate.now()))
+        if (g.grown > 0) append(tr(" ${g.grown} plants grew, ${app.tend.core.InsightsOf.hours(g.minutes)} with the phone down.", " ${g.grown} növény nőtt ki, ${app.tend.core.InsightsOf.hours(g.minutes)} telefon nélkül."))
         }
         return title to body
     }
@@ -59,7 +63,7 @@ object WeeklyLetter {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Weekly letter", "Heti levél"), NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
             context, 7,
-            Intent(context, MainActivity::class.java).putExtra(RecapReminder.EXTRA_OPEN, OPEN_CLEARING)
+            Intent(context, MainActivity::class.java).putExtra(RecapReminder.EXTRA_OPEN, OPEN_WEEK)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

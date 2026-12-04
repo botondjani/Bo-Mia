@@ -39,9 +39,6 @@ data class LockSchedule(
         val WORK = LockSchedule(false, 9, 17, WEEKDAYS, tr("Work hours", "Munkaidő"), "work")
         /** After "Good night", until 7:00: the picked apps rest like at bedtime. */
         val GOOD_NIGHT = LockSchedule(true, 0, 7, ALL_DAYS, tr("Good night", "Jó éjt"), "night")
-        /** Your own times (Plus), at most [CUSTOM_MAX]. */
-        const val CUSTOM_MAX = 3
-        fun custom(i: Int) = LockSchedule(true, 17, 19, ALL_DAYS, tr("My time", "Saját időszak"), "c$i")
 
         /** The schedule locking right now, if any (for [pkg]: one that closes it). */
         fun activeOf(schedules: List<LockSchedule>, t: LocalDateTime = LocalDateTime.now(), pkg: String? = null) =

@@ -73,6 +73,14 @@ fun HomeScreen(
     onFixPermissions: () -> Unit,
     onStartFocus: (TaskDef) -> Unit,
     onOpenSettings: () -> Unit,
+    /** The seeds to plant, the one chosen, and choosing one. */
+    seeds: List<app.tend.core.Species> = listOf(app.tend.core.Species.DAISY),
+    seed: app.tend.core.Species = app.tend.core.Species.DAISY,
+    onSeed: (app.tend.core.Species) -> Unit = {},
+    /** Today's plants, the coins, and the garden. */
+    todayPlants: List<app.tend.core.Plant> = emptyList(),
+    coins: Int = 0,
+    onOpenGarden: () -> Unit = {},
     /** Logged days, for the week's chart (today is drawn live from [day]). */
     history: List<app.tend.core.DaySummary> = emptyList(),
     /** On a break until then (epoch ms); in the past = none. */
@@ -159,8 +167,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.xl),
         verticalArrangement = Arrangement.spacedBy(Space.m),
     ) {
-        val toEarn = minOf(Budget.phoneDownCap(cfg) - (day.grants[Budget.PHONE_DOWN] ?: 0), Budget.earnableMinutes(cfg, day)).coerceAtLeast(0)
-        TodayHeader(day.date, Triple(remaining, (cfg.freeMinutes + day.earnedMinutes).coerceAtLeast(1), toEarn), { explain = true }) {
+        TodayHeader(day.date, remaining to cfg.freeMinutes.coerceAtLeast(1), { explain = true }) {
             IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onOpenSettings)
         }
 
@@ -202,11 +209,12 @@ fun HomeScreen(
                     }
                 }
                 Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr("Phone down", "Telefon le"), style = MaterialTheme.typography.titleLarge)
+                    Text(tr("Phone down, plant something", "Tedd le a telefont, ültess valamit"), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Text(
-                        tr("Every app waits until it ends, and it wins minutes back.", "Minden app megvárja a végét, és perceket nyersz vissza vele."),
+                        tr("It grows while every app waits. Pick up the phone, and it wilts.", "Addig nő, amíg minden app vár. Ha felveszed a telefont, elhervad."),
                         style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
+                    SeedPicker(seeds, seed, onSeed)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Nudge(false, minutes > app.tend.core.Tasks.TIMER_MIN) { nudge(-app.tend.core.Tasks.TIMER_STEP) }
                         Text(tr("$minutes min", "$minutes perc"), style = MaterialTheme.typography.headlineSmall, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, modifier = Modifier.width(104.dp))
@@ -251,7 +259,7 @@ fun HomeScreen(
                 // A friend calling to the fire (nobody's there yet): one tap puts your phone down too.
                 Modifier.fillMaxWidth().surface(radius = 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(tr("$fireCall calls you to the campfire", "$fireCall a tábortűzhöz hív"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("$fireCall calls you to the fire", "$fireCall a tűzhöz hív"), style = MaterialTheme.typography.titleMedium)
                 Text(tr("Put your phones down together.", "Tegyétek le együtt a telefont."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChipButton(tr("Join", "Csatlakozom"), onAnswerCall)
@@ -337,6 +345,8 @@ fun HomeScreen(
         if (askStats && !nextSteps) StatsAsk(onStats)
 
         if (main != "phone") PhoneDown()
+
+        TodayGardenCard(todayPlants, coins, onOpenGarden)
 
         // Friends: who's at the fire, inviting, calling.
         var friendsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -457,17 +467,17 @@ private fun NextSteps(
     }
 }
 
-/** The header: the date, a greeting, today's minutes (left, available, still to earn), and one round button: [button]. */
+/** The header: the date, a greeting, today's minutes (left, of the day's), and one round button: [button]. */
 @Composable
-internal fun TodayHeader(date: java.time.LocalDate, minutes: Triple<Int, Int, Int>?, onMinutes: () -> Unit, button: @Composable () -> Unit) {
+internal fun TodayHeader(date: java.time.LocalDate, minutes: Pair<Int, Int>?, onMinutes: () -> Unit, button: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(date.format(DateTimeFormatter.ofPattern(tr("EEEE, MMMM d", "MMMM d., EEEE"), app.tend.core.Lang.locale)), style = MaterialTheme.typography.bodyMedium)
             Text(greeting(), style = MaterialTheme.typography.headlineMedium)
         }
         // Today's minutes, next to the greeting: what's left, a small bar, what's still to earn.
-        minutes?.let { (left, available, toEarn) ->
-            MinutesSummary(left, available, toEarn, Modifier.padding(end = 12.dp), onMinutes)
+        minutes?.let { (left, available) ->
+            MinutesSummary(left, available, Modifier.padding(end = 12.dp), onMinutes)
         }
         button()
     }
@@ -480,7 +490,7 @@ private fun greeting(): String = when (java.time.LocalTime.now().hour) {
 }
 
 @Composable
-fun FocusTimerScreen(avatar: Avatar, task: TaskDef, secondsLeft: Long, onCancel: () -> Unit) {
+fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Species, secondsLeft: Long, onCancel: () -> Unit) {
     // A short start: the screen settles in, the ring draws itself, Bo pops in and says "Here we go!".
     val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     var hello by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
@@ -489,12 +499,21 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, secondsLeft: Long, onCancel:
         kotlinx.coroutines.delay(900)
         hello = false
     }
-    FocusTimerContent(avatar, task, secondsLeft, onCancel, appear.value, hello)
+    var asking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    FocusTimerContent(avatar, task, species, secondsLeft, { asking = true }, appear.value, hello)
+    if (asking) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(tr("Let it wilt?", "Elengeded?")) },
+        text = { Text(tr("If you stop now, ${species.the} wilts. It stays in your garden, dry.", "Ha most abbahagyod, ${species.the} elhervad. Szárazon a kertedben marad.")) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; onCancel() }) { Text(tr("Stop", "Abbahagyom"), color = Brand.Coral) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text(tr("Keep growing", "Hadd nőjön"), color = Brand.Moss) } },
+        containerColor = Brand.Card,
+    )
 }
 
 @Composable
 private fun FocusTimerContent(
-    avatar: Avatar, task: TaskDef, secondsLeft: Long, onCancel: () -> Unit, appear: Float, hello: Boolean,
+    avatar: Avatar, task: TaskDef, species: app.tend.core.Species, secondsLeft: Long, onCancel: () -> Unit, appear: Float, hello: Boolean,
 ) = Column(
     Modifier.fillMaxSize().background(Brand.Sage).graphicsLayer {
         alpha = appear.coerceIn(0f, 1f)
@@ -504,7 +523,7 @@ private fun FocusTimerContent(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
 ) {
-    Text(if (hello) tr("HERE WE GO!", "KEZDJÜK!") else tr("PHONE DOWN", "TELEFON LE"), style = MaterialTheme.typography.labelSmall)
+    Text(if (hello) tr("HERE WE GO!", "KEZDJÜK!") else tr("GROWING: ${species.title.uppercase()}", "NŐ: ${species.title.uppercase()}"), style = MaterialTheme.typography.labelSmall)
     Box(contentAlignment = Alignment.Center) {
         val total = task.target * 60f
         // Wide enough that the companion and the time sit inside the ring with room to spare.
@@ -522,19 +541,20 @@ private fun FocusTimerContent(
                 val pop = 0.6f + 0.4f * appear
                 scaleX = pop; scaleY = pop
             }) {
-                CharacterView(avatar, app.tend.core.Mood.HAPPY, 128.dp)
-                // The phone lies face down next to the companion, asleep.
-                FaceDownPhone(Modifier.align(Alignment.BottomEnd).offset(x = 70.dp, y = 2.dp))
+                // The plant growing in the middle, the companion watching it, the phone asleep on its face.
+                GrowingPlant(species, task.target, (1f - secondsLeft / total).coerceIn(0f, 1f), Modifier.size(150.dp))
+                Box(Modifier.align(Alignment.BottomStart).offset(x = (-62).dp)) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 72.dp) }
+                FaceDownPhone(Modifier.align(Alignment.BottomEnd).offset(x = 74.dp, y = 2.dp))
             }
             Text("%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.headlineLarge, color = Brand.Moss)
         }
     }
     Text(
-        tr("Every app waits until the timer ends, and it gives minutes back. ${avatar.displayName} keeps time with you.", "Minden app megvárja a végét, és perceket ad vissza. ${avatar.displayName} veled méri az időt."),
+        tr("Every app waits until it's grown: +${task.target} coins. Open one, and ${species.the} wilts.", "Minden app megvárja, míg kinő: +${task.target} érme. Ha megnyitsz egyet, ${species.the} elhervad."),
         style = MaterialTheme.typography.bodyMedium,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
-    SecondaryButton(tr("Stop for now", "Most abbahagyom"), onCancel, modifier = Modifier.padding(horizontal = Space.xxl))
+    SecondaryButton(tr("Give up", "Feladom"), onCancel, modifier = Modifier.padding(horizontal = Space.xxl))
 }
 
 
@@ -658,9 +678,9 @@ private fun ScreenTimeRow(today: Int, yesterday: Int?, onOpen: () -> Unit) = Row
     Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.padding(start = 6.dp).size(20.dp))
 }
 
-/** Today's minutes in a header: what's left, a small bar of it, and what's still to earn. */
+/** Today's minutes in a header: what's left, and a small bar of it. */
 @Composable
-fun MinutesSummary(remaining: Int, available: Int, toEarn: Int, modifier: Modifier = Modifier, onClick: () -> Unit = {}) =
+fun MinutesSummary(remaining: Int, available: Int, modifier: Modifier = Modifier, onClick: () -> Unit = {}) =
     // A little wider in Hungarian: "perc maradt" is longer than "min left".
     Column(modifier.width(if (app.tend.core.Lang.hu) 118.dp else 96.dp).tappable(onClick = onClick), horizontalAlignment = Alignment.End) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -672,7 +692,6 @@ fun MinutesSummary(remaining: Int, available: Int, toEarn: Int, modifier: Modifi
         Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Brand.Card)) {
             Box(Modifier.fillMaxWidth(left).height(5.dp).clip(RoundedCornerShape(50)).background(if (remaining > 0) Brand.Mint else Brand.Coral))
         }
-        Text(tr("+$toEarn to earn", "+$toEarn szerezhető"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp), color = Brand.Muted)
     }
 
 /** What the weekend's extra hour is, before taking it. */

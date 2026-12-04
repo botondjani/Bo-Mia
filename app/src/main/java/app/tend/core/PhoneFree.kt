@@ -1,12 +1,12 @@
 package app.tend.core
 
 /**
- * Phone-free sessions: a task counts when the phone wasn't really used for its whole length. Only
+ * Phone-free sessions: the plant grows when the phone wasn't really used for its whole length. Only
  * time in other apps counts: a screen that's just on (the lock screen, the home screen, tend
- * itself, a call, a workout tracker) doesn't; [GRACE_SECONDS] covers a quick look at something.
+ * itself, a call) doesn't; [GRACE_SECONDS] covers a moment in another app.
  */
 object PhoneFree {
-    const val GRACE_SECONDS = 180L
+    const val GRACE_SECONDS = 10L
 
     /** Timers that end when the phone is used. */
     fun runsPhoneFree(task: TaskDef) = task.verification == Verification.PHONE_FREE

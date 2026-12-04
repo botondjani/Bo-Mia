@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * A backup of what makes tend yours: settings, today, acorns and the camp (the "tend" preferences)
+ * A backup of what makes tend yours: settings, today, coins and the camp (the "tend" preferences)
  * and the logs behind the history, levels and patterns. Not included: the background monitor's
  * moment-to-moment state, crash reports, the anonymous stats queue, the account itself, and no
  * health readings: today's steps, exercise and sleep stay on the phone (Health Connect fills them
@@ -15,10 +15,9 @@ import java.io.File
  */
 object Backup {
     private const val VERSION = 1
-    private val HEALTH_KEYS = setOf("day_steps", "day_exercise", "day_sleep")
     /** Which apps are paused, limited or were just opened: this phone's own business. */
     private val APP_KEYS = setOf("blocked", "app_limits", "app_sec", "app_sec_day", "pass_pkg", "borrow_pkg", "pause_off", "pause_apps", "app_modes")
-    private val FILES = listOf("history.csv", "answers.csv", "acorns.csv")
+    private val FILES = listOf("history.csv", "answers.csv", "coins.csv", "garden.csv")
 
     /** answers.csv lines are "time,kind,app,answer,seconds": the same without the app. */
     private fun withoutApps(answers: String) = answers.lineSequence().joinToString("\n") { line ->
@@ -28,7 +27,7 @@ object Backup {
     /** Everything to save, as one JSON object. */
     fun snapshot(c: Context): JSONObject {
         val prefs = JSONObject()
-        c.getSharedPreferences("tend", Context.MODE_PRIVATE).all.filterKeys { it !in HEALTH_KEYS && it !in APP_KEYS && !it.startsWith("health_") }.forEach { (key, value) ->
+        c.getSharedPreferences("tend", Context.MODE_PRIVATE).all.filterKeys { it !in APP_KEYS && !it.startsWith("health_") }.forEach { (key, value) ->
             val entry = when (value) {
                 is String -> JSONObject().put("t", "s").put("v", value)
                 is Int -> JSONObject().put("t", "i").put("v", value)

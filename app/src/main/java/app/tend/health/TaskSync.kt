@@ -2,22 +2,16 @@ package app.tend.health
 
 import android.content.Context
 import kotlinx.coroutines.launch
-import app.tend.core.Budget
 import app.tend.core.PhoneFree
 import app.tend.core.TaskDef
 import app.tend.core.Tasks
 import app.tend.data.TendStore
 
-/** The running "phone down" session: starting, stopping, and what it gives when it's done. */
+/** The running "phone down" session: starting, stopping, and the plant it leaves in the garden. */
 object TaskSync {
 
-    /** Minutes a finished session gave back (0 when nothing finished). */
-    fun sync(context: Context): Int {
-        val store = TendStore(context)
-        val before = store.today().earnedMinutes
-        checkTimer(context)
-        return store.today().earnedMinutes - before
-    }
+    /** The plant of a session that just ended, if one did. */
+    fun sync(context: Context): app.tend.core.Plant? = checkTimer(context)?.let { TendStore(context).garden().lastOrNull() }
 
     fun focusSecondsLeft(store: TendStore, now: Long = System.currentTimeMillis()): Long? {
         val start = store.focusStartedAt.takeIf { it > 0 } ?: return null
@@ -26,11 +20,12 @@ object TaskSync {
 
     enum class TimerResult { DONE, BROKEN }
 
-    /** Starts a session; it also finishes in the background. */
-    fun startTimer(context: Context, wanted: TaskDef) {
+    /** Starts a session growing [species] (planted ones only); it also finishes in the background. */
+    fun startTimer(context: Context, wanted: TaskDef, species: app.tend.core.Species? = null) {
         val task = Tasks.timer(Tasks.clampTimer(wanted.target))
         val store = TendStore(context)
         if (store.focusStartedAt > 0) return
+        species?.takeIf { it in store.seeds }?.let { store.focusSpecies = it }
         app.tend.data.Friends.doneFireCall(context) // phone down now: a call to the fire is answered
         store.timerBroken = ""
         store.focusTimerMinutes = task.target
@@ -41,6 +36,14 @@ object TaskSync {
         val ctx = context.applicationContext
         val until = store.focusStartedAt + task.target * 60_000L
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { app.tend.data.Friends.setFocus(ctx, until, task.id) } }
+    }
+
+    /** Given up: the session ends, and what was growing wilts (it stays in the garden). */
+    fun giveUp(context: Context) {
+        val store = TendStore(context)
+        val start = store.focusStartedAt.takeIf { it > 0 } ?: return
+        stopTimer(context)
+        store.plant(app.tend.core.Plant(start, store.focusTask.target, store.focusSpecies, grown = false))
     }
 
     fun stopTimer(context: Context) {
@@ -66,14 +69,12 @@ object TaskSync {
             PhoneFree.Outcome.RUNNING -> null
             PhoneFree.Outcome.DONE -> {
                 stopTimer(context)
-                // Minutes back, up to half of what can be earned in a day.
-                val cfg = store.config
-                val before = store.today().earnedMinutes
-                store.lastPhoneDownGrant = store.update { Budget.creditPhoneDown(cfg, it, task.target) }.earnedMinutes - before
+                store.plant(app.tend.core.Plant(start, task.target, store.focusSpecies, grown = true))
                 TimerResult.DONE
             }
             PhoneFree.Outcome.BROKEN -> {
                 stopTimer(context)
+                store.plant(app.tend.core.Plant(start, task.target, store.focusSpecies, grown = false))
                 store.timerBroken = task.id
                 TimerResult.BROKEN
             }

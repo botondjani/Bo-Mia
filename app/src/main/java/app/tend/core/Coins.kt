@@ -1,12 +1,12 @@
 package app.tend.core
 
-/** How acorns are earned and spent. Never by budget size: the same day is worth the same with any budget. */
-object Acorns {
+/** How coins are earned and spent. Never by budget size: the same day is worth the same with any budget. */
+object Coins {
     const val PER_NOT_NOW = 1
     const val NOT_NOW_CAP = 5
     const val WITHIN_BUDGET = 5
     const val BELOW_NORMAL_CAP = 10
-    /** Out of minutes, once a day: five minutes now, not counted, for this many acorns. */
+    /** Out of minutes, once a day: five minutes now, not counted, for this many coins. */
     const val BORROW = 20
     const val BORROW_MINUTES = 5
 

@@ -19,23 +19,19 @@ data class Insights(
     val lastWeek: Int?,
     /** Weeks (Monday first), oldest first: average minutes a day, null for a week with no closed days. */
     val weeks: List<Pair<LocalDate, Int?>>,
-    val activities: Int,
-    val activeDays: Int,
     /** Times a paused app was left closed ("Not now"). */
     val notNows: Int,
     /** Months, oldest first: average minutes a day, null for a month with no closed days. */
     val months: List<Pair<java.time.YearMonth, Int?>> = emptyList(),
-    /** This week so far and the week before (Monday first): average minutes a day and activities done. */
+    /** This week so far and the week before (Monday first): average minutes a day. */
     val thisWeek: WeekSummary? = null,
     val prevWeek: WeekSummary? = null,
     /** The closed day with the least time in the picked apps, of the last 30. */
     val bestDay: DaySummary? = null,
-    /** The activity done most often (its id), and how many times. */
-    val favourite: Pair<String, Int>? = null,
 )
 
-/** A week's average minutes a day (closed days only; null without any) and activities done. */
-data class WeekSummary(val avg: Int?, val activities: Int)
+/** A week's average minutes a day (closed days only; null without any). */
+data class WeekSummary(val avg: Int?)
 
 object InsightsOf {
     /** From [days] (closed days and today, as logged), as of [today], with [weeks] weeks in the chart. */
@@ -57,22 +53,18 @@ object InsightsOf {
             val all = days.filter { it.date >= start && it.date < start.plusDays(7) && it.date <= today }
             if (all.isEmpty()) return null
             val shut = all.filter { it.date < today && !it.paused }
-            return WeekSummary(shut.takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.usedMinutes } / l.size }, all.sumOf { maxOf(it.done.size, it.tasksDone) })
+            return WeekSummary(shut.takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.usedMinutes } / l.size })
         }
-        val favourite = days.flatMap { it.done }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.toPair()?.takeIf { it.second >= 2 }
         return Insights(
             months = months,
             thisWeek = week(thisMonday),
             prevWeek = week(thisMonday.minusWeeks(1)),
             bestDay = closed.filter { it.date >= today.minusDays(30) }.takeIf { it.size >= 3 }?.minByOrNull { it.usedMinutes },
-            favourite = favourite,
             normal = normal,
             wonBack = wonBack,
             since = days.minOfOrNull { it.date },
             lastWeek = lastWeek,
             weeks = chart,
-            activities = days.sumOf { maxOf(it.done.size, it.tasksDone) },
-            activeDays = days.count { it.done.isNotEmpty() || it.tasksDone > 0 },
             notNows = notNows,
         )
     }

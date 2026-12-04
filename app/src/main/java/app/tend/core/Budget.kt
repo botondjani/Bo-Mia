@@ -4,9 +4,7 @@ import java.time.LocalDate
 
 /** User-set limits. All minutes. */
 data class BudgetConfig(
-    /** Daily total that can be reached with base + earned minutes. */
-    val totalMinutes: Int = 180,
-    /** Free base budget, available without doing anything. */
+    /** Minutes a day in the picked apps. */
     val freeMinutes: Int = 45,
     /** Delay before the first open of a blocked app. */
     val baseDelaySeconds: Int = 5,
@@ -16,11 +14,9 @@ data class BudgetConfig(
     val maxDelaySeconds: Int = 10,
     /** In evening mode every open waits this long: late scrolls are the ones we regret most. */
     val eveningDelaySeconds: Int = 10,
-    /** Kinds of app ([AppKinds]) whose time also counts toward the day's minutes, with no pause. */
-    val counted: Set<String> = emptySet(),
 ) {
-    /** With the weekend's extra hour taken today: [WEEKEND_PLUS] more free minutes, and as many more at most. */
-    fun withWeekendExtra(): BudgetConfig = copy(freeMinutes = freeMinutes + WEEKEND_PLUS, totalMinutes = totalMinutes + WEEKEND_PLUS)
+    /** With the weekend's extra hour taken today: [WEEKEND_PLUS] more minutes. */
+    fun withWeekendExtra(): BudgetConfig = copy(freeMinutes = freeMinutes + WEEKEND_PLUS)
 
     companion object {
         const val WEEKEND_PLUS = 60
@@ -33,35 +29,20 @@ data class BudgetConfig(
     }
 }
 
-/** Kinds of app that count toward the day's minutes without a pause: only the picked apps get one. */
-object AppKinds {
-    const val SOCIAL = "social"
-    const val VIDEO = "video"
-    const val GAMES = "games"
-    val ALL = setOf(SOCIAL, VIDEO, GAMES)
-}
-
-/** Everything that resets at midnight. Earned minutes expire with it. */
+/** Everything that resets at midnight. */
 data class DayState(
     val date: LocalDate,
-    val earnedMinutes: Int = 0,
     val usedSeconds: Long = 0,
     val opensToday: Int = 0,
-    /** Minutes granted today, by source ([Budget.PHONE_DOWN]). */
-    val grants: Map<String, Int> = emptyMap(),
 )
 
 object Budget {
 
     /** Minutes still usable today. Can go negative (overuse). */
     fun remainingMinutes(cfg: BudgetConfig, day: DayState): Int =
-        cfg.freeMinutes + day.earnedMinutes - usedMinutes(day)
+        cfg.freeMinutes - usedMinutes(day)
 
-    /** Minutes that can still be earned today. */
-    fun earnableMinutes(cfg: BudgetConfig, day: DayState): Int =
-        (cfg.totalMinutes - cfg.freeMinutes - day.earnedMinutes).coerceAtLeast(0)
-
-    /** Blocked apps stay closed until a task brings the balance back above zero. */
+    /** At zero, the picked apps stay closed until tomorrow. */
     fun isLocked(cfg: BudgetConfig, day: DayState): Boolean = remainingMinutes(cfg, day) <= 0
 
     /**
@@ -93,23 +74,6 @@ object Budget {
 
     /** The hours the evening can start at: from 16:00 round to 3:00. */
     val EVENING_HOURS: List<Int> = (16..23).toList() + (0..3).toList()
-
-    /** Key in [DayState.grants] for what "phone down" gave today. */
-    const val PHONE_DOWN = "phone_down"
-
-    /** The most "phone down" can give in a day: half of what can be earned. */
-    fun phoneDownCap(cfg: BudgetConfig): Int = (cfg.totalMinutes - cfg.freeMinutes).coerceAtLeast(0) / 2
-
-    /**
-     * A plain "phone down" of [minutes] finished: as many minutes back, up to [phoneDownCap] for the
-     * day (and the day's total). It's not an activity: nothing is ticked off.
-     */
-    fun creditPhoneDown(cfg: BudgetConfig, day: DayState, minutes: Int): DayState {
-        val already = day.grants[PHONE_DOWN] ?: 0
-        val granted = minOf(minutes, phoneDownCap(cfg) - already, earnableMinutes(cfg, day)).coerceAtLeast(0)
-        if (granted == 0) return day
-        return day.copy(earnedMinutes = day.earnedMinutes + granted, grants = day.grants + (PHONE_DOWN to already + granted))
-    }
 
     /** Minutes not used by the end of the day ("got back"). Overuse never carries over. */
     fun unusedMinutesAtClose(cfg: BudgetConfig, day: DayState): Int =

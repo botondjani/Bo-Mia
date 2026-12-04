@@ -10,8 +10,8 @@ data class WorthIt(val time: LocalTime, val answer: String) {
 /** Tonight's recap: what the day gave back. */
 data class Recap(
     val gotBackMinutes: Int,
-    /** Acorns tonight's day close will add if the day ends like this. */
-    val tonightAcorns: Int,
+    /** Coins tonight's day close will add if the day ends like this. */
+    val tonightCoins: Int,
     val worthItAnswers: Int,
     val notWorthIt: Int,
     /** Set when every "not really" came at or after this hour (and there were at least two). */
@@ -26,7 +26,7 @@ data class Recap(
             val earliestNot = not.minOfOrNull { it.time.hour }
             return Recap(
                 gotBackMinutes = unused,
-                tonightAcorns = Budget.usedMinutes(day).let { used -> Acorns.atDayClose(used, Budget.remainingMinutes(cfg, day) + used, normalMinutes) },
+                tonightCoins = Budget.usedMinutes(day).let { used -> Coins.atDayClose(used, Budget.remainingMinutes(cfg, day) + used, normalMinutes) },
                 worthItAnswers = answers.size,
                 notWorthIt = not.size,
                 notWorthAfterHour = earliestNot?.takeIf { not.size >= 2 && it >= LATE_FROM_HOUR },

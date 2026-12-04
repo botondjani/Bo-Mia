@@ -1,6 +1,6 @@
 package app.tend.core
 
-/** How a timed session runs: a plain timer (every app waits), or one that ends if the phone is used. */
+/** How a timed session runs: a plain timer, or one that ends (the plant wilts) if the phone is used. */
 enum class Verification(val label: String) {
     FOCUS_TIMER(tr("timer", "időzítő")), PHONE_FREE(tr("phone-free", "telefonmentes"));
 
@@ -22,8 +22,8 @@ data class TaskDef(
 object Tasks {
     const val TIMER_ID = "timer"
 
-    /** "Phone down": a timer, and every picked app waits until it ends. */
-    fun timer(minutes: Int) = TaskDef(TIMER_ID, tr("Phone down", "Telefon le"), tr("Phone down · $minutes min", "Telefon le · $minutes perc"), Verification.FOCUS_TIMER, minutes, "sparkle")
+    /** "Phone down": a plant grows while every app waits; using the phone for more than a few seconds wilts it. */
+    fun timer(minutes: Int) = TaskDef(TIMER_ID, tr("Phone down", "Telefon le"), tr("Phone down · $minutes min", "Telefon le · $minutes perc"), Verification.PHONE_FREE, minutes, "sparkle")
 
     const val TIMER_MIN = 15
     const val TIMER_MAX = 120

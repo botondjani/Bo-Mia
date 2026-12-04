@@ -29,12 +29,6 @@ class InsightsTest {
         assertEquals(40, i.weeks[2].second)
     }
 
-    @Test fun `activities and active days`() {
-        val i = InsightsOf.of(listOf(d(2, 0, tasks = 2), d(1, 0), d(0, 0, tasks = 1)), normal = 60, notNows = 0, today = today)
-        assertEquals(3, i.activities)
-        assertEquals(2, i.activeDays)
-    }
-
     @Test fun `hours and what they are like`() {
         assertEquals("45\u00A0min", InsightsOf.hours(45))
         assertEquals("2\u00A0h", InsightsOf.hours(120))

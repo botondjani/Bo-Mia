@@ -73,7 +73,7 @@ object Widgets {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         ) else PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val minutes = "${remaining.coerceAtLeast(0)}"
-        val available = (cfg.freeMinutes + day.earnedMinutes).coerceAtLeast(1)
+        val available = cfg.freeMinutes.coerceAtLeast(1)
 
         if (wide.isNotEmpty()) manager.updateAppWidget(wide, RemoteViews(context.packageName, R.layout.widget).apply {
             setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, mood, 160))

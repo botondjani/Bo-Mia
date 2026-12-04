@@ -1,0 +1,96 @@
+package app.tend.core
+
+import java.time.LocalDate
+import java.time.MonthDay
+
+/** The garden's seasons (as the months go, north of the equator): the look changes, and each has a seed of its own. */
+enum class Season(val title: String) {
+    SPRING(tr("Spring", "Tavasz")), SUMMER(tr("Summer", "Nyár")), AUTUMN(tr("Autumn", "Ősz")), WINTER(tr("Winter", "Tél"));
+
+    companion object {
+        fun of(date: LocalDate): Season = when (date.monthValue) { 3, 4, 5 -> SPRING; 6, 7, 8 -> SUMMER; 9, 10, 11 -> AUTUMN; else -> WINTER }
+    }
+}
+
+/** A few times in the year the garden celebrates, each with a seed sold only then (and kept once bought). */
+enum class SpecialTime(val title: String, private val from: MonthDay, private val to: MonthDay, val line: String) {
+    HALLOWEEN(tr("Pumpkin night", "Töklámpás-este"), MonthDay.of(10, 25), MonthDay.of(11, 1), tr("Carved pumpkins glow in the garden.", "Faragott tökök világítanak a kertben.")),
+    ADVENT(tr("Advent", "Advent"), MonthDay.of(12, 1), MonthDay.of(12, 26), tr("Little lights over the garden until Christmas.", "Kis fények a kert fölött karácsonyig.")),
+    MIDSUMMER(tr("Midsummer", "Szent Iván-éj"), MonthDay.of(6, 19), MonthDay.of(6, 24), tr("The longest days: fireflies at dusk.", "A leghosszabb napok: szentjánosbogarak alkonyatkor.")),
+    ;
+
+    fun on(date: LocalDate): Boolean = MonthDay.from(date).let { !it.isBefore(from) && !it.isAfter(to) }
+
+    /** Days left, today counted (1 on the last day). */
+    fun daysLeft(date: LocalDate): Int = (to.atYear(date.year).toEpochDay() - date.toEpochDay() + 1).toInt()
+
+    companion object {
+        fun on(date: LocalDate): SpecialTime? = entries.firstOrNull { it.on(date) }
+    }
+}
+
+/**
+ * What can grow: the daisy is everyone's from the start; the rest are bought with coins. A season's
+ * seed is sold only in its season, a special time's only then; once bought, it can be planted any time.
+ */
+enum class Species(val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null) {
+    DAISY(tr("Daisy", "Százszorszép"), 0),
+    LAVENDER(tr("Lavender", "Levendula"), 80),
+    POPPY(tr("Poppy", "Pipacs"), 100),
+    CACTUS(tr("Cactus", "Kaktusz"), 120),
+    STRAWBERRY(tr("Strawberry", "Eper"), 150),
+    TULIP(tr("Tulip", "Tulipán"), 120, season = Season.SPRING),
+    SUNFLOWER(tr("Sunflower", "Napraforgó"), 120, season = Season.SUMMER),
+    ASTER(tr("Aster", "Őszirózsa"), 120, season = Season.AUTUMN),
+    SNOWDROP(tr("Snowdrop", "Hóvirág"), 120, season = Season.WINTER),
+    PUMPKIN(tr("Pumpkin", "Tök"), 200, special = SpecialTime.HALLOWEEN),
+    HELLEBORE(tr("Christmas rose", "Karácsonyi rózsa"), 200, special = SpecialTime.ADVENT),
+    ST_JOHNS_WORT(tr("St John's wort", "Orbáncfű"), 200, special = SpecialTime.MIDSUMMER),
+    ;
+
+    /** Can be bought on [date]: always, in its season, or during its special time. */
+    fun forSale(date: LocalDate): Boolean = when {
+        special != null -> special.on(date)
+        season != null -> season == Season.of(date)
+        else -> true
+    }
+
+    /** "the tulip", "az eper": the name with its article, in lower case. */
+    val the: String
+        get() = title.lowercase().let { t -> tr("the $t", (if (t.first() in "aáeéiíoóöőuúüű") "az " else "a ") + t) }
+
+    /** When it's sold, in a few words ("In spring", "During Advent"); null when always. */
+    val whenSold: String?
+        get() = special?.let { tr("Only at ${it.title}", "Csak: ${it.title}") }
+            ?: season?.let { tr("In ${it.title.lowercase()}", "Évszak: ${it.title.lowercase()}") }
+}
+
+/** One planted session: when it started, how long it ran, what grew, and whether it made it (or wilted). */
+data class Plant(val start: Long, val minutes: Int, val species: Species, val grown: Boolean) {
+    /** How big it grew: 1 (under 25 min) to 4 (90 min or more). */
+    val size: Int get() = when { minutes < 25 -> 1; minutes < 45 -> 2; minutes < 90 -> 3; else -> 4 }
+
+    fun date(zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): LocalDate = java.time.Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
+
+    fun line(): String = "$start,$minutes,${species.name},$grown"
+
+    companion object {
+        fun parse(line: String): Plant? = line.split(',').takeIf { it.size == 4 }?.let { p ->
+            runCatching { Plant(p[0].toLong(), p[1].toInt(), Species.valueOf(p[2]), p[3].toBoolean()) }.getOrNull()
+        }
+    }
+}
+
+object Garden {
+    /** Coins a grown plant gives: one a minute. A wilted one gives none. */
+    fun coinsFor(p: Plant): Int = if (p.grown) p.minutes else 0
+
+    /** What a stretch of days grew: plants, minutes grown, and how many wilted. */
+    data class Summary(val grown: Int, val wilted: Int, val minutes: Int)
+
+    fun summary(plants: List<Plant>): Summary =
+        Summary(plants.count { it.grown }, plants.count { !it.grown }, plants.filter { it.grown }.sumOf { it.minutes })
+
+    /** The plants of [from] to [to] (inclusive). */
+    fun between(plants: List<Plant>, from: LocalDate, to: LocalDate) = plants.filter { it.date() in from..to }
+}

@@ -53,16 +53,14 @@ import kotlin.math.roundToInt
 class AppTime(val label: String, val icon: ImageBitmap?, val before: Int, val now: Int)
 
 /**
- * What tend has given back: the time won back (the headline), before against now, the weeks, each
- * app, and what was done instead.
+ * What tend has given back: the time won back (the headline), before against now, the garden's
+ * week, the weeks, each app.
  */
 @Composable
 fun InsightsScreen(
     insights: Insights, apps: List<AppTime>, plus: Boolean = true, onPlus: () -> Unit = {},
-    /** An activity's name from its id (null when it's gone). */
-    taskTitle: (String) -> String? = { null },
-    /** Shares this week as a picture (the camp, the time won back). */
-    onShare: (() -> Unit)? = null,
+    /** Every plant so far, for the garden's week. */
+    garden: List<app.tend.core.Plant> = emptyList(),
     onBack: () -> Unit,
 ) = Column(
     // Compact enough to fit one screen (it scrolls only on small phones).
@@ -104,12 +102,23 @@ fun InsightsScreen(
         WeekRow(tr("A day in the picked apps", "Napi idő az appokban"), tw.avg?.let { InsightsOf.hours(it) } ?: tr("from tomorrow", "holnaptól"), pw?.avg?.let { tr("last week ${InsightsOf.hours(it)}", "múlt héten ${InsightsOf.hours(it)}") }) {
             if (tw.avg != null && pw?.avg != null && pw.avg > 0) Change(pw.avg, tw.avg, small = true)
         }
-        WeekRow(tr("Activities", "Tevékenységek"), "${tw.activities}", pw?.let { tr("last week ${it.activities}", "múlt héten ${it.activities}") }) {
-            if (pw != null && tw.activities > pw.activities) Text(
-                "+${tw.activities - pw.activities}", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), color = Brand.Moss,
+    }
+
+    // The garden's week: what grew, against the week before, and the bed itself.
+    val monday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val week = app.tend.core.Garden.between(garden, monday, java.time.LocalDate.now())
+    val before = app.tend.core.Garden.summary(app.tend.core.Garden.between(garden, monday.minusWeeks(1), monday.minusDays(1)))
+    Card {
+        Text(tr("THE GARDEN THIS WEEK", "A KERT A HÉTEN"), style = MaterialTheme.typography.labelSmall)
+        val now = app.tend.core.Garden.summary(week)
+        WeekRow(tr("Phone down", "Telefon le"), InsightsOf.hours(now.minutes), tr("last week ${InsightsOf.hours(before.minutes)}", "múlt héten ${InsightsOf.hours(before.minutes)}")) {
+            if (now.minutes > before.minutes) Text(
+                "+${InsightsOf.hours(now.minutes - before.minutes)}", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), color = Brand.Moss,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Sage).padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
+        WeekRow(tr("Plants grown", "Kinőtt növény"), "${now.grown}", tr("last week ${before.grown}", "múlt héten ${before.grown}")) {}
+        if (week.isNotEmpty()) GardenBed(week, minRows = 1)
     }
 
     // Before tend against the last week.
@@ -182,11 +191,12 @@ fun InsightsScreen(
         }
     }
 
-    // What was done instead.
+    // What grew instead.
     // Three tiles side by side; with large text, one under the other (no word broken in two).
+    val all = app.tend.core.Garden.summary(garden)
     val tiles = listOf(
-        "${insights.activities}" to tr("activities done", "elvégzett tevékenység"),
-        "${insights.activeDays}" to tr("active days", "aktív nap"),
+        "${all.grown}" to tr("plants grown", "kinőtt növény"),
+        InsightsOf.hours(all.minutes) to tr("phone down", "telefon nélkül"),
         "${insights.notNows}" to tr("times \"Not now\"", "alkalommal „Most nem”"),
     )
     if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) Card {
@@ -195,22 +205,15 @@ fun InsightsScreen(
         tiles.forEach { (value, label) -> Tile(value, label, Modifier.weight(1f)) }
     }
 
-    // Worth remembering: the best day of the month, the activity done most.
+    // Worth remembering: the best day of the month, the seed planted most.
     val best = insights.bestDay
-    val fav = insights.favourite?.let { (id, n) -> taskTitle(id)?.let { it to n } }
+    val fav = garden.filter { it.grown }.groupingBy { it.species }.eachCount().maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.let { it.key.title to it.value }
     if (best != null || fav != null) Card {
         Text(tr("HIGHLIGHTS", "KIEMELT"), style = MaterialTheme.typography.labelSmall)
         best?.let { d ->
             WeekRow(tr("Best day of the last 30", "Az elmúlt 30 nap legjobbja"), InsightsOf.hours(d.usedMinutes), d.date.format(DateTimeFormatter.ofPattern(tr("EEEE, MMM d", "MMM d., EEEE"), app.tend.core.Lang.locale))) {}
         }
-        fav?.let { (title, n) -> WeekRow(tr("Done most often", "Legtöbbször"), title, tr("$n times", "$n alkalommal")) {} }
-    }
-
-    onShare?.let { share ->
-        Text(
-            tr("Share my week", "Megosztom a hetemet"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Card).tappable(onClick = share).padding(vertical = 12.dp),
-        )
+        fav?.let { (title, n) -> WeekRow(tr("Planted most", "Legtöbbször ültetve"), title, tr("$n times", "$n alkalommal")) {} }
     }
 }
 

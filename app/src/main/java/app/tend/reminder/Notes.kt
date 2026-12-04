@@ -30,7 +30,7 @@ object Notes {
     const val DAILY_CAP = 3
 
     enum class Kind(val channel: String, val channelName: String, val importance: Int, val notificationId: Int) {
-        /** 8:30: today's minutes and the activities worth the most. Silent. */
+        /** 8:30: today's minutes, and the garden. Silent. */
         MORNING("morning", tr("Morning plan", "Reggeli terv"), NotificationManager.IMPORTANCE_LOW, 10),
         /** Once a day when 10 minutes are left. */
         LOW_MINUTES("nudges", tr("Gentle nudges", "Finom emlékeztetők"), NotificationManager.IMPORTANCE_DEFAULT, 11),

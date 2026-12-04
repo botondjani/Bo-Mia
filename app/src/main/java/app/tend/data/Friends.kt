@@ -241,7 +241,7 @@ object Friends {
 
         /** How it reads for whoever got it: "Anna waved at you". */
         fun received(name: String) = when (this) {
-            FIRE -> tr("$name calls you to the campfire", "$name a tábortűzhöz hív")
+            FIRE -> tr("$name calls you to the fire", "$name a tűzhöz hív")
             BUDDY_ASK -> tr("$name asks you to be their buddy", "$name a pajtásának kér")
             BUDDY_ALERT -> tr("Your buddy $name could use you now", "$name pajtásod most rád számít")
         }

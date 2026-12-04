@@ -27,11 +27,12 @@ class NewGoalsTest {
     }
 
     @Test fun `phone-free session is done, running or broken`() {
-        val t = Tasks.timer(30).copy(verification = Verification.PHONE_FREE)
-        assertEquals(PhoneFree.Outcome.DONE, PhoneFree.outcome(t, 0, 30 * min, 2 * min))
-        assertEquals(PhoneFree.Outcome.RUNNING, PhoneFree.outcome(t, 0, 20 * min, 2 * min))
-        assertEquals(PhoneFree.Outcome.BROKEN, PhoneFree.outcome(t, 0, 20 * min, 4 * min))
-        assertTrue(PhoneFree.runsPhoneFree(t) && !PhoneFree.runsPhoneFree(Tasks.timer(30)))
+        val t = Tasks.timer(30)
+        // A few seconds in another app are forgiven; more than ten wilt it.
+        assertEquals(PhoneFree.Outcome.DONE, PhoneFree.outcome(t, 0, 30 * min, 5_000))
+        assertEquals(PhoneFree.Outcome.RUNNING, PhoneFree.outcome(t, 0, 20 * min, 5_000))
+        assertEquals(PhoneFree.Outcome.BROKEN, PhoneFree.outcome(t, 0, 20 * min, 11_000))
+        assertTrue(PhoneFree.runsPhoneFree(Tasks.timer(30))) // every session wilts if the phone is used
     }
 
 }

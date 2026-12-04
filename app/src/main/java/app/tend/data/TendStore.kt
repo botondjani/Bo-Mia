@@ -17,7 +17,7 @@ import java.time.LocalDateTime
 
 /**
  * Local persistence (SharedPreferences + two CSV logs). Every state change refreshes the widget.
- * Day rollover happens on read: yesterday is closed (acorns, history), everything else resets.
+ * Day rollover happens on read: yesterday is closed (coins, history), everything else resets.
  */
 class TendStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("tend", Context.MODE_PRIVATE)
@@ -109,18 +109,18 @@ class TendStore(private val context: Context) {
         edit { putString("notes_day", LocalDate.now().toString()); putInt("notes_count", n) }
     }
 
-    // ---- Acorns ----
+    // ---- Coins ----
 
-    /** Acorns to spend (on five minutes when they're out). */
-    val acorns: Int get() = prefs.getInt("acorns", STARTING_ACORNS)
+    /** Coins to spend (on five minutes when they're out). */
+    val coins: Int get() = prefs.getInt("coins", STARTING_COINS)
 
-    /** Adds (or takes back) acorns and notes why, for "today you earned". */
+    /** Adds (or takes back) coins and notes why, for "today you earned". */
     @Synchronized
-    fun addAcorns(amount: Int, why: String, on: LocalDate = LocalDate.now(), refreshWidgets: Boolean = true) {
-        val now = acorns
-        if (refreshWidgets) edit { putInt("acorns", (now + amount).coerceAtLeast(0)) }
-        else prefs.edit().putInt("acorns", (now + amount).coerceAtLeast(0)).apply()
-        append("acorns.csv", "$on,$why,$amount")
+    fun addCoins(amount: Int, why: String, on: LocalDate = LocalDate.now(), refreshWidgets: Boolean = true) {
+        val now = coins
+        if (refreshWidgets) edit { putInt("coins", (now + amount).coerceAtLeast(0)) }
+        else prefs.edit().putInt("coins", (now + amount).coerceAtLeast(0)).apply()
+        append("coins.csv", "$on,$why,$amount")
     }
 
     /** How many times "Worth it?" was asked today. */
@@ -147,13 +147,13 @@ class TendStore(private val context: Context) {
         // The first days: no scheduled lock yet; a good night asked for still holds.
         else (if (gentleDays) null else LockSchedule.activeOf(lockSchedules, pkg = pkg)) ?: LockSchedule.GOOD_NIGHT.takeIf { System.currentTimeMillis() < sleepUntil }
 
-    /** Once a day, not in strict mode: 5 minutes of [pkg] during a scheduled lock, for [LOCK_PASS_ACORNS] acorns. */
+    /** Once a day, not in strict mode: 5 minutes of [pkg] during a scheduled lock, for [LOCK_PASS_COINS] coins. */
     val lockPassLeft: Boolean
-        get() = !isStrict && prefs.getString("lock_pass_day", "") != LocalDate.now().toString() && acorns >= LOCK_PASS_ACORNS
+        get() = !isStrict && prefs.getString("lock_pass_day", "") != LocalDate.now().toString() && coins >= LOCK_PASS_COINS
 
     fun takeLockPass(pkg: String): Boolean {
         if (!lockPassLeft) return false
-        addAcorns(-LOCK_PASS_ACORNS, "lock_pass")
+        addCoins(-LOCK_PASS_COINS, "lock_pass")
         edit { putString("lock_pass_day", LocalDate.now().toString()); putString("lock_pass_pkg", pkg); putLong("lock_pass_until", System.currentTimeMillis() + 5 * 60_000L) }
         grantPass(pkg, 5)
         return true
@@ -259,7 +259,7 @@ class TendStore(private val context: Context) {
         get() = prefs.getLong("paused_until", 0)
         private set(v) = edit { putLong("paused_until", v) }
 
-    /** Days that were (partly) on a break: no day-close acorns, left out of the week and the normal. */
+    /** Days that were (partly) on a break: no day-close coins, left out of the week and the normal. */
     val pausedDays: Set<String> get() = prefs.getStringSet("paused_days", emptySet())!!.toSet()
 
     val isPaused: Boolean get() = System.currentTimeMillis() < pausedUntil
@@ -289,7 +289,7 @@ class TendStore(private val context: Context) {
     /**
      * Learns your normal once from the phone's own usage stats: the picked apps' daily average in
      * the 14 days before tend. Without usage access (or with no data) it tries again next time; if
-     * it never works, the first week with tend becomes the normal (see [closeDayAcorns]).
+     * it never works, the first week with tend becomes the normal (see [closeDayCoins]).
      */
     fun learnNormal() {
         if (normalMinutes != null || blockedPackages.isEmpty()) return
@@ -321,15 +321,15 @@ class TendStore(private val context: Context) {
     }
 
     /** At day close: within the budget, and below your normal (or, without one, a first week's average). */
-    private fun closeDayAcorns(d: DayState) {
+    private fun closeDayCoins(d: DayState) {
         if (d.date.toString() in pausedDays) return
         val used = ((d.usedSeconds + 59) / 60).toInt()
         val available = Budget.remainingMinutes(config, d) + used
         // Plain writes here: refreshing the widgets would read today() again before the new day is saved.
-        val normal = normalMinutes ?: app.tend.core.Acorns.normalFrom(lines("history.csv").filter { it.substringBefore(',') !in pausedDays }.mapNotNull { it.split(',').getOrNull(1)?.toIntOrNull() })
+        val normal = normalMinutes ?: app.tend.core.Coins.normalFrom(lines("history.csv").filter { it.substringBefore(',') !in pausedDays }.mapNotNull { it.split(',').getOrNull(1)?.toIntOrNull() })
             ?.also { prefs.edit().putInt("normal_min", it).apply() }
-        val earned = app.tend.core.Acorns.atDayClose(used, available, normal)
-        if (earned > 0) addAcorns(earned, "day", on = d.date, refreshWidgets = false)
+        val earned = app.tend.core.Coins.atDayClose(used, available, normal)
+        if (earned > 0) addCoins(earned, "day", on = d.date, refreshWidgets = false)
     }
 
     // ---- What friends see, and pranks ----
@@ -418,12 +418,10 @@ class TendStore(private val context: Context) {
     /** The budget as set in Settings, without the weekend's extra. */
     var baseConfig: BudgetConfig
         get() = BudgetConfig(
-            totalMinutes = prefs.getInt("cfg_total", BudgetConfig().totalMinutes),
             freeMinutes = prefs.getInt("cfg_free", BudgetConfig().freeMinutes),
             // Only the picked apps count, unless other kinds were turned on (after this change) in Settings.
-            counted = (if (prefs.getBoolean("counted_v2", false)) prefs.getStringSet("cfg_counted", null) else null) ?: BudgetConfig().counted,
         )
-        set(v) = edit { putInt("cfg_total", v.totalMinutes); putInt("cfg_free", v.freeMinutes); putStringSet("cfg_counted", v.counted); putBoolean("counted_v2", true) }
+        set(v) = edit { putInt("cfg_free", v.freeMinutes) }
 
     /** Start of the running reading session (wall clock), 0 when none. Survives the app being closed. */
     var focusStartedAt: Long
@@ -435,10 +433,37 @@ class TendStore(private val context: Context) {
         get() = prefs.getString("timer_broken", "")!!
         set(v) = edit { putString("timer_broken", v) }
 
-    /** Minutes the last finished "phone down" gave (for its note). */
-    var lastPhoneDownGrant: Int
-        get() = prefs.getInt("phone_down_grant", 0)
-        set(v) = edit { putInt("phone_down_grant", v) }
+    /** What the running session grows. */
+    var focusSpecies: app.tend.core.Species
+        get() = enumPref("focus_species", app.tend.core.Species.DAISY).takeIf { it in seeds } ?: app.tend.core.Species.DAISY
+        set(v) = edit { putString("focus_species", v.name) }
+
+    // ---- The garden ----
+
+    /** Every plant so far, oldest first. */
+    fun garden(): List<app.tend.core.Plant> = lines("garden.csv").mapNotNull(app.tend.core.Plant::parse)
+
+    /** A session ended: its plant goes into the garden, and a grown one gives its coins. */
+    fun plant(p: app.tend.core.Plant) {
+        append("garden.csv", p.line())
+        val coins = app.tend.core.Garden.coinsFor(p)
+        if (coins > 0) addCoins(coins, "focus")
+        Stats.log(context, if (p.grown) "plant_grown" else "plant_wilted", mapOf("minutes" to p.minutes, "species" to p.species.name.lowercase()))
+        app.tend.widget.Widgets.refresh(context)
+    }
+
+    /** Seeds that can be planted: the daisy, and every one bought. */
+    val seeds: Set<app.tend.core.Species>
+        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.DAISY
+
+    /** Buys [s] (when it's for sale now and there are coins for it); false when it can't be bought. */
+    fun buySeed(s: app.tend.core.Species, today: LocalDate = LocalDate.now()): Boolean {
+        if (s in seeds || !s.forSale(today) || coins < s.price) return false
+        addCoins(-s.price, "seed")
+        edit { putStringSet("seeds", seeds.map { it.name }.toSet() + s.name) }
+        Stats.log(context, "seed_bought", mapOf("species" to s.name.lowercase()))
+        return true
+    }
 
     /** Length of a plain timer ([Tasks.timer]) while one runs. */
     var focusTimerMinutes: Int
@@ -451,7 +476,7 @@ class TendStore(private val context: Context) {
     val daysTended: Int get() { today(); return prefs.getInt("days_tended", 0) }
 
     /**
-     * Today's state. At the first read of a new day, yesterday is closed: its acorns are counted,
+     * Today's state. At the first read of a new day, yesterday is closed: its coins are counted,
      * it goes into the history, the day count goes up, everything else resets.
      */
     @Synchronized
@@ -460,7 +485,7 @@ class TendStore(private val context: Context) {
         val stored = readDay()
         if (stored != null && stored.date == now) return stored
         val fresh = DayState(now)
-        stored?.let { d -> closeDayAcorns(d) }
+        stored?.let { d -> closeDayCoins(d) }
         flushHealth()
         stored?.let { d -> summary(d).let { Stats.log(context, "day_closed", mapOf("used_min" to it.usedMinutes, "unused_min" to it.unusedMinutes, "tasks" to it.tasksDone)); append("history.csv", "${it.date},${it.usedMinutes},${it.unusedMinutes},${it.tasksDone},${it.done.joinToString(";")}") } }
         writeDay(fresh) {
@@ -515,57 +540,12 @@ class TendStore(private val context: Context) {
         putBoolean("trial_end_shown", false); putBoolean("trial_note_sent", false)
     }
 
-    /** The companion peeks in after a long stretch in a paused app (on unless turned off). */
-    var peekOn: Boolean
-        get() = prefs.getBoolean("peek_on", true)
-        set(v) = edit { putBoolean("peek_on", v) }
-
     // ---- Limits for single apps ----
-
-    /** An app's own daily limit in minutes, on top of the shared budget (pkg to minutes). */
-    val appLimits: Map<String, Int>
-        get() = prefs.getString("app_limits", "")!!.split(';').mapNotNull {
-            val (pkg, m) = it.split('=').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
-            m.toIntOrNull()?.takeIf { v -> v > 0 }?.let { v -> pkg to v }
-        }.toMap()
-
-    /** Sets (or with null, removes) [pkg]'s own limit; in strict mode only a tighter one. False when it wasn't allowed. */
-    fun setAppLimit(pkg: String, minutes: Int?): Boolean {
-        val now = appLimits[pkg]
-        if (isStrict && (minutes == null || (now != null && minutes > now))) return false
-        val next = if (minutes == null) appLimits - pkg else appLimits + (pkg to minutes)
-        edit { putString("app_limits", next.entries.joinToString(";") { "${it.key}=${it.value}" }) }
-        return true
-    }
-
-    /** Seconds in each paused app today. */
-    fun appSecondsToday(): Map<String, Long> {
-        if (prefs.getString("app_sec_day", "") != LocalDate.now().toString()) return emptyMap()
-        return prefs.getString("app_sec", "")!!.split(';').mapNotNull {
-            val (pkg, v) = it.split('=').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
-            v.toLongOrNull()?.let { s -> pkg to s }
-        }.toMap()
-    }
-
-    fun addAppSeconds(pkg: String, seconds: Long) {
-        if (seconds <= 0) return
-        val now = appSecondsToday()
-        val next = now + (pkg to (now[pkg] ?: 0) + seconds)
-        // Plain write: this runs every second while an app is open, and the widgets don't show it.
-        prefs.edit().putString("app_sec_day", LocalDate.now().toString()).putString("app_sec", next.entries.joinToString(";") { "${it.key}=${it.value}" }).apply()
-    }
-
-    /** [pkg] has used up its own limit today. */
-    fun appLocked(pkg: String?): Boolean {
-        if (!isPlus) return false // a Plus feature: without it, the limits rest (and come back with it)
-        val limit = pkg?.let { appLimits[it] } ?: return false
-        return (appSecondsToday()[pkg] ?: 0) >= limit * 60L
-    }
 
     // ---- Strict mode ----
 
     /**
-     * No shortcuts: no replying without the wait, no 5 minutes for acorns, no waking the apps after good night,
+     * No shortcuts: no replying without the wait, no 5 minutes for coins, no waking the apps after good night,
      * no break; limits only get tighter. Turning it off takes effect the next day.
      */
     val isStrict: Boolean
@@ -583,18 +563,18 @@ class TendStore(private val context: Context) {
         Stats.log(context, "strict", mapOf("on" to on))
     }
 
-    /** Out of minutes: today's one "5 minutes now" is still there, and there are acorns for it. */
+    /** Out of minutes: today's one "5 minutes now" is still there, and there are coins for it. */
     val canBorrow: Boolean
-        get() = !isStrict && prefs.getString("borrow_on", "") != LocalDate.now().toString() && acorns >= app.tend.core.Acorns.BORROW
+        get() = !isStrict && prefs.getString("borrow_on", "") != LocalDate.now().toString() && coins >= app.tend.core.Coins.BORROW
 
-    /** Spends acorns on five uncounted minutes in [pkg], once a day. */
+    /** Spends coins on five uncounted minutes in [pkg], once a day. */
     fun borrow(pkg: String): Boolean {
         if (!canBorrow) return false
-        addAcorns(-app.tend.core.Acorns.BORROW, "borrow")
+        addCoins(-app.tend.core.Coins.BORROW, "borrow")
         // A minute's grace to get the app open; the session itself ends after the five minutes.
-        val until = System.currentTimeMillis() + (app.tend.core.Acorns.BORROW_MINUTES + 1) * 60_000L
+        val until = System.currentTimeMillis() + (app.tend.core.Coins.BORROW_MINUTES + 1) * 60_000L
         edit { putString("borrow_on", LocalDate.now().toString()); putString("borrow_pkg", pkg); putLong("borrow_until", until) }
-        grantPass(pkg, app.tend.core.Acorns.BORROW_MINUTES)
+        grantPass(pkg, app.tend.core.Coins.BORROW_MINUTES)
         Stats.log(context, "borrowed", emptyMap())
         return true
     }
@@ -654,26 +634,18 @@ class TendStore(private val context: Context) {
     }
 
     /**
-     * Scheduled locks: bedtime (on when the evening mode is "lock"), work hours, and your own
-     * (Plus, at most three).
+     * Scheduled locks: bedtime (on when the evening mode is "lock"), and work hours.
      */
     val lockSchedules: List<LockSchedule>
         get() = listOf(
             readLock("lock_bed", LockSchedule.BEDTIME).copy(on = eveningMode == app.tend.core.EveningMode.LOCK),
             readLock("lock_work", LockSchedule.WORK),
-        ) + customLocks
-
-    /** Your own times, as set (they lock only with Plus). */
-    val customLocks: List<LockSchedule>
-        get() = (0 until LockSchedule.CUSTOM_MAX).mapNotNull { i -> if (prefs.contains("lock_c$i")) readLock("lock_c$i", LockSchedule.custom(i)) else null }
-            .map { if (isPlus) it else it.copy(on = false) }
+        )
 
     fun setLockSchedule(s: LockSchedule) = edit {
         val days = s.days.sortedBy { it.value }.joinToString("") { it.value.toString() }
         putString(lockKey(s.id), "${s.on}|${s.from}|${s.to}|$days|${s.apps.joinToString(",")}|${s.label.replace('|', ' ')}")
     }
-
-    fun removeLock(id: String) = edit { remove(lockKey(id)) }
 
     private fun lockKey(id: String) = when (id) { "bed" -> "lock_bed"; "work" -> "lock_work"; else -> "lock_$id" }
 
@@ -719,11 +691,11 @@ class TendStore(private val context: Context) {
         return fresh
     }
 
-    /** Acorns the next "Not now" earns today (0 once today's are all earned). */
-    val nextNotNowAcorns: Int
+    /** Coins the next "Not now" earns today (0 once today's are all earned). */
+    val nextNotNowCoins: Int
         get() {
             val n = if (prefs.getString("not_now_day", "") == LocalDate.now().toString()) prefs.getInt("not_now_count", 0) else 0
-            return app.tend.core.Acorns.forNotNows(n + 1) - app.tend.core.Acorns.forNotNows(n)
+            return app.tend.core.Coins.forNotNows(n + 1) - app.tend.core.Coins.forNotNows(n)
         }
 
     /** Answers to "What are you looking for?" and "Worth it?" — source of the weekly patterns. */
@@ -733,8 +705,8 @@ class TendStore(private val context: Context) {
             val today = LocalDate.now().toString()
             val n = if (prefs.getString("not_now_day", "") == today) prefs.getInt("not_now_count", 0) else 0
             edit { putString("not_now_day", today); putInt("not_now_count", n + 1) }
-            val delta = app.tend.core.Acorns.forNotNows(n + 1) - app.tend.core.Acorns.forNotNows(n)
-            if (delta > 0) addAcorns(delta, "not_now")
+            val delta = app.tend.core.Coins.forNotNows(n + 1) - app.tend.core.Coins.forNotNows(n)
+            if (delta > 0) addCoins(delta, "not_now")
         }
         append("answers.csv", "${LocalDateTime.now()},$kind,$pkg,$answer,$sessionSeconds")
     }
@@ -826,21 +798,15 @@ class TendStore(private val context: Context) {
         val date = prefs.getString("day_date", null) ?: return null
         return DayState(
             date = LocalDate.parse(date),
-            earnedMinutes = prefs.getInt("day_earned", 0),
             usedSeconds = prefs.getLong("day_used", 0),
             opensToday = prefs.getInt("day_opens", 0),
-            grants = prefs.getString("day_grants", "")!!.split(';').mapNotNull {
-                it.split('=').takeIf { p -> p.size == 2 }?.let { (k, v) -> v.toIntOrNull()?.let { m -> k to m } }
-            }.toMap(),
         )
     }
 
     private fun writeDay(d: DayState, extra: android.content.SharedPreferences.Editor.() -> Unit = {}) = edit {
         putString("day_date", d.date.toString())
-        putInt("day_earned", d.earnedMinutes)
         putLong("day_used", d.usedSeconds)
         putInt("day_opens", d.opensToday)
-        putString("day_grants", d.grants.entries.joinToString(";") { "${it.key}=${it.value}" })
         extra()
     }
 
@@ -850,7 +816,7 @@ class TendStore(private val context: Context) {
     }
 
     companion object {
-        const val STARTING_ACORNS = 20
+        const val STARTING_COINS = 20
         private val HEALTH = listOf("shown", "retry", "missed", "gap", "stopped")
         const val PLUS_TRIAL_DAYS = 14
         /** Whether Plus can be bought (Google Play billing). Until it can, it's on for everyone and no trial counts down. */
@@ -858,6 +824,6 @@ class TendStore(private val context: Context) {
         private const val PASS_VALID_MS = 15_000L
         const val QUICK_LOOKS_PER_DAY = 3
         const val GENTLE_DAYS = 2
-        const val LOCK_PASS_ACORNS = 30
+        const val LOCK_PASS_COINS = 30
     }
 }

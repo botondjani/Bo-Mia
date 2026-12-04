@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
     private enum class Launched { NONE, TRIP, APP_INFO, OVERLAY, USAGE }
 
-    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, PLUS }
+    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, PLUS, GARDEN, SHOP }
 
     /** Set when the evening notification was tapped. */
     private var openRecap by mutableStateOf(false)
@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
     private var openInvite by mutableStateOf(false)
     /** Opened from a pause: home. */
     private var openHome by mutableStateOf(false)
+    /** Opened from the Sunday letter: the week. */
+    private var openWeek by mutableStateOf(false)
     /** Opened from "Anna put her phone down": join her at the fire. */
     private var joinFire by mutableStateOf(false)
 
@@ -135,6 +137,7 @@ class MainActivity : ComponentActivity() {
             RecapReminder.OPEN_RECAP -> openRecap = true
             app.tend.data.Friends.OPEN_JOIN -> joinFire = true
             app.tend.data.Friends.OPEN_NOTES -> openFriends = true
+            WeeklyLetter.OPEN_WEEK -> openWeek = true
             else -> if (open != null) openHome = true
         }
         intent?.removeExtra(RecapReminder.EXTRA_OPEN) // handled once
@@ -369,12 +372,15 @@ class MainActivity : ComponentActivity() {
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
         fun sync() {
-            // A finished "phone down": its minutes, said briefly.
-            val minutes = TaskSync.sync(this@MainActivity)
-            if (minutes > 0) {
-                Toast.makeText(this@MainActivity, tr("Phone down done: +$minutes min", "Megvan a Telefon le: +$minutes perc"), Toast.LENGTH_LONG).show()
-                app.tend.ui.Sounds.acorns(this@MainActivity)
-            }
+            // A session just ended: what grew (or wilted), said briefly.
+            val p = TaskSync.sync(this@MainActivity) ?: return
+            val name = p.species.the.replaceFirstChar { it.uppercase() }
+            Toast.makeText(
+                this@MainActivity,
+                if (p.grown) tr("$name grew: +${p.minutes} coins", "$name kinőtt: +${p.minutes} érme") else tr("$name wilted. Plant another whenever you like.", "$name elhervadt. Bármikor ültethetsz újat."),
+                Toast.LENGTH_LONG,
+            ).show()
+            if (p.grown) app.tend.ui.Sounds.coins(this@MainActivity)
         }
         LaunchedEffect(refresh) { if (store.onboarded) sync() }
         LaunchedEffect(Unit) {
@@ -387,10 +393,11 @@ class MainActivity : ComponentActivity() {
         }
         // System back always leads home from inner pages.
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
-            screen = when (screen) { Screen.PLUS -> plusBack; Screen.SETTINGS -> { settingsSection = null; settingsBack }; else -> Screen.HOME }
+            screen = when (screen) { Screen.PLUS -> plusBack; Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> Screen.GARDEN; else -> Screen.HOME }
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.RECAP; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
+        LaunchedEffect(openWeek) { if (openWeek) { screen = Screen.INSIGHTS; openWeek = false } }
         LaunchedEffect(openFriends) { if (openFriends) screen = Screen.HOME }
 
         // The shared campfire: who's phone-free now (heard every minute while tend is open), and joining them.
@@ -492,7 +499,7 @@ class MainActivity : ComponentActivity() {
                 onRestored = ::restartFresh,
                 onConfig = {
                     val now = store.baseConfig
-                    if (store.isStrict && (it.freeMinutes > now.freeMinutes || it.totalMinutes > now.totalMinutes)) strictNo() else { store.baseConfig = it; refresh++ }
+                    if (store.isStrict && it.freeMinutes > now.freeMinutes) strictNo() else { store.baseConfig = it; refresh++ }
                 },
                 onToggleApp = toggleApp,
                 missCount = store.missCount(),
@@ -530,9 +537,6 @@ class MainActivity : ComponentActivity() {
                 },
                 pausedUntil = store.pausedUntil,
                 onPause = { if (it == 0) store.resume() else if (store.isStrict) strictNo() else store.pause(it); refresh++ },
-                appLimits = store.appLimits,
-                appSecondsToday = store.appSecondsToday(),
-                onAppLimit = { pkg, m -> if (store.setAppLimit(pkg, m)) refresh++ else strictNo() },
                 strict = store.isStrict,
                 strictEndsAt = store.strictEndsAt,
                 onStrict = { on ->
@@ -546,8 +550,6 @@ class MainActivity : ComponentActivity() {
                 plusPaid = store.plusPaid,
                 onPlus = openPlus,
                 onTestTrial = if (BuildConfig.PLAY) null else { days -> store.setTrialStart(days); refresh++ },
-                peekOn = store.peekOn,
-                onPeek = { store.peekOn = it; refresh++ },
                 onDone = { settingsSection = null; screen = settingsBack },
                 openSection = settingsSection,
             )
@@ -578,6 +580,7 @@ class MainActivity : ComponentActivity() {
                 val apps = remember(refresh) { store.appMinutes().map { (pkg, before, now) -> app.tend.ui.AppTime(catalog.label(pkg), catalog.icon(pkg), before, now) } }
                 app.tend.ui.InsightsScreen(
                     insights, apps, plus = store.isPlus, onPlus = { openPlus(app.tend.ui.PlusFrom.INSIGHTS) },
+                    garden = remember(refresh) { store.garden() },
                 ) { screen = Screen.HOME }
             }
 
@@ -588,6 +591,7 @@ class MainActivity : ComponentActivity() {
                 RecapScreen(
                     avatar = store.avatar,
                     recap = Recap.of(store.config, store.today(), store.worthItToday(), store.normalMinutes),
+                    plants = remember(refresh) { store.garden().filter { it.date() == LocalDate.now() } },
                     reminderHour = store.eveningFrom.takeIf { !store.reminderPrompted },
                     onReminder = ::setReminder,
                     onGoodNight = { store.goodNight(); screen = Screen.SLEEP; maybeAskReview() },
@@ -601,9 +605,13 @@ class MainActivity : ComponentActivity() {
 
             p == "focus" -> FocusTimerScreen(
                 // Still drawn for a moment while the page fades out after the timer stops: 0 then, never a crash.
-                store.avatar, store.focusTask, TaskSync.focusSecondsLeft(store, now) ?: 0L,
-                onCancel = { TaskSync.stopTimer(this@MainActivity); refresh++ },
+                store.avatar, store.focusTask, store.focusSpecies, TaskSync.focusSecondsLeft(store, now) ?: 0L,
+                onCancel = { TaskSync.giveUp(this@MainActivity); refresh++ },
             )
+
+            p == "GARDEN" -> app.tend.ui.GardenScreen(remember(refresh) { store.garden() }, store.coins, onShop = { screen = Screen.SHOP }) { screen = Screen.HOME }
+
+            p == "SHOP" -> app.tend.ui.SeedShopScreen(store.seeds, store.coins, onBuy = { sp -> store.buySeed(sp).also { if (it) { app.tend.ui.Sounds.coins(this); refresh++ } } }) { screen = Screen.GARDEN }
 
             else -> HomeScreen(
                 avatar = store.avatar,
@@ -630,6 +638,12 @@ class MainActivity : ComponentActivity() {
                 onFixPermissions = { screen = Screen.PERMISSIONS },
                 onStartFocus = startFocus,
                 onOpenSettings = { screen = Screen.SETTINGS },
+                seeds = remember(refresh) { app.tend.core.Species.entries.filter { it in store.seeds } },
+                seed = store.focusSpecies,
+                onSeed = { store.focusSpecies = it; refresh++ },
+                todayPlants = remember(refresh) { store.garden().filter { it.date() == LocalDate.now() } },
+                coins = store.coins,
+                onOpenGarden = { screen = Screen.GARDEN },
                 history = remember(refresh) { store.daySummaries() },
                 pausedUntil = store.pausedUntil,
                 onResume = { store.resume(); refresh++ },

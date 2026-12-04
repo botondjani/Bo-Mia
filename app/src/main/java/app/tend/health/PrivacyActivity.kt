@@ -55,7 +55,7 @@ class PrivacyActivity : ComponentActivity() {
                         tr("Anonymous usage stats, only if you say yes: counts like \"a pause ended in Not now\", ", "Névtelen használati statisztika, csak ha igent mondasz: olyan számok, mint „a Megállító Most nemmel ért véget”, ") +
                             tr("with a random id and the day since install. No names or app names. Off any time in Settings.", "egy véletlen azonosítóval és a telepítés óta eltelt napok számával. Se név, se appnév. A Beállításokban bármikor kikapcsolhatod."),
                         tr("An account, only if you log in (Google or an e-mail code): your name and e-mail, your companion, ", "Fiók, csak ha belépsz (Google-lel vagy e-mailes kóddal): a neved és az e-mail-címed, a társad, ") +
-                            tr("and a backup of your settings, acorns and history so you can restore them. ", "valamint egy mentés a beállításaidról, a makkjaidról és az előzményeidről, hogy vissza tudd állítani őket. ") +
+                            tr("and a backup of your settings, coins and history so you can restore them. ", "valamint egy mentés a beállításaidról, a érméidről és az előzményeidről, hogy vissza tudd állítani őket. ") +
                             tr("Never which apps you use. Delete it any time: Settings → Account → Delete account.", "Az, hogy mely appokat használod, soha nem kerül bele. Bármikor törölheted: Beállítások → Fiók → Fiók törlése."),
                     ).forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
                     Text(

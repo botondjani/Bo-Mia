@@ -57,7 +57,7 @@ class MonitorService : Service() {
         packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")), 0)
             .map { it.activityInfo.packageName }.toSet() + HELPER_PACKAGES
     }
-    /** What stays open while an activity runs on its timer (everything else waits). */
+    /** What stays open while a session runs (everything else waits). */
     private val essentials by lazy { FocusApps.essentials(this) }
     /** Last background Health Connect read. */
     private var lastSync = 0L
@@ -237,22 +237,13 @@ class MonitorService : Service() {
             // Once a whole second has passed, not on every poll: each write also redraws the widgets.
             if (seconds > 0) {
                 store.update { it.copy(usedSeconds = it.usedSeconds + seconds) }
-                store.addAppSeconds(fg, seconds)
                 app.tend.reminder.Notes.checkLowMinutes(this)
             }
             maybePeek(fg, now)
-            // The day's minutes are used up, or this app's own limit is.
-            if (seconds > 0 && (store.isLocked() || store.appLocked(fg))) {
+            // The day's minutes are used up.
+            if (seconds > 0 && store.isLocked()) {
                 endSession(now, askWorthIt = false)
                 intercept(fg, now)
-            }
-        } else if (fg != null && sessionPkg == null && fg !in blocked && fg != packageName && countsToo(fg) && !store.isLocked()) {
-            // Social, video and games that weren't picked: their time counts too, with no pause.
-            val seconds = ((now - lastTick) / 1000).coerceAtMost(MAX_TICK_SECONDS) // a gap (the phone asleep) never counts as use
-            if (seconds > 0) {
-                store.update { it.copy(usedSeconds = it.usedSeconds + seconds) }
-                store.addAppSeconds(fg, seconds)
-                app.tend.reminder.Notes.checkLowMinutes(this)
             }
         } else if (fg != null && fg in blocked && fg == interceptedPkg &&
             now - interceptedAt > MISS_AFTER_MS
@@ -303,7 +294,7 @@ class MonitorService : Service() {
         }
         if (store.onboarded && new in store.blockedPackages && !store.isPaused) {
             if (sessionPkg != null) endSession(now, askWorthIt = false) // another paused app: the pause takes over
-            val closed = ((store.isLocked() || store.appLocked(new)) && !store.borrowing(new)) || scheduledLock(new) != null
+            val closed = (store.isLocked() && !store.borrowing(new)) || scheduledLock(new) != null
             val pass = if (closed) null else store.consumePass(new)
             // Back in the same app within a few seconds (slipped out by mistake, a quick look elsewhere),
             // or within a few minutes with its chosen time not up yet (not in strict mode): no second
@@ -339,12 +330,6 @@ class MonitorService : Service() {
 
     private fun scheduledLock(pkg: String) = store.activeLock(pkg)
 
-    private val kinds = HashMap<String, String?>()
-
-    /** Whether time in this app counts toward the day's minutes though it isn't picked (its kind is on in Settings). */
-    private fun countsToo(pkg: String): Boolean =
-        kinds.getOrPut(pkg) { app.tend.ui.AppCatalog.kindOf(this, pkg) }?.let { it in store.config.counted } == true
-
     /**
      * Every ten minutes in a row in paused apps, the companion peeks in from the edge: not right
      * after a pause screen, and not when one is about to come anyway.
@@ -353,7 +338,7 @@ class MonitorService : Service() {
         if (streakStart == 0L) { streakStart = sessionStart; nextPeekAt = sessionStart + peekEvery() }
         if (now < nextPeekAt || peek.showing) return
         nextPeekAt = now + peekEvery()
-        if (!store.peekOn || !android.provider.Settings.canDrawOverlays(this)) return
+        if (!android.provider.Settings.canDrawOverlays(this)) return
         if (now - sessionStart < 90_000L || sessionEnds - now < 60_000L) return
         val minutes = ((now - streakStart) / 60_000L).toInt()
         val label = runCatching { packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString() }.getOrDefault(tr("this app", "ez az app"))

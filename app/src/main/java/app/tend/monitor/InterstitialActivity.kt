@@ -70,11 +70,7 @@ class InterstitialActivity : ComponentActivity() {
         val timeUp: Boolean = false,
         /** A scheduled lock is on (bedtime, work hours): only "Not now" and something better. */
         val scheduled: app.tend.core.LockSchedule? = null,
-        /** This app's own limit (minutes) is used up today; earning doesn't open it again. */
-        val appLimit: Int? = null,
-        /** Minutes left of this app's own limit today, when it has one. */
-        val appLeft: Int? = null,
-        /** An activity runs on its timer: every app waits. */
+        /** A session runs: every app waits. */
         val focus: Boolean = false,
         /** Which open this is within the last hour (1 = the first): from the third, the wait grows, and it says why. */
         val thisHour: Int = 0,
@@ -145,9 +141,8 @@ class InterstitialActivity : ComponentActivity() {
         // Show the card in the very first frame from what we already know...
         val cfg = store.config
         var day = store.today()
-        // Locked: the day's minutes are used up, or this app's own limit is.
-        val appLimit = store.appLimits[pkg]?.takeIf { store.appLocked(pkg) }
-        val locked = Budget.isLocked(cfg, day) || appLimit != null
+        // Locked: the day's minutes are used up.
+        val locked = Budget.isLocked(cfg, day)
         val evening = Budget.isEvening(if (store.eveningSlows) store.eveningFrom else -1, java.time.LocalTime.now().hour)
         val scheduled = store.activeLock(pkg)
         // A scheduled lock isn't an open: it doesn't make the next pause longer.
@@ -162,8 +157,6 @@ class InterstitialActivity : ComponentActivity() {
             thisHour = if (counts) earlier + 1 else 0,
             chosen = store.lastPassMinutes,
             scheduled = scheduled,
-            appLimit = appLimit,
-            appLeft = store.appLimits[pkg]?.takeIf { store.isPlus }?.let { (it - ((store.appSecondsToday()[pkg] ?: 0L) / 60).toInt()).coerceAtLeast(0) },
         )
         val worn = emptySet<app.tend.core.Accessory>()
         setContent {
@@ -175,7 +168,7 @@ class InterstitialActivity : ComponentActivity() {
         lifecycleScope.launch {
             withTimeoutOrNull(SYNC_TIMEOUT_MS) { TaskSync.sync(this@InterstitialActivity) }
             val now = store.today()
-            view = view?.copy(locked = Budget.isLocked(cfg, now) || appLimit != null, remaining = Budget.remainingMinutes(cfg, now))
+            view = view?.copy(locked = Budget.isLocked(cfg, now), remaining = Budget.remainingMinutes(cfg, now))
         }
     }
 
@@ -198,11 +191,10 @@ class InterstitialActivity : ComponentActivity() {
                     when {
                         v.focus -> tr("${v.label} · ${store.focusTask.title} in progress", "${v.label} · folyamatban: ${store.focusTask.title.lowercase()}")
                         v.scheduled != null -> "${v.label} · ${v.scheduled.label.lowercase()}"
-                        v.appLimit != null -> tr("${v.label} · its ${v.appLimit} min are used", "${v.label} · a napi ${v.appLimit} perce elfogyott")
                         v.locked -> tr("${v.label} · out of minutes", "${v.label} · elfogytak a percek")
                         v.timeUp -> tr("${v.label} · time's up", "${v.label} · lejárt az idő")
                         v.evening -> tr("${v.label} · evening mode", "${v.label} · esti mód")
-                        else -> tr("${v.label} · ${ordinal(v.opensToday)} open today", "${v.label} · ma ${v.opensToday}. megnyitás") + (v.appLeft?.let { tr(" · $it min of its own left", " · a sajátjából még $it perc") } ?: "")
+                        else -> tr("${v.label} · ${ordinal(v.opensToday)} open today", "${v.label} · ma ${v.opensToday}. megnyitás")
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -210,7 +202,6 @@ class InterstitialActivity : ComponentActivity() {
                     app.tend.ui.brandTend(when {
                         v.focus -> tr("Not now: you're in the middle of something good.", "Most nem: épp valami jó közepén tartasz.")
                         v.scheduled != null -> tr("Closed until ${"%d:00".format(v.scheduled.to)}. That's the deal we made.", "${"%d:00".format(v.scheduled.to)}-ig zárva. Így beszéltük meg.")
-                        v.appLimit != null -> tr("That's all for ${v.label} today.", "Mára ennyi volt: ${v.label}.")
                         v.locked -> tr("Today's budget is used up.", "A mai keret elfogyott.")
                         v.timeUp -> if (v.chosen > 0) tr("You chose ${v.chosen} minutes, and they're up.", "${v.chosen} percet választottál, letelt.") else tr("Those were your minutes. Still worth it?", "Ennyi volt a kért időd. Megéri még?")
                         v.evening -> tr("It's late. We tend to regret the late-night scrolls the most.", "Késő van. A késő esti görgetést szoktuk a leginkább megbánni.")
@@ -239,7 +230,7 @@ class InterstitialActivity : ComponentActivity() {
         )
         val openFor = { minutes: Int ->
             decide("open_$minutes")
-            TaskSync.stopTimer(this@InterstitialActivity) // opening a paused app ends a running timer
+            TaskSync.giveUp(this@InterstitialActivity) // opening a paused app ends a running session: its plant wilts
             store.grantPass(pkg, minutes)
             packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
             finish()
@@ -323,10 +314,10 @@ class InterstitialActivity : ComponentActivity() {
             SecondaryButton(notNowLabel(), ::notNow)
             // Good night is a promise to yourself, not a cage: a way out when something really can't wait.
             // Held for a few seconds, not just tapped: it's undoing a promise.
-            // Any other lock: once a day, five minutes for acorns (not in strict mode).
+            // Any other lock: once a day, five minutes for coins (not in strict mode).
             // Only where it would open the app: not when the day's minutes or its own limit are gone too.
             if (lock != app.tend.core.LockSchedule.GOOD_NIGHT && store.lockPassLeft && !v.locked) SecondaryButton(
-                tr("5 minutes · ${TendStore.LOCK_PASS_ACORNS} acorns (once a day)", "5 perc · ${TendStore.LOCK_PASS_ACORNS} makk (naponta egyszer)"), {
+                tr("5 minutes · ${TendStore.LOCK_PASS_COINS} coins (once a day)", "5 perc · ${TendStore.LOCK_PASS_COINS} érme (naponta egyszer)"), {
                     if (store.takeLockPass(pkgName)) {
                         decide("lock_pass")
                         packageManager.getLaunchIntentForPackage(pkgName)?.let { startActivity(it) }
@@ -349,31 +340,30 @@ class InterstitialActivity : ComponentActivity() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Header(v)
         Text(
-            if (v.appLimit != null) tr("You gave it ${v.appLimit} minutes a day. It opens again tomorrow; the other apps still have your minutes.", "Napi ${v.appLimit} percet adtál neki. Holnap újra megnyílik; a többi appra még van perced.")
-            else tr("That's all for today. Tomorrow's a fresh start.", "Mára ennyi. Holnap tiszta lappal indulunk."),
+            tr("That's all for today. Tomorrow's a fresh start.", "Mára ennyi. Holnap tiszta lappal indulunk."),
             style = MaterialTheme.typography.bodyLarge,
         )
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
         // The weekend: once a day, when the minutes run out, an extra hour on offer (for today only).
         var weekendAsk by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        if (v.appLimit == null && store.weekendExtraOffered) PrimaryButton(tr("It's the weekend: one more hour today", "Hétvége van: még egy óra mára"), { weekendAsk = true })
+        if (store.weekendExtraOffered) PrimaryButton(tr("It's the weekend: one more hour today", "Hétvége van: még egy óra mára"), { weekendAsk = true })
         if (weekendAsk) app.tend.ui.WeekendExtraDialog(onTake = {
             weekendAsk = false
             store.takeWeekendExtra()
             decide("weekend_extra")
             view = view?.copy(locked = false, remaining = Budget.remainingMinutes(store.config, store.today()))
         }, onDismiss = { weekendAsk = false })
-        PrimaryButton(if (v.appLimit != null) tr("Do something with ${store.avatar.displayName} instead", "Csinálj inkább valami mást, ${store.avatar.displayName} veled tart") else tr("Let's earn some", "Szerezzünk perceket"), {
-            decide(if (v.appLimit != null) "instead" else "earn")
-            startActivity(Intent(this@InterstitialActivity, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.reminder.RecapReminder.OPEN_ACTIVITIES)
+        PrimaryButton(tr("Plant something instead", "Ültess inkább valamit"), {
+            decide("instead")
+            startActivity(Intent(this@InterstitialActivity, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.reminder.RecapReminder.OPEN_HOME)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             finish()
         })
         SecondaryButton(notNowLabel(), ::notNow)
-        // Once a day, when it really can't wait: five minutes now, paid in acorns.
+        // Once a day, when it really can't wait: five minutes now, paid in coins.
         if (store.canBorrow) Text(
-            tr("I need 5 minutes now (${app.tend.core.Acorns.BORROW} acorns, once a day)", "Most kell 5 perc (${app.tend.core.Acorns.BORROW} makk, naponta egyszer)"),
+            tr("I need 5 minutes now (${app.tend.core.Coins.BORROW} coins, once a day)", "Most kell 5 perc (${app.tend.core.Coins.BORROW} érme, naponta egyszer)"),
             style = MaterialTheme.typography.labelLarge, color = Brand.Muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
                 if (!store.borrow(pkgName)) return@clickable
@@ -410,15 +400,15 @@ class InterstitialActivity : ComponentActivity() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Header(View(label, locked = false, opensToday = 0, delaySeconds = 0, remaining = 0, evening = false, focus = true))
             Text(
-                tr("${task.title} with ${store.avatar.displayName}: $left min to go. Every app rests until then, not only the paused ones. Calls and the clock stay open.", "${task.title} · ${store.avatar.displayName} veled tart: még $left perc. Addig minden app pihen, nem csak a kiválasztottak. A hívások és az óra elérhetők."),
+                tr("${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} is growing: $left min to go. Every app rests until then; opening one wilts it. Calls and the clock stay open.", "${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} növekszik: még $left perc. Addig minden app pihen; ha megnyitsz egyet, elhervad. A hívások és az óra elérhetők."),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
             PrimaryButton(tr("Back to it", "Vissza hozzá"), ::backToIt)
-            app.tend.ui.HoldToConfirm(tr("Hold to end it and open $label", "Tartsd nyomva, ha befejeznéd, és megnyitnád: $label"), seconds = 3f) {
+            app.tend.ui.HoldToConfirm(tr("Hold to let it wilt and open $label", "Tartsd nyomva, ha elengednéd, és megnyitnád: $label"), seconds = 3f) {
                 app.tend.data.Stats.log(this@InterstitialActivity, "focus_left")
-                TaskSync.stopTimer(this@InterstitialActivity)
+                TaskSync.giveUp(this@InterstitialActivity)
                 packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
                 finish()
             }
@@ -436,11 +426,11 @@ class InterstitialActivity : ComponentActivity() {
             finish()
         }
         app.tend.data.Friends.atFire(this).firstOrNull()?.let { f -> return tr("Join ${f.name} at the fire", "Ülj le a tűzhöz: ${f.name} már ott van") to { open(app.tend.data.Friends.OPEN_JOIN) } }
-        return tr("Put the phone down with ${store.avatar.displayName}", "Tedd le a telefont ${store.avatar.displayName} társaságában") to { open(app.tend.reminder.RecapReminder.OPEN_ACTIVITIES) }
+        return tr("Put the phone down with ${store.avatar.displayName}", "Tedd le a telefont ${store.avatar.displayName} társaságában") to { open(app.tend.reminder.RecapReminder.OPEN_HOME) }
     }
 
-    /** "Not now", and what it earns while today's acorns for it last. */
-    private fun notNowLabel() = store.nextNotNowAcorns.let { if (it > 0) tr("Not now · +$it acorns", "Most nem · +$it makk") else tr("Not now", "Most nem") }
+    /** "Not now", and what it earns while today's coins for it last. */
+    private fun notNowLabel() = store.nextNotNowCoins.let { if (it > 0) tr("Not now · +$it coins", "Most nem · +$it érme") else tr("Not now", "Most nem") }
 
     private fun goHome() {
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

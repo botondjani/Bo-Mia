@@ -29,7 +29,7 @@ import app.tend.core.InsightsOf
 import app.tend.core.Mood
 
 /** Where the Plus page was opened from, for the counts: a locked feature, settings, or the trial's end. */
-enum class PlusFrom { TRIAL_END, SETTINGS, INSIGHTS, APP_LIMITS, STRICT, SEASON }
+enum class PlusFrom { TRIAL_END, SETTINGS, INSIGHTS, STRICT }
 
 /**
  * tend Plus: what it adds, the time won back so far, and the way on. The free part stays free:
@@ -65,7 +65,7 @@ fun PlusScreen(
     )
     Text(
         when {
-            paid -> tr("Thank you for keeping ${avatar.displayName}'s camp going.", "Köszönjük, hogy életben tartod a tábort, ahol ${avatar.displayName} él.")
+            paid -> tr("Thank you for keeping ${avatar.displayName}'s garden growing.", "Köszönjük, hogy segítesz kertet növeszteni ${avatar.displayName} mellett.")
             included -> tr("Everything below is yours, free, while tend is new.", "Minden a tiéd, ami lent van, ingyen, amíg a tend új.")
             wonBack != null && wonBack >= 60 -> tr("So far you've won back ${InsightsOf.hours(wonBack)}. Plus keeps everything that helped.", "Eddig ennyi időt nyertél vissza: ${InsightsOf.hours(wonBack)}. A Plus megtart mindent, ami segített.")
             trialDaysLeft == null -> tr("Plus keeps everything that helped.", "A Plus megtart mindent, ami segített.")
@@ -76,12 +76,10 @@ fun PlusScreen(
     )
     Card {
         Feature("hourglass", tr("Your time, in full", "Az időd, részletesen"), tr("Every week, and each app before and now.", "Minden hét, és minden app: akkor és most."))
-        Feature("alert", tr("A limit for each app", "Saját limit minden appnak"), tr("Its own minutes a day, on top of your budget.", "Saját napi percek, a kereteden felül."))
         Feature("moon", tr("Strict", "Szigorú fokozat"), tr("No shortcuts, for the days you need it.", "Nincs kiskapu, azokra a napokra, amikor erre van szükség."))
-        Feature("flower", tr("The season's own things", "Az évszak saját tárgyai"), tr("Three new ones every season, yours to keep.", "Évszakonként három új, és örökre a tiéd."))
     }
     Text(
-        tr("Free stays free: the pause, your minutes, activities, the camp and friends.", "Ami ingyenes, az is marad: a Megállító, a perceid, a tevékenységek, a tábor és a barátok."),
+        tr("Free stays free: the pause, your minutes, the garden and friends.", "Ami ingyenes, az is marad: a Megállító, a perceid, a kert és a barátok."),
         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), textAlign = TextAlign.Center, color = Brand.Muted,
     )
     if (!paid && !included) {

@@ -19,8 +19,8 @@ object Sounds {
     /** The kinds of sound, each with its own switch. */
     enum class Kind(val key: String, val title: String, val about: String) {
         MUSIC("sound_music", tr("Music", "Zene"), tr("The guitar, music box tunes", "A gitár és a zenedoboz dallamai")),
-        CAMP("sound_camp", tr("Camp sounds", "A tábor hangjai"), tr("The fire, the river, the swing, the birds", "A tűz, a folyó, a hinta, a madarak")),
-        LITTLE("sound_little", tr("Little sounds", "Apró hangok"), tr("Acorns, chimes, things put down", "Makkok, csilingelés, letett tárgyak")),
+        CAMP("sound_camp", tr("Garden sounds", "A kert hangjai"), tr("Gentle sounds in the garden", "Halk hangok a kertben")),
+        LITTLE("sound_little", tr("Little sounds", "Apró hangok"), tr("Coins, chimes, things put down", "Makkok, csilingelés, letett tárgyak")),
     }
     private const val RATE = 22050
     private val worker = Executors.newSingleThreadExecutor()
@@ -53,8 +53,8 @@ object Sounds {
     /** A short happy chime (once through): a duck caught, something bought. */
     fun chime(c: Context) { if (on(c, Kind.LITTLE)) play("chime", false) { musicBox(CHIME, 0.12f, CHIME_SECS) } }
 
-    /** Acorns claimed: a few soft wooden taps, like acorns dropping into a pouch. */
-    fun acorns(c: Context) { if (on(c, Kind.LITTLE)) play("acorns", false) { acornDrops() } }
+    /** Coins claimed: a few soft wooden taps, like coins dropping into a pouch. */
+    fun coins(c: Context) { if (on(c, Kind.LITTLE)) play("coins", false) { coinDrops() } }
 
     fun stop() = worker.execute { main?.runCatching { stop(); release() }; main = null }
 
@@ -194,32 +194,9 @@ object Sounds {
         return toPcm(out, 1.3f, rms = 0.065f)
     }
 
-    /** Birdsong: little chirps, quick rising whistles in twos and threes. */
-    private fun birds(secs: Float): ShortArray {
-        val out = buffer(secs)
-        val rnd = java.util.Random(13)
-        var t = 0.2f
-        while (t < secs - 0.4f) {
-            repeat(2 + rnd.nextInt(2)) { k ->
-                val start = ((t + k * 0.11f) * RATE).toInt()
-                val f0 = 2100f + rnd.nextFloat() * 700f
-                var ph = 0.0
-                for (i in 0 until (RATE * 0.08f).toInt()) {
-                    if (start + i >= out.size) break
-                    val x = i / (RATE * 0.08f)
-                    // A little rise with a trill in it, softly in and out.
-                    ph += 2 * PI * (f0 + 900f * x + 120f * sin(2 * PI * 38 * i / RATE)) / RATE
-                    out[start + i] += (sin(ph) * sin(PI * x) * sin(PI * x) * 0.22).toFloat()
-                }
-            }
-            t += 0.6f + rnd.nextFloat() * 0.9f
-        }
-        return toPcm(out, rms = 0.045f)
-    }
-
     /** Three small wooden taps, quick and soft, rising and falling a little. */
-    /** Acorns into the pouch: three soft wooden notes going up (a marimba's C, E, G), then a small bell on top. */
-    private fun acornDrops(): ShortArray {
+    /** Coins into the pouch: three soft wooden notes going up (a marimba's C, E, G), then a small bell on top. */
+    private fun coinDrops(): ShortArray {
         val out = buffer(0.9f)
         fun hit(at: Double, f: Double, amp: Double, decay: Double) {
             val start = (at * RATE).toInt()

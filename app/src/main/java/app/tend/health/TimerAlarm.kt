@@ -37,11 +37,9 @@ object TimerAlarm {
         val name = store.avatar.displayName
         val (title, text) = when {
             result == TaskSync.TimerResult.BROKEN ->
-                tr("The phone came back a little early", "A telefon kicsit korán került elő") to tr("No worries. ${task.title} is there whenever you want another go.", "Semmi baj. Bármikor újra nekifuthatsz: ${task.title.lowercase()}.")
-            else -> tr("Phone down done", "Letelt a Telefon le") to store.lastPhoneDownGrant.let { g ->
-                if (g > 0) tr("${task.target} minutes without the phone: +$g min. $name kept time.", "${task.target} perc telefon nélkül: +$g perc. $name mérte az időt.")
-                else tr("${task.target} minutes without the phone. Today's phone-down minutes are all earned.", "${task.target} perc telefon nélkül. A mai Telefon le percek már mind megvannak.")
-            }
+                tr("The phone came back a little early", "A telefon kicsit korán került elő") to tr("${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} wilted. No worries: plant another one whenever you like.", "${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} elhervadt. Semmi baj: bármikor ültethetsz újat.")
+            else -> tr("A ${store.focusSpecies.title.lowercase()} grew!", "Kinőtt egy ${store.focusSpecies.title.lowercase()}!") to
+                tr("${task.target} minutes without the phone: +${task.target} coins. $name kept time.", "${task.target} perc telefon nélkül: +${task.target} érme. $name mérte az időt.")
         }
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Timers", "Időzítők"), NotificationManager.IMPORTANCE_DEFAULT))
@@ -56,10 +54,10 @@ object TimerAlarm {
     private const val RUNNING_CHANNEL = "timer_running"
     private const val RUNNING_ID = 8
 
-    /** While an activity's timer runs: a quiet notification that counts down to [end]. */
+    /** While a session runs: a quiet notification that counts down to [end]. */
     fun showRunning(context: Context, task: app.tend.core.TaskDef, end: Long) = showRunning(context, task.title, tr("Every app waits until it's done.", "Minden app megvárja, míg végzel."), end)
 
-    /** While anything runs on a clock (an activity, or an app opened for a few minutes): the time left, counting down. */
+    /** While anything runs on a clock (a session, or an app opened for a few minutes): the time left, counting down. */
     fun showRunning(context: Context, title: String, text: String, end: Long) {
         if (!RecapReminder.canNotify(context)) return
         val nm = context.getSystemService(NotificationManager::class.java)

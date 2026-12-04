@@ -7,15 +7,15 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 class RecapTest {
-    private val cfg = BudgetConfig(totalMinutes = 180, freeMinutes = 45)
+    private val cfg = BudgetConfig(freeMinutes = 45)
     private val day = DayState(LocalDate.of(2026, 10, 31))
 
     @Test fun `recap counts unused minutes`() {
-        val d = Budget.creditPhoneDown(cfg, day.copy(usedSeconds = 30 * 60L), 15)
+        val d = day.copy(usedSeconds = 15 * 60L)
         val r = Recap.of(cfg, d, emptyList())
         assertEquals(30, r.gotBackMinutes)
-        assertEquals("within budget, normal unknown", Acorns.WITHIN_BUDGET, r.tonightAcorns)
-        assertEquals(Acorns.WITHIN_BUDGET + 1, Recap.of(cfg, d, emptyList(), normalMinutes = 60).tonightAcorns)
+        assertEquals("within budget, normal unknown", Coins.WITHIN_BUDGET, r.tonightCoins)
+        assertEquals(Coins.WITHIN_BUDGET + 2, Recap.of(cfg, d, emptyList(), normalMinutes = 60).tonightCoins) // 45 below: +2
     }
 
     @Test fun `recap spots late regrets`() {
