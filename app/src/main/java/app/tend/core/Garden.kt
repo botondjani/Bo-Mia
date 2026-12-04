@@ -88,3 +88,29 @@ object Garden {
     /** The plants of [from] to [to] (inclusive). */
     fun between(plants: List<Plant>, from: LocalDate, to: LocalDate) = plants.filter { it.date() in from..to }
 }
+
+/**
+ * What friends see of a garden, in a short text: the latest plants (species, minutes, grown or not),
+ * the decorations and what the companion wears ("TULIP:45:1,DAISY:25:0;FENCE,BENCH;SANTA_HAT").
+ */
+object GardenShare {
+    data class Shared(val plants: List<Plant>, val decor: Set<Decor>, val worn: Set<Outfit>)
+
+    /** The last [SHOWN] plants are enough to see how the garden is doing. */
+    const val SHOWN = 30
+
+    fun encode(plants: List<Plant>, decor: Set<Decor>, worn: Set<Outfit>): String =
+        plants.takeLast(SHOWN).joinToString(",") { "${it.species.name}:${it.minutes}:${if (it.grown) 1 else 0}" } + ";" +
+            decor.joinToString(",") { it.name } + ";" + worn.joinToString(",") { it.name }
+
+    fun decode(text: String): Shared {
+        val parts = text.split(';')
+        val plants = parts.getOrNull(0).orEmpty().split(',').mapNotNull { e ->
+            e.split(':').takeIf { it.size == 3 }?.let { (s, m, g) ->
+                runCatching { Plant(0, m.toInt(), Species.valueOf(s), g == "1") }.getOrNull()
+            }
+        }
+        fun <E> names(i: Int, of: (String) -> E?) = parts.getOrNull(i).orEmpty().split(',').mapNotNull { n -> runCatching { of(n) }.getOrNull() }.toSet()
+        return Shared(plants, names(1) { Decor.valueOf(it) }, names(2) { Outfit.valueOf(it) })
+    }
+}

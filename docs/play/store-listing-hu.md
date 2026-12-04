@@ -11,7 +11,7 @@ tend: Képernyőidő, appkorlát
 ## Rövid leírás (max. 80)
 
 ```
-Kedves appkorlát: séta, olvasás vagy letett telefon old fel újabb perceket.
+Kedves appkorlát: tedd le a telefont, és nő egy növény. Ha felveszed, elhervad.
 ```
 
 ## Teljes leírás (max. 4000)
@@ -19,32 +19,38 @@ Kedves appkorlát: séta, olvasás vagy letett telefon old fel újabb perceket.
 ```
 Kevesebb görgetés, önmagad legyőzése nélkül.
 
-Kiválasztod az appokat, amik elviszik az idődet, például a TikTokot, az Instagramot vagy a YouTube-ot. Ezekre naponta jár néhány ingyen perc. Ha elfogyott, zárva maradnak, amíg fel nem oldasz újabbakat: sétálj egyet, olvass, találkozz valakivel, vagy egyszerűen tedd le egy időre a telefont. Bo, a kis társad, végig veled van.
+Kiválasztod az appokat, amik elviszik az idődet, például a TikTokot, az Instagramot vagy a YouTube-ot, és megadod, mennyi idő jár rájuk naponta. Ha letennéd a telefont, ültess egy magot: addig nő, amíg minden app vár. Ha közben felveszed a telefont, elhervad. Bo, a kis társad, végig veled van.
+
+TEDD LE A TELEFONT, NŐJÖN A KERT
+• Válassz magot és időt (15–120 perc), és indul
+• A növény a szemed előtt nő; minél tovább tart, annál nagyobb
+• Ha közben megnyitsz egy appot, elhervad, és száraz szárként a kertben marad
+• Minden kinőtt perc egy érmét ér
+• A kerted napról napra telik: ma, a héten, a hónapban, mindig
+
+BOLT, ÉVSZAKOK, KÜLÖNLEGES IDŐK
+• Magok: százszorszép, levendula, pipacs, kaktusz, eper, és évszakonként a sajátja: tulipán, napraforgó, őszirózsa, hóvirág
+• Díszek a kertbe: kerítés, pad, lámpás, madárodú, kerti törpe, madárijesztő
+• Ruhák Bónak: sapkák, sálak, szemüvegek, amiket fel- és levehetsz
+• Különleges idők: adventkor karácsonyi rózsa, kis fenyő fényekkel és mikulássapka; töklámpás-estén tök és boszorkánykalap; Szent Iván-éjkor szentjánosbogarak
+• A kert az évszakkal változik: télen hó, ősszel avar, tavasszal virágos rét
 
 APPKORLÁT, AMINEK VAN ÉRTELME
 • Csak a kiválasztott appok számítanak: a telefonod többi része a tiéd
-• Ingyen percek minden nap, és egy napi maximum, amit te állítasz be
-• Újabb perceket a valódi életeddel oldasz fel: séta, edzés, jó alvás, olvasás, tanulás, barátok, főzés, rendrakás vagy saját tevékenységek
-• „Telefon le”: időzítő 15-től 120 percig; minden letett perc felold egy percet
-• A séta, az edzés és az alvás magától beszámít a Health Connecttel
-• Hétvégén plusz egy óra, ha elfogyott a keret (te döntesz, és nem marad bekapcsolva)
-
-SZÜNET A LEGERŐSEBB APPOK ELŐTT
-A kiválasztott appok előtt megjelenik a Megállító: Bo felbukkan egy lélegzetvételnyi időre, és gyakran ennyi is elég. A „Most nem” jutalmat ér. Mégis kell? A „Gyors belesés” pár percre megnyitja, és Bo szól, ha letelt.
-• Csak a Reels és a Shorts zár be: az üzenetek, a keresés és a sima videók működnek
+• Napi keret, amit te állítasz be; nullánál az appok holnapig pihennek
+• Megállító: egy lélegzetvételnyi szünet a kiválasztott appok előtt, és gyakran ennyi is elég
+• Csak a Reels és a Shorts zár be, ha így szeretnéd: az üzenetek és a keresés működnek
+• Esti lassítás vagy zár, munkaidő, hétvégi plusz óra
 • Jó éjt: az appjaid reggel 7:00-ig pihennek, Bo is alszik
-• A heted egy pillantással: a teljes képernyőidőd, ami a keretbe számított, és a túllépett napok
+
+NAPI ÉS HETI VISSZAJELZÉS
+Este a nap kertje és a visszanyert idő, vasárnap a heted: mennyit voltál telefon nélkül, mi nőtt ki, mennyivel kevesebb időt vittek el az appok.
 
 EGYÜTT KÖNNYEBB
-Vedd fel a barátaidat, és lássátok egymás helyét a folyó mentén. Tapsolj meg egy sétát, hívj valakit a tűzhöz, és tegyétek le egyszerre a telefont, küldj apró ajándékot, cseréljetek tárgyakat, érjetek el közös heti célt. Nincs chat, nincs hírfolyam, nincsenek lájkok.
-
-EGY KIS HELY, AMI NŐ
-Minden tevékenység és minden „Most nem” makkot ér. Ebből egy folyóparti tisztást rendezel be: tábortűz, függőágy, sátor, amiből kunyhó lesz, kenu, fényfüzér. A szintek új dolgokat nyitnak meg, az évszakok sajátokat hoznak. Bo mindent használ, amit szerzel, akkor is, ha nem vagy ott.
+Vedd fel a barátaidat, nézd meg a kertjüket, hívd őket a tűzhöz, és tegyétek le egyszerre a telefont. Nincs chat, nincs hírfolyam, nincsenek lájkok.
 
 A TE ADATAID
-Nincs reklám, nincs követés, fiók sem kell. Csak mentéshez vagy a barátokhoz kell belépni. Az egészségadataid és az appjaid listája soha nem hagyják el a telefonod.
-
-Digitális detox, ami meg is marad: kevesebb képernyőidő, több a napodból, és egy kis barát, aki szurkol neked.
+Nincs reklám, nincs követés, fiók sem kell. Csak mentéshez vagy a barátokhoz kell belépni. Az appjaid listája soha nem hagyja el a telefonod.
 ```
 
 ## Képek (`docs/play/hu/`)

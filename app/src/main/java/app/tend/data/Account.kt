@@ -132,12 +132,14 @@ object Account {
         return withContext(Dispatchers.IO) { Supabase.post("/rest/v1/rpc/$name", args.toString(), t) }
     }
 
-    /** What friends see: name and companion. */
+    /** What friends see: name, companion, and the garden (its latest plants, decorations, what the companion wears). */
     suspend fun saveProfile(c: Context) {
         val u = user(c) ?: return
-        val args = JSONObject().put("p_name", u.name).put("p_companion", TendStore(c).avatar.name).put("p_level", 1)
+        val store = TendStore(c)
+        val args = JSONObject().put("p_name", u.name).put("p_companion", store.avatar.name).put("p_level", 1)
             .put("p_placed", "").put("p_week", "").put("p_week_count", 0).put("p_bridge", false)
         rpc(c, "tend_save_profile", args)
+        rpc(c, "tend_save_garden", JSONObject().put("p_garden", app.tend.core.GardenShare.encode(store.garden(), store.decor, store.worn)))
         // What friends see, as chosen here (also when chosen before signing in).
         Friends.saveSettings(c)
     }

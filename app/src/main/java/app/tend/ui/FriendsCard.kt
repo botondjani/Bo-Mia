@@ -67,6 +67,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     var removing by remember { mutableStateOf<Friends.Friend?>(null) }
     var blocking by remember { mutableStateOf<Friends.Friend?>(null) }
     var buddyAbout by remember { mutableStateOf<Friends.Friend?>(null) }
+    var visiting by remember { mutableStateOf<Friends.Friend?>(null) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     // Called to the fire in the last hour.
     var called by remember { mutableStateOf(setOf<String>()) }
@@ -137,7 +138,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             val shown = if (showAll || sorted.size <= FRIENDS_SHOWN) sorted else sorted.take(FRIENDS_SHOWN)
             shown.forEach { f ->
                 FriendRow(
-                    f,
+                    f, onVisit = { visiting = f },
                     called = f.id in called,
                     onCall = {
                         called = called + f.id
@@ -185,13 +186,14 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     }
 
     if (inviting) InviteDialog { inviting = false }
+    visiting?.let { f -> FriendGarden(f) { visiting = null } }
     if (typing) EnterCodeDialog(onDismiss = { typing = false }) { code -> typing = false; note = null; scope.launch { lookUp(code) } }
     asking?.let { (code, owner) ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { asking = null },
             icon = { Face(owner.companion, 72) },
             title = { Text(tr("Add ${owner.name} as a friend?", "Felveszed barátnak: ${owner.name}?")) },
-            text = { Text(tr("You'll see each other's name and companion, and when the other one puts the phone down. Nothing else: not your apps or minutes.", "Látjátok majd egymás nevét és társát, és azt, ha a másik leteszi a telefont. Mást nem: sem az appjaidat, sem a perceidet.")) },
+            text = { Text(tr("You'll see each other's name, companion and garden, and when the other one puts the phone down. Nothing else: not your apps or minutes.", "Látjátok majd egymás nevét, társát és kertjét, és azt, ha a másik leteszi a telefont. Mást nem: sem az appjaidat, sem a perceidet.")) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     asking = null
@@ -268,14 +270,16 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
 private const val FRIENDS_SHOWN = 5
 
 @Composable
-private fun FriendRow(f: Friends.Friend, called: Boolean = false, onCall: () -> Unit = {}, onBuddy: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBuddy: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).tappable(onClick = onVisit).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     Face(f.companion, 40)
     Spacer(Modifier.width(10.dp))
     Column(Modifier.weight(1f)) {
         Text(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        // At the fire now, or a buddy.
+        // At the fire now, a buddy, and how their garden is doing.
         val now = System.currentTimeMillis()
+        val grown = app.tend.core.GardenShare.decode(f.garden).plants.count { it.grown }
         val line = listOfNotNull(
+            tr("$grown plants", "$grown növény").takeIf { grown > 0 },
             tr("At the fire", "A tűznél").takeIf { (f.focusUntil ?: 0) > now },
             tr("Buddy", "Pajtás").takeIf { f.buddyOut == "yes" || f.buddyIn == "yes" },
         ).joinToString(" · ")
@@ -311,6 +315,29 @@ private fun NoteRow(n: Friends.Note) = Row(Modifier.fillMaxWidth().padding(verti
         android.text.format.DateUtils.getRelativeTimeSpanString(n.at, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted,
     )
+}
+
+/** A friend's garden: their companion as they're dressed, and their latest plants with their decorations. */
+@Composable
+private fun FriendGarden(f: Friends.Friend, onClose: () -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+    val shared = remember(f.garden) { app.tend.core.GardenShare.decode(f.garden) }
+    Column(Modifier.fillMaxWidth().surface(radius = 28.dp).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalAccessories provides shared.worn.map { it.accessory }.toSet()) {
+                CharacterView(runCatching { Avatar.valueOf(f.companion) }.getOrDefault(Avatar.BO), app.tend.core.Mood.HAPPY, 56.dp, lightweight = true)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("${f.name}'s garden", "${f.name} kertje"), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    if (shared.plants.isEmpty()) tr("Nothing growing yet.", "Még nem nő benne semmi.") else gardenLine(shared.plants),
+                    style = MaterialTheme.typography.bodyMedium, color = Brand.Muted,
+                )
+            }
+        }
+        GardenBed(shared.plants, minRows = 2, decor = shared.decor)
+        SecondaryButton(tr("Close", "Bezárás"), onClose)
+    }
 }
 
 /** A friend's companion, as a small round face. */

@@ -40,3 +40,22 @@ class GardenTest {
         assertEquals(22, SpecialTime.ADVENT.daysLeft(LocalDate.of(2026, 12, 5)))
     }
 }
+
+class GardenShareTest {
+    @org.junit.Test fun sharedGardenRoundTrips() {
+        val plants = listOf(Plant(5, 45, Species.TULIP, true), Plant(6, 25, Species.DAISY, false))
+        val text = GardenShare.encode(plants, setOf(Decor.FENCE, Decor.ADVENT_TREE), setOf(Outfit.SANTA_HAT))
+        val back = GardenShare.decode(text)
+        assertEquals(plants.map { it.copy(start = 0) }, back.plants)
+        assertEquals(setOf(Decor.FENCE, Decor.ADVENT_TREE), back.decor)
+        assertEquals(setOf(Outfit.SANTA_HAT), back.worn)
+        // Only the latest few, and it fits the server's 1000 characters.
+        val many = List(200) { Plant(0, 120, Species.ST_JOHNS_WORT, true) }
+        val long = GardenShare.encode(many, Decor.entries.toSet(), Outfit.entries.toSet())
+        assertEquals(GardenShare.SHOWN, GardenShare.decode(long).plants.size)
+        assertTrue("${long.length}", long.length <= 1000)
+        // Something a newer version wrote is skipped, not a crash.
+        assertEquals(1, GardenShare.decode("NEWSEED:30:1,DAISY:15:1;NOPE;").plants.size)
+        assertEquals(GardenShare.Shared(emptyList(), emptySet(), emptySet()), GardenShare.decode(""))
+    }
+}

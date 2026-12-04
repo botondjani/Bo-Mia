@@ -4,18 +4,18 @@ Everything to paste into Play Console, in the order Play asks for it.
 
 ## Positioning
 
-tend is a **screen-time app**: it limits the apps that take your time and lets you win minutes back by living your day. That is the promise, the category and the first words of the listing. The companion (Bo or Mia) and the place by the river are how it feels, not what it is.
+tend is a **screen-time app** built around a garden: you limit the apps that take your time, and every time you put the phone down a plant grows (and wilts if you pick the phone up). That's the promise, the category and the first words of the listing. Bo, the companion, and the seasons are how it feels.
 
-Why this way: cozy habit trackers with a campfire theme exist (e.g. Tendcamp, iOS, a habit tracker with no app limits). tend competes on what they don't do: real limits on chosen apps, a pause before them, minutes unlocked offline, and friends doing it together. So: no "habit pet", no "habit tracker" in the title or short description, and "camp" stays in the body, not the headline.
+Focus-timer gardens are a known genre; tend adds what they don't do: real daily limits on the apps you pick, a pause before them, and friends putting their phones down together.
 
-- **Primary promise:** "Limit the apps that take your time, and win minutes back offline."
-- **What only tend does:** a daily allowance for the apps you pick; a pause before them; minutes unlocked by a walk, a book or putting the phone down; Reels & Shorts closed while the rest of the app works; friends at the same fire.
+- **Primary promise:** "Limit the apps that take your time. Put the phone down, grow a garden."
+- **What only tend does:** a daily allowance for the apps you pick; a pause before them; a garden that grows while you're off the phone; Reels & Shorts closed while the rest of the app works; friends at the same fire.
 - **Shelf:** Productivity (where people look for app limits and screen time).
 - **Keyword clusters** (woven into title, short and full description, not stuffed):
   - The classic ones: screen time, app limits, app blocker, digital wellbeing, focus
   - The problem, in people's words: doomscrolling, phone addiction, social media detox, dopamine detox, stop scrolling, touch grass
   - The apps: TikTok, Instagram, YouTube Shorts, Reels (named only as examples)
-  - The way out: phone down timer, walk, steps, sleep, reading, friends
+  - The way out: phone down timer, focus timer, grow a garden, friends
 - **Custom store listings later:** e.g. one for "dopamine detox", one for "app blocker"; worth it once there's traffic to compare.
 
 ## App
@@ -30,7 +30,7 @@ Why this way: cozy habit trackers with a campfire theme exist (e.g. Tendcamp, iO
 ## Short description (max 80)
 
 ```
-Limit TikTok & Instagram kindly. Walk, read or put the phone down to unlock more
+Kind app limits: put the phone down and a plant grows. Pick it up, and it wilts.
 ```
 
 ## Full description (max 4000)
@@ -38,32 +38,38 @@ Limit TikTok & Instagram kindly. Walk, read or put the phone down to unlock more
 ```
 Less scrolling, without fighting yourself.
 
-Pick the apps that take your time, like TikTok, Instagram or YouTube. They get a few free minutes a day. When those are gone, they stay closed until you unlock more: go for a walk, read, meet a friend, or simply put the phone down for a while. Bo, a small companion, keeps you company the whole way.
+Pick the apps that take your time, like TikTok, Instagram or YouTube, and how long a day they get. When you want to put the phone down, plant a seed: it grows while every app waits. Pick the phone up, and it wilts. Bo, a small companion, keeps you company the whole way.
+
+PUT THE PHONE DOWN, GROW A GARDEN
+• Pick a seed and a time (15 to 120 minutes), and start
+• The plant grows before your eyes; the longer, the bigger
+• Open an app in the meantime and it wilts, and stays in your garden, dry
+• Every minute grown is a coin
+• Your garden fills up day by day: today, this week, this month, all of it
+
+SHOP, SEASONS, SPECIAL TIMES
+• Seeds: daisy, lavender, poppy, cactus, strawberry, and one for each season: tulip, sunflower, aster, snowdrop
+• Things for the garden: a fence, a bench, a lantern, a birdhouse, a gnome, a scarecrow
+• Outfits for Bo: hats, scarves, glasses, on and off as you like
+• Special times: at Advent a Christmas rose, a little fir with lights and a Santa hat; on pumpkin night a pumpkin and a witch's hat; at Midsummer fireflies
+• The garden changes with the season: snow in winter, leaves in autumn, a meadow in spring
 
 APP LIMITS THAT MAKE SENSE
 • Only the apps you pick count: the rest of your phone is yours
-• Free minutes every day, and a daily maximum you set
-• Unlock more with real life: a walk, a workout, a good night's sleep, reading, learning, friends, cooking, tidying, or your own activities
-• "Phone down": a timer from 15 to 120 minutes; every minute away unlocks a minute
-• Walks, workouts and sleep count by themselves with Health Connect
-• At the weekend, one extra hour when you run out (you choose, it never stays on)
-
-A PAUSE BEFORE THE APPS THAT PULL HARDEST
-Ask for a short pause before any app: Bo pops up for a breath, and often that's all it takes. "Not now" earns you something. Need it anyway? "Just checking something" opens it for a few minutes, and Bo lets you know when the time is up.
-• Close only Reels & Shorts: messages, search and normal videos keep working
+• A daily allowance you set; at zero the apps rest until tomorrow
+• A pause before the apps you pick: a breath, and often that's all it takes
+• Close only Reels & Shorts if you like: messages and search keep working
+• Slower or closed in the evening, work hours, an extra hour at the weekend
 • Good night: your apps rest until 7:00, Bo sleeps too
-• Your week at a glance: all your screen time, what counted, and the days you ran over
+
+EVERY DAY, EVERY WEEK
+In the evening, the day's garden and the time you won back; on Sunday your week: how long you were off the phone, what grew, how much less time the apps took.
 
 BETTER TOGETHER
-Add friends and see each other's place along the river. Cheer for a walk, call someone to the fire and put your phones down at the same time, send a little present, trade things, reach a shared weekly goal. No chat, no feed, no likes.
-
-A LITTLE PLACE THAT GROWS
-Every activity and every "Not now" earns acorns. Spend them on a clearing by the river: a campfire, a hammock, a tent that becomes a cabin, a canoe, string lights. Levels unlock new things, seasons bring their own. Bo uses everything you get, even when you're away.
+Add friends, visit their gardens, call them to the fire and put your phones down at the same time. No chat, no feed, no likes.
 
 PRIVATE
-No ads, no tracking, no account needed. Log in only for a backup or friends. Your health data and your app list never leave your phone.
-
-A digital detox that sticks: less screen time, more of your day, and a small friend cheering you on.
+No ads, no tracking, no account needed. Log in only for a backup or friends. Your app list never leaves your phone.
 ```
 
 ## Store graphics (in `docs/play/`)
@@ -84,15 +90,13 @@ A digital detox that sticks: less screen time, more of your day, and a small fri
 | - | - | - | - | - |
 | Personal info → Name | Yes | Yes (only with an account) | Account management, App functionality | From Google, or the e-mail's first part |
 | Personal info → Email address | Yes | Yes (only with an account) | Account management | Log-in |
-| App activity → App interactions | Yes | Yes | Analytics (opt-in stats), App functionality (backup) | Stats: anonymous counts; backup: activities done per day, pauses, acorns, camp |
-| App activity → Other user-generated content | Yes | Yes (only with an account) | App functionality | The camp, settings and "Worth it?" answers in the backup |
+| App activity → App interactions | Yes | Yes | Analytics (opt-in stats), App functionality (backup) | Stats: anonymous counts; backup: minutes per day, pauses, coins, the garden |
+| App activity → Other user-generated content | Yes | Yes (only with an account) | App functionality | The garden, settings and "Worth it?" answers in the backup; friends see the garden's latest plants and decorations |
 | App info and performance → Other | Yes | Yes | Analytics | App and Android version with the opt-in stats |
-| Location → Approximate location | Yes | Yes (only if a town is typed) | App functionality | The town's name and rounded coordinates go to Open-Meteo for the camp's weather; never the phone's location. Declared to be on the safe side |
-| Personal info → Other info | Yes | Yes | Analytics | Age range and gender, if given: with the opt-in stats (anonymous) and in the backup |
 
-- Not collected: the phone's own location, health and fitness (steps, exercise, sleep stay on the phone), the list of installed or used apps (the backup leaves out which apps are paused and their minutes; the stats never name an app), messages, contacts, photos, financial info.
+- Not collected: location, health and fitness, the list of installed or used apps (the backup leaves out which apps are paused and their minutes; the stats never name an app), messages, contacts, photos, financial info.
 - Data is processed ephemerally: No. Linked to the user's identity: account data and backup yes; opt-in stats no.
-- Everything else (minutes, Health Connect readings) stays on the device.
+- Everything else (which apps, their minutes) stays on the device.
 
 ### Content rating (IARC questionnaire)
 - Category: Productivity. No violence, sexuality, language, controlled substances, gambling, user-generated content, location sharing or purchases. Expected rating: Everyone / PEGI 3.
@@ -112,14 +116,6 @@ tend is a screen-time companion. Its core feature is a short pause screen that a
 ```
 Video for the declaration (30–60 s, screen recording): open tend → show the persistent notification → open Instagram → the pause appears → tap "Not now".
 
-### Health Connect declaration
-- Data types: Steps (read), Exercise (read), Sleep (read), Read in background.
-- Justification:
-```
-tend rewards healthy offline activities with screen-time minutes. It reads steps to complete "Walk outside" (4,000 steps), exercise sessions to complete "Workout or run" (30 minutes), and sleep sessions to complete "Sleep well" (7 hours). Background reading lets a finished walk or workout count without opening the app, and tells the user so. Data is read only for these goals, stored only on the device, never shared or used for ads.
-```
-- Tip: if the review slows the launch, publish the first version without the Health Connect permissions (remove them from the manifest) and add them in an update.
-
 ### Accessibility API declaration (`ShortsGuard`)
 - Is it an accessibility tool? **No** (`isAccessibilityTool` is not set).
 - What it's for:
@@ -129,8 +125,8 @@ Optional feature "Close only Reels & Shorts". When the user turns it on, tend's 
 - Video (same as for the foreground service is fine, a second clip): Settings → Apps → "Close only Reels & Shorts" → the disclosure dialog → Android's switch → open YouTube Shorts → it goes back, Bo says so.
 - Fallback if the review objects: the feature is self-contained (`monitor/ShortsGuard.kt`, its `<service>` in the manifest, `ShortsGuardCard` in settings); it can be left out of the Play build without touching anything else.
 
-### Health apps declaration
-- Play Console → App content → Health apps: category **Activity and fitness** / **Sleep management** features used for habit rewards; no medical claims.
+### Health Connect / Health apps
+- Not used any more (removed in the garden version): no Health Connect permissions in the manifest. If Play Console still lists an earlier declaration, remove it.
 
 ### tend Plus (not sold yet)
 - Until Play Billing is in, Plus is on for everyone and no trial counts down (`TendStore.PLUS_ON_SALE = false`): nothing is locked that can't be bought. The listing says nothing about paid features, and the content rating answers "no purchases".
@@ -151,7 +147,7 @@ Optional feature "Close only Reels & Shorts". When the user turns it on, tend's 
 2. `keystore.properties` in place, then `./gradlew bundlePlayRelease`; back up the upload keystore somewhere safe (it can't be recreated).
 3. Publish `docs/` to https://tend.hu (`firebase deploy --only hosting`): privacy policy at `/privacy/`, terms at `/terms/`, invite page at `/i/`, app links at `/.well-known/assetlinks.json` (add the Play app signing SHA-256 there next to the upload key's).
 4. Google Cloud → OAuth consent screen → **Publish app** (in "Testing" only the listed test users can sign in with Google). Add the Play **app signing** SHA-1 (Play Console → Setup → App signing) as an Android OAuth client, or Google sign-in fails for Play installs.
-5. Play Console forms, from the sections above: Data safety, Content rating, Target audience, Ads, App access, Foreground service, Accessibility API, Health Connect / Health apps.
+5. Play Console forms, from the sections above: Data safety, Content rating, Target audience, Ads, App access, Foreground service, Accessibility API.
 6. New screenshots if the look changed since `docs/play/screenshot-*.png` were made.
 
 ## Testing before production

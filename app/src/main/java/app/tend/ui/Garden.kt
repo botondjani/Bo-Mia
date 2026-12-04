@@ -160,7 +160,7 @@ fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, 
             }, c)
         }
         Species.SUNFLOWER -> {
-            val tall = ground - h * 1.15f
+            val tall = ground - h * 1.05f
             stem(tall); leaf(ground - h * 0.4f, true, h * 0.32f); leaf(ground - h * 0.6f, false, h * 0.3f)
             val c = Offset(cx, tall)
             petals(c, 14, head * 0.4f, head * 0.8f, head * 0.34f, Color(0xFFF5C02B))
@@ -335,7 +335,7 @@ private fun groundOf(s: Season): Pair<Color, Color> = when (s) {
 const val GARDEN_COLUMNS = 5
 
 /** A row's height, in cells: room for the tallest sunflower under the bed above. */
-private const val ROW = 1.15f
+private const val ROW = 1.22f
 
 /** The strip along the front where the decorations stand, in cells. */
 private const val DECOR_ROW = 0.85f

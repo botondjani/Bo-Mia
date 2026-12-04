@@ -21,6 +21,8 @@ object Friends {
         /** You asked them to be your buddy ("asked", "yes"), and they asked you; null when not. */
         val buddyOut: String? = null,
         val buddyIn: String? = null,
+        /** Their garden, as [app.tend.core.GardenShare] writes it. */
+        val garden: String = "",
     )
 
     /** A friend at your campfire: phone-free right now. */
@@ -224,6 +226,7 @@ object Friends {
                 o.optString("user_id"), o.optString("name").ifBlank { tr("A friend", "Egy barátod") }, o.optString("companion", "BO"),
                 time(o.optString("focus_started")), time(o.optString("focus_until")), o.optString("focus_task").ifBlank { null },
                 o.optString("buddy_out").takeIf { it == "asked" || it == "yes" }, o.optString("buddy_in").takeIf { it == "asked" || it == "yes" },
+                o.optString("garden"),
             )
         }
     }.getOrDefault(emptyList())
