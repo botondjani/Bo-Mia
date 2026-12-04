@@ -28,8 +28,8 @@ import app.tend.ui.PopupSheet
 import app.tend.ui.TendTheme
 
 /**
- * From the "Phone down" tile: how long, in one tap (the last length picked stands out), or the
- * day's next timed activity under it. Then tend, where the timer runs.
+ * From the "Phone down" tile: how long, in one tap (the last length picked stands out). Then tend,
+ * where the timer runs.
  */
 class TimerPickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,7 +38,6 @@ class TimerPickActivity : ComponentActivity() {
         val store = TendStore(this)
         if (store.focusStartedAt > 0) { open(); return }
         val last = store.focusTimerMinutes
-        val next = PhoneDownTile.next(store)
         val start = { task: TaskDef -> TaskSync.startTimer(this, task); open() }
         setContent {
             TendTheme {
@@ -58,14 +57,6 @@ class TimerPickActivity : ComponentActivity() {
                                 Text(tr("min", "perc"), style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1)
                             }
                         }
-                    }
-                    next?.let { task ->
-                        Text(
-                            tr("Or: ${task.title} · ${task.target} min", "Vagy: ${task.title} · ${task.target} perc"),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Brand.Moss,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { start(task) }.padding(vertical = 10.dp),
-                        )
                     }
                 }
             }

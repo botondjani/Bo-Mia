@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onAllNodesWithText
 import app.tend.core.*
 import app.tend.ui.*
 import org.junit.Rule
@@ -14,8 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -31,12 +28,9 @@ class NewUserFlowTest {
         ThemeChoice.mode = "light"
         val perms = PermissionActions(Permissions(false, false), false, false, {}, {}, {})
         var finished = false
-        var acorns by androidx.compose.runtime.mutableStateOf(50)
-        var placed by androidx.compose.runtime.mutableStateOf(mapOf<Int, String>())
         rule.setContent { TendTheme {
-            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {}, {}, tasks = emptyList(),
-                account = { AccountCard(onChanged = {}) }, placed = placed, acorns = acorns,
-                onBuy = { placed = mapOf(0 to it); acorns -= 40; true }) { finished = true }
+            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {}, {},
+                account = { AccountCard(onChanged = {}) }) { finished = true }
         } }
         save("n0")
         rule.onNodeWithText("regisztráció nélkül", substring = true).performClick(); save("n1")
@@ -45,9 +39,6 @@ class NewUserFlowTest {
         rule.onNodeWithText("Folytatom nélküle").performClick(); rule.waitForIdle(); save("n3b")
         rule.onNodeWithText("Folytatom így").performClick(); save("n4")
         rule.onNodeWithText("Tovább 1 appal").performClick(); save("n5")
-        rule.onNodeWithText("Tovább").performClick(); save("n6")
-        rule.onNodeWithText("Most csak a Telefon le").performClick(); save("n7")
-        rule.onAllNodesWithText("Tábortűz", substring = true)[0].performClick(); rule.mainClock.advanceTimeBy(15000); save("n8")
         rule.onNodeWithText("Indítás").performClick(); rule.waitForIdle()
         org.junit.Assert.assertTrue(finished)
     }
@@ -55,7 +46,7 @@ class NewUserFlowTest {
         ThemeChoice.mode = "light"
         val perms = PermissionActions(Permissions(true, true), false, false, {}, {}, {})
         rule.setContent { TendTheme {
-            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {}, {}, tasks = emptyList(), signedIn = true) {}
+            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {}, {}, signedIn = true) {}
         } }
         rule.onNodeWithText("Tovább, Bo jön velem").performClick(); save("b1")
         rule.onNodeWithText("Értem").performClick(); save("b2")

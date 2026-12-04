@@ -288,7 +288,7 @@ class MonitorService : Service() {
             endSession(now, askWorthIt = true) // from the helper screen straight home
         }
         // An activity on its timer (reading, phone-free, a workout): every app waits until it's done, not only the paused ones.
-        if (store.onboarded && !store.isPaused && (app.tend.health.TaskSync.focusSecondsLeft(store) ?: 0L) > 0L && new !in homes && new !in essentials && new !in FocusApps.extra(store.focusTask)) {
+        if (store.onboarded && !store.isPaused && (app.tend.health.TaskSync.focusSecondsLeft(store) ?: 0L) > 0L && new !in homes && new !in essentials) {
             if (sessionPkg != null) endSession(now, askWorthIt = false)
             if (!android.provider.Settings.canDrawOverlays(this)) return
             // Just caught, and the pop-up is still closing: not a second one on top.
@@ -361,7 +361,7 @@ class MonitorService : Service() {
         // Every half hour of it, today's minutes in the apps so far (all of today, not just this stretch).
         val total = if (minutes >= 28 && (minutes + 2) / 30 != (minutes - 8) / 30) app.tend.core.Budget.usedMinutes(store.today()) else null
         peek.show(
-            store.avatar, store.accessories().first, minutes, label, total,
+            store.avatar, emptySet(), minutes, label, total,
             onCome = {
                 peeksIgnored = 0
                 app.tend.data.Stats.log(this, "peek_come", mapOf("minutes" to minutes))
@@ -442,31 +442,11 @@ class MonitorService : Service() {
         }
     }
 
-    /**
-     * Every 15 minutes: Health Connect totals, so a walk or a workout counts without opening tend,
-     * with a note when one completes (and when it brings a new accessory).
-     */
+    /** Every 15 minutes: the trial's note, and a finished phone-down session even when tend isn't open. */
     private suspend fun backgroundSync() {
         trialNote()
-        // The town's weather for the widgets (at most hourly; nothing without a town).
-        val weather = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app.tend.data.WeatherService.refresh(this@MonitorService) }.getOrDefault(false) }
-        if (weather) app.tend.widget.Widgets.refresh(this)
-        if (!store.onboarded || store.selectedTasks.none { it.verification == app.tend.core.Verification.AUTOMATIC }) return
-        val done = runCatching { app.tend.health.TaskSync.sync(this) }.getOrNull() ?: return
-        if (done.tasks.isEmpty() || !app.tend.reminder.RecapReminder.canNotify(this)) return
-        val name = store.avatar.displayName
-        val fresh = store.takeNewAccessories()
-        val text = tr("+${done.minutes} min. $name is proud of you.", "+${done.minutes} perc. $name büszke rád.") + fresh.joinToString("") { tr(" And $name got a ${it.title.lowercase()}!", " És $name új holmit kapott: ${it.title.lowercase()}!") }
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(DONE_CHANNEL, tr("Activities done", "Elvégzett tevékenységek"), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(this, 9, Intent(this, app.tend.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(
-            13,
-            Notification.Builder(this, DONE_CHANNEL).setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(done.tasks.joinToString(tr(" and ", " és ")) { it.title } + tr(" done!", " – megvan!"))
-                .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
-                .setContentIntent(open).setAutoCancel(true).build(),
-        )
+        if (!store.onboarded) return
+        runCatching { app.tend.health.TaskSync.sync(this) }
         app.tend.widget.Widgets.refresh(this)
     }
 
@@ -540,7 +520,6 @@ class MonitorService : Service() {
         private const val AWAY_CONFIRM_MS = 8_000L
         private const val HELPER_MAX_MS = 10 * 60_000L
         private val HELPER_PACKAGES = FocusApps.HELPER_PACKAGES
-        private const val DONE_CHANNEL = "done"
         const val WORTH_IT_MIN_SECONDS = 5 * 60
         const val WORTH_IT_PER_DAY = 2
 

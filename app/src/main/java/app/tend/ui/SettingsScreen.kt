@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
 import app.tend.core.BudgetConfig
-import app.tend.core.TaskDef
 import androidx.compose.ui.graphics.graphicsLayer
 
 /** Settings after onboarding: the same pickers, on one page. */
@@ -58,10 +57,6 @@ fun SettingsScreen(
     onRestored: () -> Unit = {},
     onConfig: (BudgetConfig) -> Unit,
     onToggleApp: (String) -> Unit,
-    tasks: List<TaskDef>,
-    onToggleTask: (TaskDef) -> Unit,
-    /** An activity's goal set (steps, or minutes). */
-    onTaskTarget: (TaskDef, Int) -> Unit = { _, _ -> },
     missCount: Int,
     reminderEnabled: Boolean,
     onReminder: (enabled: Boolean) -> Unit,
@@ -117,9 +112,6 @@ fun SettingsScreen(
     /** The companion peeking in after ten minutes in a row in paused apps. */
     peekOn: Boolean = true,
     onPeek: (Boolean) -> Unit = {},
-    /** Your town (for the camp's weather), age range and gender, and the town's name for the row. */
-    aboutYou: @Composable () -> Unit = {},
-    townName: String? = null,
     onDone: () -> Unit,
     /** Open on this part (e.g. "apps"), not the list. */
     openSection: String? = null,
@@ -154,8 +146,7 @@ fun SettingsScreen(
         }
         "periods" -> PeriodsCard(catalog, blocked, plus, { onPlus(PlusFrom.SETTINGS) }, strict, eveningFrom, onEvening, lockSchedules, onLockSchedule, onAccountChanged)
         "notes" -> NotesCard(avatar.displayName, reminderEnabled, onReminder, notesMorning, notesNudges, onNotes, weeklyLetter, onWeeklyLetter, onAccountChanged)
-        "activities" -> ActivitySummary(tasks, onToggleTask, onTaskTarget)
-        // The account, your town and you, and the rest: one part.
+        // The account, and the rest: one part.
         else -> {
             var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             AccountCard(onAccountChanged, onRestored, onStartOver = { confirmReset = true })
@@ -163,8 +154,6 @@ fun SettingsScreen(
             CompanionPicker(avatar, onAvatar, compact = true)
             Text(tr("WHAT FRIENDS SEE", "MIT LÁTNAK A BARÁTAID"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             FriendsPrivacy()
-            Text(tr("YOUR TOWN & YOU", "A VÁROSOD ÉS TE"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-            Card { aboutYou() }
             Text(tr("SOUNDS", "HANGOK"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             Card {
                 Sounds.Kind.entries.forEach { kind ->
@@ -194,7 +183,7 @@ fun SettingsScreen(
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable(onClick = add).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("Phone down, from the quick settings", "Telefon le, a gyorsbeállításokból"), style = MaterialTheme.typography.bodyLarge)
-                    Text(tr("Swipe down, one tap: your next activity starts", "Lehúzod, kiválasztod, meddig, és már indul is"), style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Swipe down, pick how long, and it starts", "Lehúzod, kiválasztod, meddig, és már indul is"), style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(tr("Add", "Hozzáadás"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
             }
@@ -222,7 +211,7 @@ fun SettingsScreen(
             if (confirmReset) androidx.compose.material3.AlertDialog(
                 onDismissRequest = { confirmReset = false },
                 title = { Text(tr("Start over?", "Újrakezded?")) },
-                text = { Text(tr("This deletes your minutes, activities, camp and settings on this phone, and signs you out; you start again with setup. Your account and its backup stay: log in again any time to bring this camp back.", "Ez törli a perceidet, a tevékenységeidet, a táborodat és a beállításaidat erről a telefonról, és kijelentkeztet; újra a beállítással kezdesz. A fiókod és a mentésed megmarad: ha újra belépsz, bármikor visszahozhatod ezt a tábort.")) },
+                text = { Text(tr("This deletes your minutes, history and settings on this phone, and signs you out; you start again with setup. Your account and its backup stay: log in again any time to bring it all back.", "Ez törli a perceidet, az előzményeidet és a beállításaidat erről a telefonról, és kijelentkeztet; újra a beállítással kezdesz. A fiókod és a mentésed megmarad: ha újra belépsz, bármikor visszahozhatod.")) },
                 confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmReset = false; onStartOver() }) { Text(tr("Delete everything", "Mindent törlök"), color = Brand.Coral) } },
                 dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmReset = false }) { Text(tr("Keep", "Mégsem")) } },
                 containerColor = Brand.Card,
@@ -257,7 +246,6 @@ fun SettingsScreen(
             "apps" to if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app") + if (appLimits.isNotEmpty()) tr(" · ${appLimits.size} with a limit", " · ${appLimits.size} saját limittel") else "",
             "minutes" to tr("${cfg.freeMinutes} min a day", "napi ${cfg.freeMinutes} perc") + " · " + level,
             "periods" to evening + if (lockSchedules.any { it.on && it.id != "bed" }) tr(" · a lock on", " · zár bekapcsolva") else "",
-            "activities" to tr("${tasks.size} picked", "${tasks.size} kiválasztva"),
             "notes" to when (store.notesLevel) { app.tend.core.NotesLevel.QUIET -> tr("Quiet", "Csendes"); app.tend.core.NotesLevel.NORMAL -> tr("Normal", "Normál"); app.tend.core.NotesLevel.CHATTY -> tr("Chatty", "Beszédes") },
             "account" to tr("Sign in, backup, ${avatar.displayName}, theme, sounds", "Belépés, mentés, ${avatar.displayName}, téma, hangok"),
         )
@@ -298,7 +286,6 @@ private val SETTINGS_PAGES = listOf(
     Triple("apps", tr("Picked apps", "Kiválasztott appok"), "lock"),
     Triple("minutes", tr("Minutes and strictness", "Keret és szigor"), "dial"),
     Triple("periods", tr("Times of day", "Időszakok"), "clock"),
-    Triple("activities", tr("Instead of scrolling", "Görgetés helyett"), "heart"),
     Triple("notes", tr("Bo's notes", "Bo üzenetei"), "bell"),
     Triple("account", tr("Account & more", "Fiók és egyebek"), "person"),
 )
@@ -910,13 +897,7 @@ private fun FriendsPrivacy() = Card {
     val store = remember { app.tend.data.TendStore(ctx) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun save() { scope.launch { app.tend.data.Friends.saveSettings(ctx) } }
-    var done by remember { androidx.compose.runtime.mutableStateOf(store.shareDone) }
-    var level by remember { androidx.compose.runtime.mutableStateOf(store.shareLevel) }
     var fire by remember { androidx.compose.runtime.mutableStateOf(store.shareFire) }
-    var pranks by remember { androidx.compose.runtime.mutableStateOf(store.pranksOn) }
-    SwitchRow(tr("What you did last", "Amit legutóbb csináltál"), tr("\"Went for a walk\", for a day or two", "„Sétált egyet”, egy-két napig"), done) { done = it; store.shareDone = it; save() }
-    SwitchRow(tr("Your level", "A szinted"), tr("Next to your name", "A neved mellett"), level) { level = it; store.shareLevel = it; save() }
     SwitchRow(tr("You at the fire", "Te a tűznél"), tr("While you're phone-free", "Amíg telefon nélkül vagy"), fire) { fire = it; store.shareFire = it; save() }
-    SwitchRow(tr("Pranks", "Csínyek"), tr("Toilet paper on your oak", "Vécépapír a tölgyfádon"), pranks) { pranks = it; store.pranksOn = it; save() }
     Text(tr("Your minutes and apps are never shown.", "A perceid és az appjaid soha nem látszanak."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
 }

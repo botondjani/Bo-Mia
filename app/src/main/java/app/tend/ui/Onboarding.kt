@@ -70,7 +70,6 @@ import app.tend.core.Budget
 import app.tend.core.DayState
 import app.tend.core.Mood
 import java.time.LocalDate
-import app.tend.core.TaskDef
 
 data class Permissions(val usageAccess: Boolean, val overlay: Boolean) {
     val allGranted get() = usageAccess && overlay
@@ -103,7 +102,7 @@ private const val STEP_MS = 650L
 /** How big the companion is at the top of setup (the same on every page). */
 private val COMPANION_SIZE = 130.dp
 
-private enum class Step { SIGN_IN, WELCOME, INTRO, PERMS, APPS, MINUTES, EARN, CAMP }
+private enum class Step { SIGN_IN, WELCOME, INTRO, PERMS, APPS, MINUTES }
 
 @Composable
 fun Onboarding(
@@ -116,17 +115,7 @@ fun Onboarding(
     onConfig: (BudgetConfig) -> Unit,
     onToggleApp: (String) -> Unit,
     signedIn: Boolean = false,
-    /** The activities: picked so far, toggling one, and taking the defaults (also preselected when nothing is picked yet). */
-    tasks: List<TaskDef> = emptyList(),
-    onToggleTask: (TaskDef) -> Unit = {},
-    onDefaultTasks: (reset: Boolean) -> Unit = {},
     account: @Composable (onDone: () -> Unit) -> Unit = {},
-    /** The camp at the end: what's in it, the acorns, buying the campfire, and the companion using it. */
-    placed: Map<Int, String> = emptyMap(),
-    acorns: Int = 0,
-    onBuy: (String) -> Boolean = { false },
-    onUsed: (String) -> Unit = {},
-    /** A little about you (all optional): your town for the weather, an age range, a gender. */
     onFinish: () -> Unit,
 ) {
     // Already signed in (back after a restart, say): straight past the sign-in page.
@@ -148,9 +137,9 @@ fun Onboarding(
     Column(Modifier.fillMaxSize().background(Brand.Sage)) {
         Progress(stepIndex + 1, Step.entries.size + 1) { if (stepIndex > 0) { movedAt = android.os.SystemClock.uptimeMillis(); stepIndex-- } }
         // Once picked, the companion stays put at the top, big, while only what's under them changes. Not
-        // before (no Bo or Mia until one is chosen), and not at the camp, where they live in the picture.
+        // before (no Bo or Mia until one is chosen).
         androidx.compose.animation.AnimatedVisibility(
-            step != Step.SIGN_IN && step != Step.WELCOME && step != Step.CAMP,
+            step != Step.SIGN_IN && step != Step.WELCOME,
             enter = androidx.compose.animation.expandVertically(tween(420)) + androidx.compose.animation.fadeIn(tween(420)),
             exit = androidx.compose.animation.shrinkVertically(tween(380)) + androidx.compose.animation.fadeOut(tween(260)),
         ) {
@@ -182,7 +171,7 @@ fun Onboarding(
                     Says(avatar, tr("Hi, I'm ${avatar.displayName}!", "Szia, ${avatar.displayName} vagyok!"), tr("I'll help you scroll less. Here's how:", "Segítek kevesebbet görgetni. Így működik:"), figure = 0.dp)
                     Point("sparkle", tr("You pick the apps that take your time.", "Kiválasztod az appokat, amik elviszik az idődet."))
                     Point("sun", tr("A few minutes a day come free. When they're gone, those apps close.", "Naponta egy kevés idő ingyen jár rájuk. Ha elfogy, bezárnak."))
-                    Point("heart", tr("Most minutes you unlock yourself: with Phone down, or by doing your daily tasks.", "A percek nagy részét te oldod fel: a Telefon le funkcióval, vagy a napi feladataid elvégzésével."))
+                    Point("heart", tr("Put the phone down with me, and you win minutes back.", "Tedd le velem a telefont, és perceket nyersz vissza."))
                 }
 
                 // The very first page: sign in (an old camp comes back by itself) or start without an account.
@@ -200,7 +189,7 @@ fun Onboarding(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(2.dp, Brand.Moss, RoundedCornerShape(18.dp)).tappable(onClick = next).padding(vertical = 16.dp),
                         )
                         Text(
-                            tr("Everything works without one. You can sign up later and keep your camp.", "Minden működik nélküle is. Később is regisztrálhatsz, és a táborod megmarad."),
+                            tr("Everything works without one. You can sign up later and keep everything.", "Minden működik nélküle is. Később is regisztrálhatsz, és minden megmarad."),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, textAlign = TextAlign.Center,
                         )
                     }
@@ -304,7 +293,7 @@ fun Onboarding(
                 }
 
                 // How much a day: one number.
-                Step.MINUTES -> StepPage(cta = tr("Continue", "Tovább"), onCta = next, scroll = false) {
+                Step.MINUTES -> StepPage(cta = tr("Start", "Indítás"), onCta = onFinish, scroll = false) {
                     val now = blocked.sumOf { catalog.dailyMinutes[it] ?: 0 }
                     Says(avatar,
                         tr("How much time a day for them?", "Mennyi idő jár rájuk naponta?"),
@@ -323,128 +312,6 @@ fun Onboarding(
                     }
                 }
 
-                // Two ways to unlock minutes: putting the phone down (always there), and tasks of your own choosing.
-                Step.EARN -> StepPage(cta = if (tasks.isEmpty()) tr("Just Phone down for now", "Most csak a Telefon le") else tr("Continue", "Tovább"), onCta = next, scroll = tasks.size > 4) {
-                    var adding by rememberSaveable { mutableStateOf(false) }
-                    if (adding) OwnActivityDialog(onDismiss = { adding = false }) { t -> adding = false; onToggleTask(t) }
-                    // The more tasks, the smaller the companion (gone from 5 on), so the page fits without scrolling.
-                    Says(avatar, tr("Two ways to unlock minutes", "Két módon oldhatsz fel perceket"), figure = 0.dp)
-                    // 1: phone down, the big one.
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Moss).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { TendIcons.Badge("hourglass", 36.dp) }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("Phone down", "Telefon le"), style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            Text(tr("Set a timer and put it away: each minute away unlocks a minute.", "Indíts egy időzítőt, és tedd félre: minden letett perc felold egy percet."), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
-                        }
-                    }
-                    // 2: daily tasks: yours first, then writing one, and ideas at the bottom.
-                    Text(tr("…or daily tasks", "…vagy napi feladatok"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-                    tasks.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { t -> TaskTile(t.title, t.icon, picked = true, Modifier.weight(1f)) { onToggleTask(t) } }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                    val full = tasks.size >= app.tend.core.Tasks.MAX_SELECTED
-                    if (full) Text(tr("That's ${app.tend.core.Tasks.MAX_SELECTED}, the most there can be. Tap one to take it off.", "Ez ${app.tend.core.Tasks.MAX_SELECTED}, ennyi fér bele. Koppints egyre, ha levennéd."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
-                    else Row(
-                        Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp)).background(Brand.Mint.copy(alpha = 0.3f))
-                            .border(2.dp, Brand.Moss, RoundedCornerShape(16.dp)).clickable { adding = true }.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TendIcons.Badge("pen", 30.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(tr("Write your own", "Írd be a sajátod"), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, modifier = Modifier.weight(1f))
-                        Text("+", style = MaterialTheme.typography.headlineSmall, color = Brand.Moss)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    val ideas = app.tend.core.Tasks.presets.filter { p -> tasks.none { it.id == p.id } }.take((6 - (tasks.size / 2) * 2).coerceAtLeast(0))
-                    if (ideas.isNotEmpty() && !full) {
-                        Text(tr("Or pick an idea", "Vagy válassz egy ötletet"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted)
-                        ideas.chunked(2).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { t -> TaskTile(t.title, t.icon, picked = false, Modifier.weight(1f)) { onToggleTask(t) } }
-                                if (row.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-
-                // The end, guided: an empty camp; get the campfire, then tap it and watch.
-                Step.CAMP -> {
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    val fire = app.tend.core.Things.byId("campfire")!!
-                    val lit = placed[0] != null
-                    // Tapping the fire: the companion walks over and roasts a marshmallow.
-                    var roastStart by remember { mutableStateOf(-1L) }
-                    var frame by remember { mutableStateOf(0L) }
-                    val roasting = roastStart >= 0
-                    LaunchedEffect(roasting) {
-                        if (!roasting) return@LaunchedEffect
-                        while (true) androidx.compose.runtime.withFrameNanos { frame = it; if (roastStart == 0L) roastStart = it }
-                    }
-                    StepPage(cta = if (!lit) tr("Get the campfire first", "Előbb szerezd meg a tábortüzet") else tr("Start", "Indítás"), ctaEnabled = lit, onCta = onFinish) {
-                        Says(avatar,
-                            tr("Your camp", "A táborod"),
-                            when {
-                                !lit -> tr("${avatar.displayName} will live here. Start with a campfire.", "Itt fog élni ${avatar.displayName}. Kezdd egy tábortűzzel.")
-                                !roasting -> tr("Lovely! Now tap the fire.", "Szép! Most koppints a tűzre.")
-                                else -> tr("${avatar.displayName} uses everything you get.", "${avatar.displayName} mindent használ, amit szerzel.")
-                            },
-                            figure = 0.dp, smallLines = 2,
-                        )
-                        val appear = rememberAppear(placed)
-                        val fireBuild = rememberFireBuild(placed)
-                        val ambient = rememberAmbientClock()
-                        Box(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(26.dp)).campEntrance()) {
-                            Canvas(
-                                // When setup ends, this same camp glides up into home's.
-                                Modifier.fillMaxSize().then(sharedCamp() ?: Modifier).pointerInput(lit) {
-                                    detectTapGestures { tap ->
-                                        val p = SpotPositions.getValue(0)
-                                        val near = kotlin.math.abs(tap.x / size.width - p.x) < 0.18f && kotlin.math.abs(tap.y / size.height - p.y + 0.05f) < 0.2f
-                                        if (lit && near && !roasting && fireBuild == null) {
-                                            roastStart = 0L
-                                            Sounds.forUse(context, "campfire", (Uses.WALK * 1000).toLong())
-                                            onUsed("campfire")
-                                        }
-                                    }
-                                },
-                            ) {
-                                val use = if (roasting && roastStart > 0) InUse(0, "campfire", (frame - roastStart) / 1e9f, Uses.WALK) else null
-                                drawClearing(avatar, placed, Mood.HAPPY, appear = appear, use = use, ambient = ambient.value, fireBuild = fireBuild)
-                            }
-                            AcornBadge(acorns, Modifier.align(Alignment.TopEnd).padding(10.dp))
-                        }
-                        // What acorns are for and where they come from: shown once Bo starts on the fire (something to read while it's made).
-                        androidx.compose.animation.AnimatedVisibility(lit, enter = androidx.compose.animation.fadeIn(tween(700)) + androidx.compose.animation.expandVertically(tween(500))) { AcornWays() }
-                        if (!lit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ShopTile(fire, owned = false, affordable = acorns >= fire.price, Modifier.weight(1f), background = Brand.Card) { onBuy(fire.id) }
-                            Text(
-                                tr("Your first thing: the campfire. Tap it to buy it.", "Az első tárgyad: a tábortűz. Koppints rá a vásárláshoz."),
-                                style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(2f),
-                            )
-                        }
-                        // Once the fire's going: the welcome gift, said plainly, with when it ends.
-                        if (roasting) Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.Plus.copy(alpha = 0.14f)).padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                val onSale = app.tend.data.TendStore.PLUS_ON_SALE
-                                Text(if (onSale) tr("A welcome gift: 14 days of tend Plus", "Üdvözlő ajándék: 14 nap tend Plus") else tr("A welcome gift: tend Plus, on us", "Üdvözlő ajándék: tend Plus, a vendégünk vagy"), style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    tr("Every week of your time, a limit for each app, strict mode, and the season's own things. ", "A heteid részletesen, saját limit minden appnak, a Szigorú fokozat és az évszak saját tárgyai. ") +
-                                        if (onSale) tr("Then it's your choice: Plus, or the free tend.", "Utána te döntesz: Plus, vagy az ingyenes tend.") else tr("All yours, free, while tend is new.", "Mind a tiéd, ingyen, amíg a tend új."),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = Brand.Muted,
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            PlusMark()
-                        }
-                    }
-                }
             }
         }
     }
@@ -863,11 +730,10 @@ fun WidgetButton(avatar: Avatar, onAddWidget: () -> Boolean) {
     if (guide) WidgetGuideDialog(avatar) { guide = false }
 }
 
-/** The three home screen widgets (1x1 face, 2x1 with minutes, 2x2 camp). */
+/** The home screen widgets (1x1 face, 2x1 with minutes). */
 enum class WidgetKind(val provider: Class<*>) {
     FACE(app.tend.widget.TendWidgetFace::class.java),
-    WIDE(app.tend.widget.TendWidget::class.java),
-    GARDEN(app.tend.widget.TendWidgetGarden::class.java);
+    WIDE(app.tend.widget.TendWidget::class.java);
 
     companion object {
         fun anyPlaced(context: android.content.Context): Boolean {
@@ -887,7 +753,7 @@ fun WidgetGuideDialog(avatar: Avatar, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(Space.m),
         ) {
             Text(tr("Put ${avatar.displayName} on your home screen", "Tedd ki a kezdőképernyődre: ${avatar.displayName}"), style = MaterialTheme.typography.titleLarge)
-            Text(tr("The 1×1 one is just ${avatar.displayName}: put it where the tend icon is, and you see how they're doing each time you look. There's also one with your minutes, and the camp.", "Az 1×1-es csak ${avatar.displayName} maga: tedd a tend ikon helyére, és valahányszor odanézel, látod, hogy van. Van olyan is, ami a perceidet mutatja, és olyan is, ami a tábort."), style = MaterialTheme.typography.bodyMedium)
+            Text(tr("The 1×1 one is just ${avatar.displayName}: put it where the tend icon is, and you see how they're doing each time you look. There's also one with your minutes.", "Az 1×1-es csak ${avatar.displayName} maga: tedd a tend ikon helyére, és valahányszor odanézel, látod, hogy van. Van olyan is, ami a perceidet mutatja."), style = MaterialTheme.typography.bodyMedium)
             listOf(
                 tr("Long-press an empty spot on your home screen", "Nyomj hosszan egy üres helyre a kezdőképernyőn"),
                 tr("Tap \"Widgets\" and find tend", "Koppints a „Widgetek” gombra, és keresd meg a tendet"),
@@ -962,35 +828,6 @@ private fun Says(avatar: Avatar, line: String, small: String? = null, figure: Dp
 
 /** Where acorns come from, at a glance: three small tiles, each a picture and what it gives. */
 @Composable
-private fun AcornWays() = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        AcornIcon(18.dp)
-        Spacer(Modifier.width(8.dp))
-        Text(tr("You collect acorns and buy things for the camp with them.", "Makkot gyűjtesz, és tárgyakat veszel belőle a táborba."), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            Triple("workout", "+${app.tend.core.Acorns.PER_ACTIVITY}", tr("for an activity", "tevékenységért")),
-            Triple("hourglass", "+${app.tend.core.Acorns.WITHIN_BUDGET}", tr("a day within your minutes", "ha a kereten belül maradsz")),
-            Triple("face_yes", "+${app.tend.core.Acorns.PER_NOT_NOW}", tr("for each \"Not now\"", "minden „Most nem”-ért")),
-        ).forEach { (icon, plus, what) ->
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(vertical = 10.dp, horizontal = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TendIcons.Badge(icon, 26.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(plus, style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-                }
-                Text(what, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 15.sp), color = Brand.Muted, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
-            }
-        }
-    }
-}
-
-/** One line of "how it works": a small picture and a sentence. */
-@Composable
 private fun Point(icon: String, text: String) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.Card).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
     TendIcons.Badge(icon, 36.dp)
     Spacer(Modifier.width(12.dp))
@@ -1031,16 +868,3 @@ private fun AppSearch(catalog: AppCatalog, blocked: Set<String>, onToggle: (Stri
     }
 }
 
-/** A task as an even tile in the grid: picked ones filled with a tick; "add your own" with a plus. */
-@Composable
-private fun TaskTile(label: String, icon: String, picked: Boolean, modifier: Modifier, plus: Boolean = false, onClick: () -> Unit) = Row(
-    modifier.height(52.dp).clip(RoundedCornerShape(14.dp)).background(if (picked) Brand.Mint.copy(alpha = 0.4f) else Brand.Card)
-        .border(1.5.dp, if (picked) Brand.Moss else Color.Transparent, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    TendIcons.Badge(icon, 26.dp)
-    Spacer(Modifier.width(8.dp))
-    Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 15.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-    if (picked) androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.Moss, modifier = Modifier.size(16.dp))
-    if (plus) Text("+", style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-}

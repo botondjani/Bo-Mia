@@ -132,16 +132,12 @@ object Account {
         return withContext(Dispatchers.IO) { Supabase.post("/rest/v1/rpc/$name", args.toString(), t) }
     }
 
-    /** What friends see: name, companion, level and camp, and this week's activities for the together goal. */
+    /** What friends see: name and companion. */
     suspend fun saveProfile(c: Context) {
         val u = user(c) ?: return
-        val me = Friends.me(c)
-        val args = JSONObject().put("p_name", u.name).put("p_companion", me.companion).put("p_level", me.level)
-            .put("p_placed", app.tend.core.Clearing.format(me.placed))
-            .put("p_week", me.week).put("p_week_count", me.weekCount).put("p_bridge", me.bridge)
-        // With the camp's layout; a server without it yet gets the rest.
-        val saved = rpc(c, "tend_save_profile", JSONObject(args.toString()).put("p_layout", app.tend.core.Clearing.formatLayout(me.layout)))
-        if (saved?.ok != true) rpc(c, "tend_save_profile", args)
+        val args = JSONObject().put("p_name", u.name).put("p_companion", TendStore(c).avatar.name).put("p_level", 1)
+            .put("p_placed", "").put("p_week", "").put("p_week_count", 0).put("p_bridge", false)
+        rpc(c, "tend_save_profile", args)
         // What friends see, as chosen here (also when chosen before signing in).
         Friends.saveSettings(c)
     }

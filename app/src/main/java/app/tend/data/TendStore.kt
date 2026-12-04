@@ -4,17 +4,12 @@ import android.content.Context
 import app.tend.core.Budget
 import app.tend.core.BudgetConfig
 import app.tend.core.Avatar
-import app.tend.core.Accessories
-import app.tend.core.Accessory
-import app.tend.core.slot
 import app.tend.core.Answer
 import app.tend.core.DayState
 import app.tend.core.DaySummary
 import app.tend.core.LockSchedule
-import app.tend.core.Plant
 import app.tend.core.TaskDef
 import app.tend.core.Tasks
-import kotlinx.coroutines.launch
 import app.tend.core.WorthIt
 import java.io.File
 import java.time.LocalDate
@@ -27,18 +22,6 @@ import java.time.LocalDateTime
 class TendStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("tend", Context.MODE_PRIVATE)
 
-    init {
-        // The last fetched weather, once per process: the camp can show it before the next fetch.
-        if (app.tend.core.LiveWeather.fetchedAt == 0L) prefs.getString("weather_code", null)?.let { code ->
-            runCatching { app.tend.core.Weather.valueOf(code) }.getOrNull()?.let { w ->
-                app.tend.core.LiveWeather.current = w
-                app.tend.core.LiveWeather.fetchedAt = prefs.getLong("weather_at", 0)
-                app.tend.core.LiveWeather.sunrise = prefs.getFloat("sunrise", 6.5f)
-                app.tend.core.LiveWeather.sunset = prefs.getFloat("sunset", 18.6f)
-            }
-        }
-    }
-
     var avatar: Avatar
         get() = Avatar.valueOf(prefs.getString("avatar", Avatar.BO.name)!!)
         set(v) = edit { putString("avatar", v.name) }
@@ -47,72 +30,10 @@ class TendStore(private val context: Context) {
         get() = prefs.getBoolean("onboarded", false)
         set(v) = edit { putBoolean("onboarded", v) }
 
-    /** The things the user would rather do than scroll, in their order (at most [Tasks.MAX_SELECTED]). */
-    val selectedTasks: List<TaskDef>
-        get() {
-            val ids = prefs.getString("tasks", null)
-                ?: return if (onboarded) Tasks.legacyDefault else emptyList() // onboarded before picking existed
-            val known = (Tasks.presets + customTasks).associateBy { it.id }
-            val goals = taskTargets
-            return Tasks.withRewards(config, ids.split(',').mapNotNull { known[it] }.map { t -> goals[t.id]?.let { Tasks.withTarget(t, it) } ?: t })
-        }
-
-    /** Goals set for built-in activities (steps, or minutes), by id. */
-    val taskTargets: Map<String, Int>
-        get() = prefs.getString("task_targets", "")!!.split(';').mapNotNull { e ->
-            e.split('=').takeIf { it.size == 2 }?.let { (k, v) -> v.toIntOrNull()?.let { k to it } }
-        }.toMap()
-
-    fun setTaskTarget(id: String, value: Int) = edit { putString("task_targets", (taskTargets + (id to value)).entries.joinToString(";") { "${it.key}=${it.value}" }) }
-
-    /** User-made activities, stored as "id|icon|title|minutes" lines (minutes 0 or missing: tick off). */
-    private val customTasks: List<TaskDef>
-        get() = prefs.getString("custom_tasks", "")!!.lines().mapNotNull { line ->
-            val p = line.split('|')
-            if (p.size >= 3) Tasks.custom(p[2], LEGACY_EMOJI[p[1]] ?: p[1], p.getOrNull(3)?.toIntOrNull() ?: 0).copy(id = p[0]) else null
-        }
-
-    /** Activities have been picked (or the defaults taken) at least once. */
-    val tasksChosen: Boolean get() = prefs.contains("tasks")
-
-    /** The three to start with: a workout, a walk, reading. */
-    /** Setup ended with no daily tasks picked: Phone down only (and not the old defaults). */
-    fun chooseNoTasks() { if (!tasksChosen) edit { putString("tasks", "") } }
-
-    fun useDefaultTasks() = edit { putString("tasks", Tasks.legacyDefault.joinToString(",") { it.id }) }
-
-    /** Adds or removes a preset or custom activity; adding is refused beyond the limit. */
-    fun toggleTask(task: TaskDef) {
-        val current = selectedTasks
-        val next = when {
-            current.any { it.id == task.id } -> current.filterNot { it.id == task.id }
-            current.size >= Tasks.MAX_SELECTED -> return
-            else -> current + task
-        }
-        val customs = if (Tasks.isCustom(task)) {
-            if (next.any { it.id == task.id }) customTasks.filterNot { it.id == task.id } + task
-            else customTasks.filterNot { it.id == task.id }
-        } else customTasks
-        edit {
-            putString("custom_tasks", customs.joinToString("\n") { "${it.id}|${it.icon}|${it.title}|${it.target}" })
-            putString("tasks", next.joinToString(",") { it.id })
-        }
-    }
-
     /** The user went through App info → Allow restricted settings (or said it's already done). */
     var restrictedUnlocked: Boolean
         get() = prefs.getBoolean("restricted_unlocked", false)
         set(v) = edit { putBoolean("restricted_unlocked", v) }
-
-    /** Health Connect has seen a workout lately; otherwise the workout runs as a phone-off timer. */
-    var exerciseTracked: Boolean
-        get() = prefs.getBoolean("exercise_tracked", false)
-        set(v) = edit { putBoolean("exercise_tracked", v) }
-
-    /** The date whose sleep was estimated from the screen, not read from a tracker. */
-    var sleepEstimatedOn: String
-        get() = prefs.getString("sleep_estimated_on", "") ?: ""
-        set(v) = edit { putString("sleep_estimated_on", v) }
 
     /** When onboarding finished (0 for installs from before this was kept). */
     var onboardedAt: Long
@@ -188,18 +109,10 @@ class TendStore(private val context: Context) {
         edit { putString("notes_day", LocalDate.now().toString()); putInt("notes_count", n) }
     }
 
-    // ---- The clearing: acorns and things ----
+    // ---- Acorns ----
 
-    /** Acorns to spend. New users start with a few; old plants and logs are turned into acorns once. */
-    val acorns: Int
-        get() {
-            if (!prefs.contains("acorns")) {
-                val old = prefs.getString("plants", "")!!.split(',').filter { it.isNotEmpty() }
-                    .mapNotNull { runCatching { Plant.valueOf(it) }.getOrNull() }
-                prefs.edit().putInt("acorns", app.tend.core.Clearing.STARTING_ACORNS + app.tend.core.Clearing.acornsFor(old)).apply()
-            }
-            return prefs.getInt("acorns", 0)
-        }
+    /** Acorns to spend (on five minutes when they're out). */
+    val acorns: Int get() = prefs.getInt("acorns", STARTING_ACORNS)
 
     /** Adds (or takes back) acorns and notes why, for "today you earned". */
     @Synchronized
@@ -209,73 +122,6 @@ class TendStore(private val context: Context) {
         else prefs.edit().putInt("acorns", (now + amount).coerceAtLeast(0)).apply()
         append("acorns.csv", "$on,$why,$amount")
     }
-
-    /** Acorns earned today, by source ("activities", "not_now", ...); buying and selling aren't counted. */
-    fun acornsToday(): Map<String, Int> = lines("acorns.csv").mapNotNull { line ->
-        val p = line.split(',')
-        if (p.size == 3 && p[0] == LocalDate.now().toString() && p[1] != "spent" && p[1] != "sold") p[1] to (p[2].toIntOrNull() ?: 0) else null
-    }.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
-
-    /** What last night's day close gave (within budget, below your normal). */
-    fun acornsLastNight(): Int = LocalDate.now().minusDays(1).toString().let { y ->
-        lines("acorns.csv").sumOf { line -> line.split(',').takeIf { it.size == 3 && it[0] == y && it[1] == "day" }?.get(2)?.toIntOrNull() ?: 0 }
-    }
-
-    /** First steps already claimed (their acorns added). */
-    var stepsClaimed: Set<app.tend.core.Step>
-        get() = prefs.getStringSet("steps_claimed", emptySet())!!.mapNotNull { runCatching { app.tend.core.Step.valueOf(it) }.getOrNull() }.toSet()
-        set(v) = edit { putStringSet("steps_claimed", v.map { it.name }.toSet()) }
-
-    /** The things in the camp the companion has used (for challenges). */
-    val usedThings: Set<String> get() = prefs.getStringSet("used_things", emptySet())!!.toSet() + (if (prefs.getBoolean("used_thing", false)) setOf("?") else emptySet())
-
-    fun markUsed(thing: String) {
-        if (thing !in usedThings) prefs.edit().putStringSet("used_things", usedThings - "?" + thing).apply()
-    }
-
-    /** An early night has been had at least once (for challenges). */
-    val hadEarlyNight: Boolean get() = prefs.getString("early_night", "").orEmpty().isNotEmpty()
-
-    /** An invite has been sent once (a first step). */
-    var invited: Boolean
-        get() = prefs.getBoolean("invited", false)
-        set(v) { prefs.edit().putBoolean("invited", v).apply() }
-
-    /** Claims a first step: its acorns, once. */
-    fun claimStep(step: app.tend.core.Step) {
-        if (step in stepsClaimed) return
-        stepsClaimed = stepsClaimed + step
-        addAcorns(step.acorns, "steps")
-        addXp(app.tend.core.Progress.XP_STEP)
-    }
-
-    /** Today's visitor, still waiting to be greeted; null once greeted today. */
-    fun visitorWaiting(today: LocalDate = LocalDate.now(), now: java.time.LocalTime = java.time.LocalTime.now()): app.tend.core.Visitor? {
-        if (prefs.getString("visitor_greeted", "") == today.toString()) return null
-        // Animals come in the morning: from sunrise until noon (then they're off again).
-        val hour = now.hour + now.minute / 60f
-        if (hour < app.tend.core.LiveWeather.sunrise || hour >= 12f) return null
-        val y = daySummaries().firstOrNull { it.date == today.minusDays(1) }
-        val good = y != null && (y.unusedMinutes > 0 || y.tasksDone > 0)
-        return app.tend.core.Visitors.of(today, good, feeder = "bird_feeder" in placed.values)
-    }
-
-    /** Animals greeted so far, and how often. */
-    val guestbook: Map<app.tend.core.Visitor, Int> get() = app.tend.core.Visitors.parse(prefs.getString("guestbook", "")!!)
-
-    /** Greets today's visitor: into the guestbook, with a few acorns. */
-    fun greetVisitor(today: LocalDate = LocalDate.now()): app.tend.core.Visitor? {
-        val v = visitorWaiting(today) ?: return null
-        val book = guestbook.toMutableMap().apply { this[v] = (this[v] ?: 0) + 1 }
-        prefs.edit().putString("visitor_greeted", today.toString()).putString("guestbook", app.tend.core.Visitors.format(book)).apply()
-        addAcorns(v.rarity.acorns, "visitor")
-        return v
-    }
-
-    /** Where the companion stays in the camp: the spot of the last thing used (null: the usual place). */
-    var restSpot: Int?
-        get() = prefs.getInt("rest_spot", -1).takeIf { it >= 0 }
-        set(v) { prefs.edit().putInt("rest_spot", v ?: -1).apply() }
 
     /** How many times "Worth it?" was asked today. */
     fun worthItAskedToday(): Int = if (prefs.getString("worth_asked_day", "") == LocalDate.now().toString()) prefs.getInt("worth_asked", 0) else 0
@@ -289,22 +135,10 @@ class TendStore(private val context: Context) {
         get() = prefs.getLong("sleep_until", 0)
         set(v) { prefs.edit().putLong("sleep_until", v).apply() }
 
-    /**
-     * Good night: the paused apps rest until 7:00, the companion goes to bed in the camp, and an
-     * early night (before 23:00, once a night) is worth a few acorns. Returns the acorns given.
-     */
-    fun goodNight(now: java.time.LocalDateTime = java.time.LocalDateTime.now()): Int {
+    /** Good night: the paused apps rest until 7:00. */
+    fun goodNight(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) {
         val wake = (if (now.hour < 7) now.toLocalDate() else now.toLocalDate().plusDays(1)).atTime(7, 0)
         sleepUntil = wake.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        // To bed: the shelter, if there's one.
-        app.tend.core.Clearing.spots.filter { it.kind == app.tend.core.SpotKind.SHELTER }.firstOrNull { placed[it.id] != null }?.let { restSpot = it.id }
-        val night = (if (now.hour < 7) now.toLocalDate().minusDays(1) else now.toLocalDate()).toString()
-        if (now.hour in 18..22 && prefs.getString("early_night", "") != night) {
-            prefs.edit().putString("early_night", night).apply()
-            addAcorns(EARLY_NIGHT_ACORNS, "early_night")
-            return EARLY_NIGHT_ACORNS
-        }
-        return 0
     }
 
     /** The lock in force now: a bedtime or work-hours schedule, or "Good night" until 7:00. */
@@ -330,57 +164,6 @@ class TendStore(private val context: Context) {
     /** Woken up before 7:00: the apps are back. */
     /** Up again before 7:00: the apps wake (not in strict mode). */
     fun wakeUp() { if (!isStrict) sleepUntil = 0 }
-
-    /** Rubber ducks fished out of the river: one for each friend's visit. */
-    var ducksCaught: Int
-        get() = prefs.getInt("ducks_caught", 0)
-        set(v) { prefs.edit().putInt("ducks_caught", v).apply() }
-
-    /** What stands where: spot id to thing id. */
-    var placed: Map<Int, String>
-        get() {
-            val saved = prefs.getString("placed", "")!!
-            // Things no longer sold: refunded in full, once, and taken away.
-            val retired = saved.split(',').mapNotNull { it.substringAfter(':', "").takeIf { id -> id in app.tend.core.Things.retired } }
-            if (retired.isNotEmpty()) {
-                val kept = app.tend.core.Clearing.parse(saved)
-                prefs.edit().putString("placed", app.tend.core.Clearing.format(kept)).apply()
-                addAcorns(retired.sumOf { app.tend.core.Things.retired.getValue(it) }, "sold", refreshWidgets = false)
-                return kept
-            }
-            var now = app.tend.core.Clearing.parse(saved)
-            // On spots that are gone (there were 8 small ones): into the chest, kept.
-            val gone = now.filterKeys { app.tend.core.Clearing.spot(it) == null }
-            if (gone.isNotEmpty()) {
-                now = now - gone.keys
-                prefs.edit().putString("placed", app.tend.core.Clearing.format(now)).putString("chest", (chest + gone.values).distinct().joinToString(",")).apply()
-            }
-            // The home comes with levels: once, bought tents and cabins go back for what they cost (the best
-            // stays if it beats the level's); then the level's home stands on its spot, never a worse one.
-            val home = app.tend.core.Home
-            if (!prefs.getBoolean("homes_v1", false)) {
-                val tier = home.forLevel(levelSeen)
-                val keep = now[home.SPOT]?.takeIf { home.rank(it) > home.rank(tier) }
-                val bought = (now.values + chest).filter { it in setOf("tent", "bell_tent", "cabin") } - listOfNotNull(keep)
-                now = now.filter { (_, id) -> app.tend.core.Things.byId(id)?.kind != app.tend.core.SpotKind.SHELTER || id == keep }
-                prefs.edit().putBoolean("homes_v1", true).putString("chest", chest.filterNot { it in bought }.joinToString(","))
-                    .putString("placed", app.tend.core.Clearing.format(now)).apply()
-                bought.sumOf { app.tend.core.Things.byId(it)?.price ?: 0 }.takeIf { it > 0 }?.let { addAcorns(it, "sold", refreshWidgets = false) }
-            }
-            val due = home.forLevel(levelSeen)
-            if (home.rank(now[home.SPOT]) < home.rank(due)) {
-                now = now + (home.SPOT to due)
-                prefs.edit().putString("placed", app.tend.core.Clearing.format(now)).apply()
-            }
-            // Things with their own spot, placed elsewhere before: moved there when it's free.
-            val moved = now.entries.fold(now) { acc, (spot, id) ->
-                val home = app.tend.core.Things.byId(id)?.spot
-                if (home != null && home != spot && acc[home] == null) acc - spot + (home to id) else acc
-            }
-            if (moved != now) prefs.edit().putString("placed", app.tend.core.Clearing.format(moved)).apply()
-            return moved
-        }
-        set(v) = edit { putString("placed", app.tend.core.Clearing.format(v)) }
 
     /** What each picked app does when opened, where it isn't the Megállító (the default). */
     val appModes: Map<String, app.tend.core.AppMode>
@@ -471,184 +254,6 @@ class TendStore(private val context: Context) {
         else -> false
     }
 
-    /** Invite bonuses already paid (the newest note's id): kept with the camp, so a restore doesn't pay them again. */
-    var invitePaidUpTo: Long
-        get() = prefs.getLong("invite_paid_upto", 0)
-        set(v) = edit { putLong("invite_paid_upto", v) }
-
-    /** Things bought and put away: not in the camp, kept to take out again or give a friend. */
-    var chest: List<String>
-        get() = prefs.getString("chest", "")!!.split(',').filter { it.isNotEmpty() && app.tend.core.Things.byId(it) != null }
-        private set(v) = edit { putString("chest", v.distinct().joinToString(",")) }
-
-    /** In the camp or in the chest. */
-    fun owns(thingId: String) = thingId in placed.values || thingId in chest
-
-    /** Puts [thingId] from the camp into the chest. */
-    @Synchronized
-    fun putAway(thingId: String) {
-        if (app.tend.core.Home.isHome(thingId)) return
-        val spot = placed.entries.firstOrNull { it.value == thingId }?.key ?: return
-        val l = layout
-        placed = placed - spot
-        if (spot in l) saveLayout(l - spot)
-        chest = chest + thingId
-    }
-
-    /** Takes [thingId] out of the chest into the camp; what stood on its spot goes into the chest. False when it has no spot. */
-    @Synchronized
-    fun takeOut(thingId: String): Boolean {
-        if (thingId !in chest) return false
-        val thing = app.tend.core.Things.byId(thingId) ?: return false
-        val spot = app.tend.core.Clearing.spotFor(placed, thing, levelSeen) ?: return false
-        val l = layout
-        val was = placed[spot]
-        placed = placed + (spot to thingId)
-        if (spot in l) saveLayout(l - spot)
-        chest = chest - thingId + listOfNotNull(was)
-        return true
-    }
-
-    /** A thing given to a friend: gone from the chest, or from the camp if it was out. */
-    @Synchronized
-    fun gaveAway(thingId: String) {
-        if (thingId in chest) { chest = chest - thingId; return }
-        val spot = placed.entries.firstOrNull { it.value == thingId }?.key ?: return
-        val l = layout
-        placed = placed - spot
-        if (spot in l) saveLayout(l - spot)
-    }
-
-    /** A present from a friend, still wrapped by the fire: a thing for the camp, or (no thing) acorns. */
-    data class Wrapped(val id: Long, val from: String, val thing: String?)
-
-    /** Presents from friends waiting by the fire, oldest first. Kept here, so a restored camp still has them. */
-    val wrapped: List<Wrapped>
-        get() = runCatching {
-            val a = org.json.JSONArray(prefs.getString("wrapped", "[]"))
-            (0 until a.length()).map { i -> a.getJSONObject(i).let { Wrapped(it.getLong("id"), it.optString("from"), it.optString("thing").ifEmpty { null }) } }
-        }.getOrDefault(emptyList())
-
-    private fun saveWrapped(l: List<Wrapped>) = edit {
-        putString("wrapped", org.json.JSONArray(l.map { org.json.JSONObject().put("id", it.id).put("from", it.from).put("thing", it.thing ?: "") }).toString())
-    }
-
-    /** The newest friend's note already taken in as a present: each one is wrapped once. */
-    var giftsUpTo: Long
-        get() = prefs.getLong("gifts_up_to", 0)
-        set(v) = edit { putLong("gifts_up_to", v) }
-
-    /** New presents from friends: by the fire, to open. */
-    @Synchronized
-    fun wrap(presents: List<Wrapped>) {
-        if (presents.isEmpty()) return
-        val have = wrapped
-        val ids = have.map { it.id }.toSet()
-        saveWrapped(have + presents.filter { it.id !in ids })
-        giftsUpTo = maxOf(giftsUpTo, presents.maxOf { it.id })
-    }
-
-    /** What opening a present gave. */
-    sealed interface Opened {
-        val from: String
-        class Acorns(override val from: String, val acorns: Int) : Opened
-        /** A thing, now in the chest. */
-        class Thing(override val from: String, val thing: app.tend.core.Thing) : Opened
-        /** A thing already yours: half its price in acorns instead. */
-        class Had(override val from: String, val thing: app.tend.core.Thing, val acorns: Int) : Opened
-        /** A thing only a newer tend knows: it stays wrapped until the app is updated. */
-        class Unknown(override val from: String) : Opened
-    }
-
-    /** Opens the oldest present this version can open; null when there are none. */
-    @Synchronized
-    fun unwrap(): Opened? {
-        val all = wrapped
-        val w = all.firstOrNull { it.thing == null || app.tend.core.Things.byId(it.thing) != null } ?: return all.firstOrNull()?.let { Opened.Unknown(it.from) }
-        saveWrapped(all - w)
-        val thing = w.thing?.let(app.tend.core.Things::byId) ?: run {
-            addAcorns(app.tend.data.Friends.GIFT_ACORNS, "gift")
-            return Opened.Acorns(w.from, app.tend.data.Friends.GIFT_ACORNS)
-        }
-        if (owns(thing.id)) {
-            val acorns = app.tend.core.Clearing.sellValue(thing)
-            addAcorns(acorns, "gift")
-            return Opened.Had(w.from, thing, acorns)
-        }
-        chest = chest + thing.id
-        return Opened.Thing(w.from, thing)
-    }
-
-    /** Buys [thingId] from the shop: it goes to a free spot of its kind, or the cheapest one there goes into the chest. */
-    fun buy(thingId: String): Boolean {
-        val thing = app.tend.core.Things.byId(thingId) ?: return false
-        val spot = app.tend.core.Clearing.spotFor(placed, thing, levelSeen) ?: return false
-        return buy(spot, thingId).also { if (it && savingFor == thingId) savingFor = null }
-    }
-
-    /** The thing being saved up for (home shows how far), if any. */
-    var savingFor: String?
-        get() = prefs.getString("saving_for", null)?.takeIf { id -> id !in placed.values && id !in chest }
-        set(v) = edit { if (v == null) remove("saving_for") else putString("saving_for", v) }
-
-    /** Things the shop has shown (for "New"); null before the shop was ever opened. */
-    var shopSeen: Set<String>?
-        get() = prefs.getStringSet("shop_seen", null)?.toSet()
-        set(v) = edit { if (v == null) remove("shop_seen") else putStringSet("shop_seen", v) }
-
-    /** Where movable things were put (spot to scene fractions); others stand at their usual place. */
-    val layout: Map<Int, Pair<Float, Float>>
-        get() = app.tend.core.Clearing.parseLayout(prefs.getString("layout", "")!!, placed)
-
-    private fun saveLayout(l: Map<Int, Pair<Float, Float>>) = edit { putString("layout", app.tend.core.Clearing.formatLayout(l)) }
-
-    /** Puts the movable thing at [spot] at (x, y) on the meadow (kept to where it may stand); false when it can't move. */
-    fun place(spot: Int, x: Float, y: Float): Boolean {
-        val thing = placed[spot]?.let(app.tend.core.Things::byId)?.takeIf(app.tend.core.Clearing::movable) ?: return false
-        saveLayout(layout + (spot to app.tend.core.Clearing.keepOnMeadow(thing.kind, x, y)))
-        return true
-    }
-
-    /** Sells [thingId] wherever it is: in the camp or in the chest. */
-    fun sell(thingId: String) {
-        if (app.tend.core.Home.isHome(thingId)) return
-        placed.entries.firstOrNull { it.value == thingId }?.let { sell(it.key); return }
-        val thing = app.tend.core.Things.byId(thingId)?.takeIf { thingId in chest } ?: return
-        chest = chest - thingId
-        addAcorns(app.tend.core.Clearing.sellValue(thing), "sold")
-    }
-
-    /** Buys [thingId] for [spotId]; a thing already there goes into the chest. False when it doesn't fit or isn't affordable. */
-    @Synchronized
-    fun buy(spotId: Int, thingId: String): Boolean {
-        val spot = app.tend.core.Clearing.spot(spotId) ?: return false
-        val thing = app.tend.core.Things.byId(thingId) ?: return false
-        if (thing.kind != spot.kind) return false
-        // A season's things are sold only in that season.
-        if (owns(thingId) || app.tend.core.Home.isHome(thingId) || app.tend.core.Perks.unlockLevel(thing) > levelSeen) return false
-        if (thing.season != null && thing.season != app.tend.core.Season.of(LocalDate.now())) return false
-        if (thing.season != null && !isPlus) return false // the season's own come with Plus
-        // An event's things: only while it's on, and with Plus, like the seasons'.
-        if (thing.event != null && (!thing.event.on(LocalDate.now()) || !isPlus)) return false
-        if (acorns < thing.price) return false
-        addAcorns(-thing.price, "spent")
-        val was = placed[spotId]
-        val l = layout
-        placed = placed + (spotId to thingId)
-        if (was != null) { chest = chest + was; if (spotId in l) saveLayout(l - spotId) }
-        return true
-    }
-
-    /** Sells what stands on [spotId] for half its price. */
-    @Synchronized
-    fun sell(spotId: Int) {
-        val thing = placed[spotId]?.let(app.tend.core.Things::byId)?.takeIf { !app.tend.core.Home.isHome(it.id) } ?: return
-        addAcorns(app.tend.core.Clearing.sellValue(thing), "sold")
-        val l = layout
-        placed = placed - spotId
-        if (spotId in l) saveLayout(l - spotId) // the next thing there starts at the usual place
-    }
-
     /** A break from all limits until this moment (epoch ms); 0 = none. */
     var pausedUntil: Long
         get() = prefs.getLong("paused_until", 0)
@@ -727,42 +332,8 @@ class TendStore(private val context: Context) {
         if (earned > 0) addAcorns(earned, "day", on = d.date, refreshWidgets = false)
     }
 
-    /** The companion's level the user has already seen celebrated. */
-    var levelSeen: Int
-        get() = prefs.getInt("level_seen", 1)
-        set(v) = edit { putInt("level_seen", v) }
-
-    /** Weeks whose challenge was completed ("2026-W45"), each worth bonus XP. */
-    var challengesDone: Set<String>
-        get() = prefs.getStringSet("challenges_done", emptySet())!!.toSet()
-        set(v) = edit { putStringSet("challenges_done", v) }
-
-    /** Weeks whose together goal was reached with friends ("2026-W45"); the first one built the bridge. */
-    var togetherDone: Set<String>
-        get() = prefs.getStringSet("together_done", emptySet())!!.toSet()
-        set(v) = edit { putStringSet("together_done", v) }
-
-    val bridgeBuilt: Boolean get() = togetherDone.isNotEmpty()
-
-    /** Bronze and silver steps of the together goal given ("2026-W45:BRONZE"); gold is [togetherDone]. */
-    var togetherSteps: Set<String>
-        get() = prefs.getStringSet("together_steps", emptySet())!!.toSet()
-        // Only this week's matter: the older ones go (two a week at most, so nothing piles up meanwhile).
-        set(v) = edit { putStringSet("together_steps", v.filter { it.substringBefore(':') == app.tend.core.Progress.weekKey(LocalDate.now()) }.toSet()) }
-
     // ---- What friends see, and pranks ----
 
-    /** Pranks (toilet paper) may land in your camp. */
-    var pranksOn: Boolean
-        get() = prefs.getBoolean("pranks_on", true)
-        set(v) = edit { putBoolean("pranks_on", v) }
-    /** Friends see what you did last, your level, and you at the fire. */
-    var shareDone: Boolean
-        get() = prefs.getBoolean("share_done", true)
-        set(v) = edit { putBoolean("share_done", v) }
-    var shareLevel: Boolean
-        get() = prefs.getBoolean("share_level", true)
-        set(v) = edit { putBoolean("share_level", v) }
     var shareFire: Boolean
         get() = prefs.getBoolean("share_fire", true)
         set(v) = edit { putBoolean("share_fire", v) }
@@ -788,33 +359,6 @@ class TendStore(private val context: Context) {
     var overToldWeek: String
         get() = prefs.getString("over_told", "")!!
         set(v) = edit { putString("over_told", v) }
-
-    /** The invite reward was asked for (after the first activity). */
-    var inviteClaimed: Boolean
-        get() = prefs.getBoolean("invite_claimed", false)
-        set(v) = edit { putBoolean("invite_claimed", v) }
-
-    /** All XP: activities plus completed weekly challenges. */
-    fun skillXp(): Map<app.tend.core.Skill, Int> = app.tend.core.Progress.skillXp(daySummaries())
-
-    /**
-     * All XP: activities, weekly challenges, the unused share of every closed day, and what's been
-     * added as it happened (phone down, quests, first steps). Once, when XP grew more sources and a
-     * steeper curve, topped up so no one drops below the level they'd seen.
-     */
-    fun totalXp(): Int {
-        val days = daySummaries()
-        val today = LocalDate.now()
-        val raw = app.tend.core.Progress.skillXp(days).values.sum() + challengesDone.size * app.tend.core.Progress.XP_PER_CHALLENGE +
-            days.filter { it.date != today }.sumOf(app.tend.core.Progress::xpUnused) + prefs.getInt("xp_extra", 0)
-        if (prefs.getBoolean("xp_v2", false)) return raw
-        val add = (app.tend.core.Progress.xpFor(levelSeen) - raw).coerceAtLeast(0)
-        prefs.edit().putBoolean("xp_v2", true).putInt("xp_extra", prefs.getInt("xp_extra", 0) + add).apply()
-        return raw + add
-    }
-
-    /** XP for something done just now (a phone down, a quest, a first step). */
-    fun addXp(xp: Int) { if (xp > 0) prefs.edit().putInt("xp_extra", prefs.getInt("xp_extra", 0) + xp).apply() }
 
     /** The Play review sheet was offered (once). */
     var reviewAsked: Boolean
@@ -891,22 +435,7 @@ class TendStore(private val context: Context) {
         get() = prefs.getString("timer_broken", "")!!
         set(v) = edit { putString("timer_broken", v) }
 
-    /** Which timer task is running (read, learn or a phone-free one). */
-    var focusTaskId: String
-        get() = prefs.getString("focus_task", Tasks.READ.id)!!
-        set(v) = edit { putString("focus_task", v) }
-
     /** Minutes the last finished "phone down" gave (for its note). */
-    /** A Phone down timer was waited out at least once (a challenge). */
-    var phoneDownDone: Boolean
-        get() = prefs.getBoolean("phone_down_done", false)
-        set(v) = edit { putBoolean("phone_down_done", v) }
-
-    /** Challenges once done stay done (selling a thing doesn't take one back); kept by name. */
-    var stepsDone: Set<app.tend.core.Step>
-        get() = prefs.getStringSet("steps_done", emptySet())!!.mapNotNull { runCatching { app.tend.core.Step.valueOf(it) }.getOrNull() }.toSet()
-        set(v) = edit { putStringSet("steps_done", v.map { it.name }.toSet()) }
-
     var lastPhoneDownGrant: Int
         get() = prefs.getInt("phone_down_grant", 0)
         set(v) = edit { putInt("phone_down_grant", v) }
@@ -916,8 +445,7 @@ class TendStore(private val context: Context) {
         get() = prefs.getInt("focus_timer_min", 25)
         set(v) = edit { putInt("focus_timer_min", v) }
 
-    val focusTask: TaskDef
-        get() = if (focusTaskId == Tasks.TIMER_ID) Tasks.timer(focusTimerMinutes) else selectedTasks.firstOrNull { it.id == focusTaskId } ?: Tasks.presets.firstOrNull { it.id == focusTaskId } ?: Tasks.READ
+    val focusTask: TaskDef get() = Tasks.timer(focusTimerMinutes)
 
     /** Days closed since install. */
     val daysTended: Int get() { today(); return prefs.getInt("days_tended", 0) }
@@ -942,73 +470,7 @@ class TendStore(private val context: Context) {
     }
 
     @Synchronized
-    fun update(change: (DayState) -> DayState): DayState {
-        val before = today()
-        return change(before).also { after ->
-            writeDay(after)
-            // Acorns follow today's activities (an undo takes them back), up to the daily cap.
-            val level = levelSeen
-            val delta = app.tend.core.Acorns.forActivities(after.completedTasks.size, level) - app.tend.core.Acorns.forActivities(before.completedTasks.size, level)
-            if (delta != 0) addAcorns(delta, "activities")
-            (after.completedTasks - before.completedTasks).forEach { id ->
-                Stats.log(context, "activity_done", mapOf("task" to if (id.startsWith("custom:")) "custom" else id))
-            }
-            // Friends can cheer it: what was done last, in a few words.
-            (after.completedTasks - before.completedTasks).lastOrNull()?.let { id ->
-                val task = selectedTasks.firstOrNull { it.id == id } ?: Tasks.presets.firstOrNull { it.id == id }
-                val line = task?.let(Tasks::doneLine) ?: "did something of their own"
-                val ctx = context.applicationContext
-                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { Friends.setDone(ctx, line) } }
-            }
-        }
-    }
-
-    fun credit(taskId: String, minutes: Int, manual: Boolean) =
-        update { Budget.credit(config, it, taskId, minutes, manual) }
-
-    // ---- Where the camp is, and a little about you (all optional) ----
-
-    /** Asked once in the camp for a town (for those who set up tend before it was asked during setup). */
-    var townAsked: Boolean
-        get() = prefs.getBoolean("town_asked", false)
-        set(v) = edit { putBoolean("town_asked", v) }
-
-    /** The city whose weather the camp has (chosen by name; never the phone's location). */
-    val weatherPlace: WeatherService.Place?
-        get() = prefs.getString("weather_place", null)?.let { j ->
-            runCatching { org.json.JSONObject(j).let { o -> WeatherService.Place(o.getString("name"), o.optString("area"), o.optString("country"), o.optString("cc"), o.getDouble("lat"), o.getDouble("lon")) } }.getOrNull()
-        }
-
-    fun setWeatherPlace(p: WeatherService.Place?) {
-        edit {
-            if (p == null) remove("weather_place")
-            else putString("weather_place", org.json.JSONObject().put("name", p.name).put("area", p.area).put("country", p.country).put("cc", p.countryCode).put("lat", p.lat).put("lon", p.lon).toString())
-            remove("weather_code"); remove("weather_at")
-        }
-        app.tend.core.LiveWeather.current = null
-        app.tend.core.LiveWeather.fetchedAt = 0
-        logProfile()
-    }
-
-    /** The fetched weather, kept for the widgets and the next start. */
-    fun keepWeather(w: app.tend.core.Weather, sunrise: Float, sunset: Float) {
-        val now = System.currentTimeMillis()
-        app.tend.core.LiveWeather.current = w; app.tend.core.LiveWeather.fetchedAt = now
-        app.tend.core.LiveWeather.sunrise = sunrise; app.tend.core.LiveWeather.sunset = sunset
-        edit { putString("weather_code", w.name); putLong("weather_at", now); putFloat("sunrise", sunrise); putFloat("sunset", sunset) }
-    }
-
-    /** Age range ("25-34") and gender, if given; only ever counted (with consent), never shown. */
-    var ageBand: String?
-        get() = prefs.getString("age_band", null)
-        set(v) { edit { if (v == null) remove("age_band") else putString("age_band", v) }; logProfile() }
-
-    var gender: String?
-        get() = prefs.getString("gender", null)
-        set(v) { edit { if (v == null) remove("gender") else putString("gender", v) }; logProfile() }
-
-    /** For the counts (sent only with consent): age range, gender and country, never the city. */
-    private fun logProfile() = Stats.log(context, "profile", mapOf("age" to (ageBand ?: ""), "gender" to (gender ?: ""), "country" to (weatherPlace?.countryCode ?: "")))
+    fun update(change: (DayState) -> DayState): DayState = change(today()).also { writeDay(it) }
 
     // ---- tend Plus ----
 
@@ -1057,54 +519,6 @@ class TendStore(private val context: Context) {
     var peekOn: Boolean
         get() = prefs.getBoolean("peek_on", true)
         set(v) = edit { putBoolean("peek_on", v) }
-
-    /** Who the last phone-free activity was done together with ("Anna and Ben"), for the celebration; read once. */
-    var togetherWith: String
-        get() = prefs.getString("together_with", "")!!
-        set(v) = edit { putString("together_with", v) }
-
-    // ---- Outfits ----
-
-    /** The seasons' outfits bought so far (kept for good). */
-    val outfits: Set<Accessory>
-        get() = prefs.getStringSet("outfits", emptySet())!!.mapNotNull { n -> Accessory.entries.firstOrNull { it.name == n && it.isOutfit } }.toSet()
-
-    /** Buys this season's outfit (with Plus, for acorns) and puts it on. False when it can't be bought now. */
-    fun buyOutfit(a: Accessory): Boolean {
-        if (!a.isOutfit || a in outfits) return false
-        if (!isPlus || !a.forSale(LocalDate.now()) || acorns < Accessory.OUTFIT_PRICE) return false
-        addAcorns(-Accessory.OUTFIT_PRICE, "outfit")
-        edit { putStringSet("outfits", outfits.map { it.name }.toSet() + a.name) }
-        wear(a)
-        Stats.log(context, "outfit", mapOf("which" to a.name.lowercase()))
-        return true
-    }
-
-    // ---- Bo's wardrobe: four places, one thing each, chosen by you ----
-
-    /** Everything the companion has: earned by a habit once (kept for good) or bought. */
-    val owned: Set<Accessory>
-        get() = prefs.getStringSet("acc_seen", emptySet())!!.mapNotNull { n -> Accessory.entries.firstOrNull { it.name == n && !it.isOutfit } }.toSet() + outfits
-
-    /** What's chosen for each place (before dressing by itself and the nightcap at night). */
-    val wardrobe: Map<app.tend.core.Slot, Accessory>
-        get() = app.tend.core.Accessories.decode(prefs.getString("wardrobe", "")!!).filterValues { it in owned }
-
-    private fun setWardrobe(m: Map<app.tend.core.Slot, Accessory>) = edit { putString("wardrobe", app.tend.core.Accessories.encode(m)) }
-
-    /** Puts [a] on, in its place (what was there goes back to the wardrobe). */
-    fun wear(a: Accessory) { if (a in owned) setWardrobe(wardrobe + (a.slot to a)) }
-
-    /** Leaves [slot] empty. */
-    fun takeOff(slot: app.tend.core.Slot) = setWardrobe(wardrobe - slot)
-
-    /** On if it's off, off if it's on. */
-    fun toggleWear(a: Accessory) = if (wardrobe[a.slot] == a) takeOff(a.slot) else wear(a)
-
-    /** The companion picks from its own things by the weather, the season and the time of day. */
-    var autoDress: Boolean
-        get() = prefs.getBoolean("auto_dress", false)
-        set(v) = edit { putBoolean("auto_dress", v) }
 
     // ---- Limits for single apps ----
 
@@ -1280,10 +694,6 @@ class TendStore(private val context: Context) {
         get() = prefs.getBoolean("monitor_slept", false)
         set(v) = edit { putBoolean("monitor_slept", v) }
 
-    /** "Not now"s said today. */
-    val notNowsToday: Int
-        get() = if (prefs.getString("not_now_day", "") == LocalDate.now().toString()) prefs.getInt("not_now_count", 0) else 0
-
     /** Reels and Shorts closed (Plus, optional; Android's accessibility switch must be on too). */
     var shortsGuardOn: Boolean
         get() = prefs.getBoolean("shorts_guard", false)
@@ -1298,56 +708,16 @@ class TendStore(private val context: Context) {
         edit { putString("shorts_day", today); putInt("shorts_count", shortsClosedToday + 1) }
     }
 
-    /** How far you've come: days at the camp, activities done, hours got back (minutes left unused). */
-    fun totals(): app.tend.core.Totals = daySummaries().let { days ->
-        app.tend.core.Totals(daysTended, days.sumOf { it.tasksDone }, days.sumOf { it.unusedMinutes } / 60)
-    }
-
-    /**
-     * Today's tip for the camp at home, of the ones that still apply; counted once a day, so each
-     * shows a few days at most.
-     */
-    fun tipToday(eligible: List<app.tend.core.Tip>, today: LocalDate = LocalDate.now()): app.tend.core.Tip? {
-        fun days(t: app.tend.core.Tip) = prefs.getStringSet("tip_days_${t.name}", emptySet())!!
-        val tip = app.tend.core.Tip.today(eligible, eligible.associateWith { (days(it) - today.toString()).size }, today.toEpochDay()) ?: return null
-        if (today.toString() !in days(tip)) prefs.edit().putStringSet("tip_days_${tip.name}", days(tip) + today.toString()).apply()
-        return tip
-    }
-
-    /** Friends whose friendship has been celebrated (their ids): each gives acorns once; the first, a signpost for the camp. */
+    /** Friends whose friendship has been said (their ids), each once. */
     val friendsCelebrated: Set<String> get() = prefs.getStringSet("friends_celebrated", emptySet())!!.toSet()
 
-    /** A friend has been made at least once: the signpost stands by the path (it stays). */
-    val hasSignpost: Boolean get() = friendsCelebrated.isNotEmpty()
-
-    /**
-     * Celebrates friends not celebrated yet: [FIRST_FRIEND_ACORNS] for the very first, [FRIEND_ACORNS]
-     * for each one after (up to [FRIENDS_CELEBRATED_MAX] in all). Returns the acorns given.
-     */
-    fun celebrateFriends(ids: List<String>): Int {
+    /** Marks friends not said yet; returns those. */
+    fun celebrateFriends(ids: List<String>): List<String> {
         val known = friendsCelebrated
-        val fresh = ids.filter { it.isNotBlank() && it !in known }.distinct().take((FRIENDS_CELEBRATED_MAX - known.size).coerceAtLeast(0))
-        if (fresh.isEmpty()) return 0
-        val acorns = fresh.indices.sumOf { i -> if (known.isEmpty() && i == 0) FIRST_FRIEND_ACORNS else FRIEND_ACORNS }
-        edit { putStringSet("friends_celebrated", known + fresh) }
-        addAcorns(acorns, "friend")
-        return acorns
+        val fresh = ids.filter { it.isNotBlank() && it !in known }.distinct()
+        if (fresh.isNotEmpty()) edit { putStringSet("friends_celebrated", known + fresh) }
+        return fresh
     }
-
-    /** Milestones already celebrated in the camp. */
-    var milestonesSeen: Set<app.tend.core.Milestone>
-        get() = prefs.getStringSet("milestones_seen", emptySet())!!.mapNotNull { runCatching { app.tend.core.Milestone.valueOf(it) }.getOrNull() }.toSet()
-        set(v) = edit { putStringSet("milestones_seen", v.map { it.name }.toSet()) }
-
-    /** The week whose story card was put away (the date of its Sunday). */
-    var weekStoryDone: String
-        get() = prefs.getString("week_story_done", "") ?: ""
-        set(v) = edit { putString("week_story_done", v) }
-
-    /** The day Bo's quest was last claimed (its acorns added). */
-    var questClaimedOn: String
-        get() = prefs.getString("quest_claimed", "") ?: ""
-        set(v) = edit { putString("quest_claimed", v) }
 
     /** Acorns the next "Not now" earns today (0 once today's are all earned). */
     val nextNotNowAcorns: Int
@@ -1424,66 +794,8 @@ class TendStore(private val context: Context) {
         } + summary(today())).map { if (it.date.toString() in paused) it.copy(paused = true) else it }
     }
 
-    /**
-     * What the companion wears now (habits held over the last 7 days), and what is on the shelf:
-     * earned before, waiting for the habit to come back.
-     */
-    /** Accessories worn now that weren't seen before: for "Bo got a lucky leaf!". */
-    fun takeNewAccessories(): Set<Accessory> {
-        val before = prefs.getStringSet("acc_seen", emptySet())!!
-        // Only what was earned by habits: an outfit bought in the shop is worn too, but it's never "new" here.
-        accessories()
-        return accessoriesEarned.filter { it.name !in before }.toSet()
-    }
-
-    /** The last six closed days' and today's done activities, oldest first. */
-    private fun lastWeekDone(): List<Set<String>> {
-        val today = LocalDate.now()
-        val byDate = daySummaries().associateBy { it.date }
-        // The last six closed days plus today as it stands, so a first activity earns the leaf right away.
-        return (6 downTo 1).map { byDate[today.minusDays(it.toLong())]?.done.orEmpty() } + listOf(today().completedTasks)
-    }
-
-    /** For each habit's thing: its days in the last week. */
-    fun habitProgress(): Map<Accessory, Int> = Accessories.progress(lastWeekDone())
-
-    fun accessories(): Pair<Set<Accessory>, Set<Accessory>> {
-        val week = lastWeekDone()
-        val earned = Accessories.active(week)
-        // Once, from the earlier versions: what showed then is put in its place.
-        if (!prefs.contains("wardrobe")) {
-            val off = prefs.getStringSet("acc_off", emptySet())!!
-            val before = earned.filter { it.name !in off }.toSet() + listOfNotNull(prefs.getString("outfit_worn", null)?.let { n -> outfits.firstOrNull { it.name == n } })
-            prefs.edit().putString("wardrobe", Accessories.encode(Accessories.fromOld(before))).remove("acc_off").remove("outfit_worn").apply()
-        }
-        val seen = prefs.getStringSet("acc_seen", emptySet())!!
-        val fresh = earned.filter { it.name !in seen }
-        if (fresh.isNotEmpty()) {
-            prefs.edit().putStringSet("acc_seen", seen + fresh.map { it.name }).apply()
-            // Something new goes on where there's room.
-            fresh.forEach { a -> if (a.slot !in wardrobe) wear(a) }
-        }
-        val shelf = Accessory.habits.filter { it.name in seen && it !in earned }.toSet()
-        accessoriesEarned = earned
-        return dressed() to shelf
-    }
-
-    /** What shows now: the chosen things, or (dressing by itself) the weather's; at night the nightcap. */
-    fun dressed(now: java.time.LocalDateTime = java.time.LocalDateTime.now()): Set<Accessory> {
-        val mine = owned
-        var m = wardrobe
-        if (autoDress) m = Accessories.auto(mine, m, app.tend.core.Season.of(now.toLocalDate()), app.tend.core.LiveWeather.fresh() ?: app.tend.core.Weather.of(now.toLocalDate(), now.hour))
-        if (Accessory.NIGHTCAP in mine && Budget.isEvening(eveningFrom, now.hour)) m = m + (app.tend.core.Slot.HEAD to Accessory.NIGHTCAP)
-        return m.values.toSet()
-    }
-
-    /** Earned right now (as of the last [accessories] read), worn or not. */
-    var accessoriesEarned: Set<Accessory> = emptySet()
-        private set
-
-
     private fun summary(d: DayState) = DaySummary(
-        d.date, ((d.usedSeconds + 59) / 60).toInt(), Budget.unusedMinutesAtClose(config, d), d.completedTasks.size, d.completedTasks,
+        d.date, ((d.usedSeconds + 59) / 60).toInt(), Budget.unusedMinutesAtClose(config, d), 0, emptySet(),
     )
 
     private fun lines(name: String): List<String> =
@@ -1515,30 +827,20 @@ class TendStore(private val context: Context) {
         return DayState(
             date = LocalDate.parse(date),
             earnedMinutes = prefs.getInt("day_earned", 0),
-            manualEarnedMinutes = prefs.getInt("day_manual", 0),
             usedSeconds = prefs.getLong("day_used", 0),
             opensToday = prefs.getInt("day_opens", 0),
-            completedTasks = prefs.getStringSet("day_tasks", emptySet())!!,
             grants = prefs.getString("day_grants", "")!!.split(';').mapNotNull {
                 it.split('=').takeIf { p -> p.size == 2 }?.let { (k, v) -> v.toIntOrNull()?.let { m -> k to m } }
             }.toMap(),
-            steps = prefs.getLong("day_steps", 0),
-            exerciseMinutes = prefs.getInt("day_exercise", 0),
-            sleepMinutes = prefs.getInt("day_sleep", 0),
         )
     }
 
     private fun writeDay(d: DayState, extra: android.content.SharedPreferences.Editor.() -> Unit = {}) = edit {
         putString("day_date", d.date.toString())
         putInt("day_earned", d.earnedMinutes)
-        putInt("day_manual", d.manualEarnedMinutes)
         putLong("day_used", d.usedSeconds)
         putInt("day_opens", d.opensToday)
-        putStringSet("day_tasks", d.completedTasks)
         putString("day_grants", d.grants.entries.joinToString(";") { "${it.key}=${it.value}" })
-        putLong("day_steps", d.steps)
-        putInt("day_exercise", d.exerciseMinutes)
-        putInt("day_sleep", d.sleepMinutes)
         extra()
     }
 
@@ -1548,23 +850,14 @@ class TendStore(private val context: Context) {
     }
 
     companion object {
-        const val EARLY_NIGHT_ACORNS = 3
+        const val STARTING_ACORNS = 20
         private val HEALTH = listOf("shown", "retry", "missed", "gap", "stopped")
         const val PLUS_TRIAL_DAYS = 14
-        const val FIRST_FRIEND_ACORNS = 30
-        const val FRIEND_ACORNS = 15
-        const val FRIENDS_CELEBRATED_MAX = 10
         /** Whether Plus can be bought (Google Play billing). Until it can, it's on for everyone and no trial counts down. */
         const val PLUS_ON_SALE = false
         private const val PASS_VALID_MS = 15_000L
         const val QUICK_LOOKS_PER_DAY = 3
         const val GENTLE_DAYS = 2
         const val LOCK_PASS_ACORNS = 30
-
-        /** Own activities saved with an emoji before tend had its own icons. */
-        private val LEGACY_EMOJI = mapOf(
-            "🎸" to "music", "🎹" to "music", "🧘" to "sun", "✍️" to "pen", "🐶" to "paw",
-            "🌱" to "sprout", "🧩" to "star", "🚲" to "bike",
-        )
     }
 }

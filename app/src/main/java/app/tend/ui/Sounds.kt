@@ -36,40 +36,6 @@ object Sounds {
         if (!on) stop()
     }
 
-    /** What kind of sound using [thing] makes. */
-    private fun kindOf(thing: String) = when (thing) {
-        "guitar", "rocking_chair", "wind_chimes", "old_tent", "tent", "bell_tent", "cabin", "cabin_porch", "cabin_cozy", "hammock", "string_lights", "log_bench" -> Kind.MUSIC
-        "campfire", "pizza_oven", "kettle", "woodpile", "canoe", "raft", "bird_feeder", "fishing_rod", "dock", "swing" -> Kind.CAMP
-        else -> Kind.LITTLE
-    }
-
-    /** The sound for the companion using [thing], as long as the use lasts. */
-    fun forUse(c: Context, thing: String, delayMs: Long = 0) {
-        if (!on(c, kindOf(thing))) return
-        if (delayMs > 0) worker.execute { runCatching { Thread.sleep(delayMs) } }
-        val secs = Uses.seconds(thing)
-        when (thing) {
-            "guitar" -> play("song", true) { song(secs) }
-            "campfire", "pizza_oven" -> play("fire", true) { fire(secs) }
-            "kettle" -> play("kettle", true) { mix(fire(secs), whistle(secs)) }
-            "woodpile" -> play("wood", true) { mix(thump(secs, 1.1f), fire(secs)) }
-            "canoe" -> play("paddle", true) { paddles(secs) }
-            "raft" -> play("raft", true) { river(secs, 0.5f) }
-            "rocking_chair" -> play("hum", true) { musicBox(HUM, 0.45f, secs) }
-            "wind_chimes" -> play("chimes", true) { musicBox(CHIMES, 0.3f, secs) }
-            "bird_feeder" -> play("birds", true) { birds(secs) }
-            "fishing_rod" -> play("fish", true) { mix(river(secs, 0.25f), splash(secs, 4f)) }
-            "dock" -> play("dock", true) { river(secs, 0.4f) }
-            "swing" -> play("swing", true) { creaks(secs) }
-            "old_tent", "tent", "bell_tent", "cabin", "cabin_porch", "cabin_cozy", "hammock" -> play("lullaby", true) { musicBox(LULLABY, 0.55f, secs) }
-            "string_lights" -> play("dance", true) { musicBox(DANCE, 0.22f, secs) }
-            "log_bench" -> play("hum", true) { musicBox(HUM, 0.45f, secs) }
-            // An activity done (acted out, acorns flying): the acorns dropping in.
-            "act_read", "act_run", "act_walk", "act_stretch", "act_hearts", "act_tidy", "act_cheer" -> play("acorns", false) { acornDrops() }
-            else -> play("chime", false) { musicBox(CHIME, 0.12f, CHIME_SECS) }
-        }
-    }
-
     /** One more strum on the guitar, on top of the song. */
     fun strum(c: Context) {
         if (!on(c, Kind.MUSIC)) return
@@ -77,9 +43,6 @@ object Sounds {
         val key = "strum$chord"
         play(key, false) { strumOf(CHORDS[chord], 2.2f) }
     }
-
-    /** A log laid in the fire pit: a short wooden clack with a low thud under it. */
-    fun logDown(c: Context) { if (on(c, Kind.LITTLE)) play("log", false) { woodDrop() } }
 
     /** The kindling catching: a soft hiss and a few small crackles, more and more, into the fire. */
     fun kindling(c: Context) { if (on(c, Kind.CAMP)) play("kindling", false) { kindlingCatch() } }
@@ -89,8 +52,6 @@ object Sounds {
 
     /** A short happy chime (once through): a duck caught, something bought. */
     fun chime(c: Context) { if (on(c, Kind.LITTLE)) play("chime", false) { musicBox(CHIME, 0.12f, CHIME_SECS) } }
-    /** Trying something on: two quick notes up, lighter than a purchase's chime. */
-    fun tryOn(c: Context) { if (on(c, Kind.LITTLE)) play("try_on", false) { musicBox(TRY_ON, 0.07f, 0.7f) } }
 
     /** Acorns claimed: a few soft wooden taps, like acorns dropping into a pouch. */
     fun acorns(c: Context) { if (on(c, Kind.LITTLE)) play("acorns", false) { acornDrops() } }
@@ -152,10 +113,6 @@ object Sounds {
             val x = kotlin.math.tanh(f[i] * gain * level * env)
             (x * 26000).toInt().toShort()
         }
-    }
-
-    private fun mix(a: ShortArray, b: ShortArray) = ShortArray(maxOf(a.size, b.size)) { i ->
-        ((if (i < a.size) a[i].toInt() else 0) + (if (i < b.size) b[i].toInt() else 0)).coerceIn(-32000, 32000).toShort()
     }
 
     /** One plucked string (Karplus-Strong) added into [out] from [start]. */
@@ -260,19 +217,6 @@ object Sounds {
         return toPcm(out, rms = 0.045f)
     }
 
-    /** The kettle starts to sing towards the end. */
-    private fun whistle(secs: Float): ShortArray {
-        val out = buffer(secs)
-        var ph = 0.0
-        for (i in out.indices) {
-            val t = i / RATE.toFloat()
-            val rise = ((t - secs * 0.45f) / (secs * 0.4f)).coerceIn(0f, 1f)
-            ph += 2 * PI * (900 + 500 * rise) / RATE
-            out[i] = sin(ph).toFloat() * 0.18f * rise
-        }
-        return toPcm(out)
-    }
-
     /** Three small wooden taps, quick and soft, rising and falling a little. */
     /** Acorns into the pouch: three soft wooden notes going up (a marimba's C, E, G), then a small bell on top. */
     private fun acornDrops(): ShortArray {
@@ -291,25 +235,6 @@ object Sounds {
         hit(0.15, 783.99, 0.26, 0.1)
         hit(0.25, 1046.5, 0.2, 0.28)
         return toPcm(out)
-    }
-
-    private fun woodDrop(): ShortArray {
-        val out = buffer(0.35f)
-        val rnd = java.util.Random(21)
-        var lp = 0.0
-        var bp = 0.0
-        for (k in out.indices) {
-            val t = k.toDouble() / RATE
-            // The wood: noise through a soft band (low-passed, then the lowest part taken away), very short.
-            lp += (rnd.nextDouble() * 2 - 1 - lp) * 0.25
-            bp += (lp - bp) * 0.05
-            val clack = (lp - bp) * exp(-t / 0.018) * 1.4
-            val thud = sin(2 * PI * (95 - 30 * t) * t) * exp(-t / 0.06) * 0.7
-            // A second, smaller knock as it settles.
-            val settle = if (t > 0.07) (lp - bp) * exp(-(t - 0.07) / 0.012) * 0.5 else 0.0
-            out[k] = ((clack + thud + settle) * 0.5).toFloat()
-        }
-        return toPcm(out, rms = 0.07f)
     }
 
     private fun kindlingCatch(): ShortArray {
@@ -355,13 +280,6 @@ object Sounds {
         return toPcm(out)
     }
 
-    private fun thump(secs: Float, at: Float): ShortArray {
-        val out = buffer(secs)
-        val start = (at * RATE).toInt()
-        for (k in 0 until RATE / 4) if (start + k < out.size) out[start + k] = sin(2 * PI * 70 * k / RATE).toFloat() * exp(-k / (RATE * 0.05f)) * 0.9f
-        return toPcm(out)
-    }
-
     /** The river flowing: soft filtered noise that swells. */
     private fun river(secs: Float, level: Float): ShortArray {
         val out = buffer(secs)
@@ -376,82 +294,9 @@ object Sounds {
         return toPcm(out, 1.5f, rms = 0.12f * level)
     }
 
-    private fun splash(secs: Float, at: Float): ShortArray {
-        val out = buffer(secs)
-        val rnd = java.util.Random(9)
-        val start = (at * RATE).toInt()
-        var lp = 0f
-        for (k in 0 until (RATE * 0.5f).toInt()) {
-            if (start + k >= out.size) break
-            lp += ((rnd.nextFloat() * 2 - 1) - lp) * 0.12f
-            out[start + k] = lp * exp(-k / (RATE * 0.12f)) * 2.2f
-        }
-        return toPcm(out)
-    }
-
-    private fun paddles(secs: Float): ShortArray {
-        var all = river(secs, 0.3f)
-        var t = 0.4f
-        while (t < secs - 0.5f) { all = mix(all, splash(secs, t)); t += 1.05f }
-        return all
-    }
-
-    /**
-     * The swing, in time with how it's drawn (back and forth as sin(2.6 t)): a soft rush of air as it
-     * sweeps through the bottom, and the rope creaking quietly on the branch at each end.
-     */
-    private fun creaks(secs: Float): ShortArray {
-        val out = buffer(secs)
-        val rnd = java.util.Random(17)
-        val w = 2.6f
-        // Air: low, soft noise swelling with the speed (fastest at the bottom of the arc).
-        var lp = 0f
-        var lp2 = 0f
-        for (i in out.indices) {
-            val t = i / RATE.toFloat()
-            val speed = kotlin.math.abs(kotlin.math.cos(w * t))
-            lp += ((rnd.nextFloat() * 2 - 1) - lp) * 0.06f
-            lp2 += (lp - lp2) * 0.3f
-            out[i] = lp2 * speed * speed * 0.55f
-        }
-        // The rope at each end: a short stick-slip creak through a woody resonance, a little different each time.
-        var n = 0
-        var t = (PI / 2 / w).toFloat()
-        while (t < secs - 0.3f) {
-            val f = 330.0 + (n % 3) * 35.0
-            val r = 0.996
-            val a1 = 2 * r * kotlin.math.cos(2 * PI * f / RATE)
-            val a2 = -r * r
-            var y1 = 0.0
-            var y2 = 0.0
-            val start = (t * RATE).toInt()
-            val len = (RATE * 0.18f).toInt()
-            var next = 0
-            for (k in 0 until len) {
-                if (start + k >= out.size) break
-                // Friction: little catches, a few dozen a second, slowing down as it settles.
-                var x = 0.0
-                if (k >= next) { x = (0.6 + rnd.nextDouble() * 0.4); next = k + (RATE / (55 - 30.0 * k / len)).toInt() }
-                val y = a1 * y1 + a2 * y2 + x
-                y2 = y1; y1 = y
-                val env = sin(PI * k / len)
-                out[start + k] += (y * 0.0045 * env).toFloat()
-            }
-            n++
-            t += (PI / w).toFloat()
-        }
-        return toPcm(out, 1.2f, rms = 0.055f)
-    }
-
-    // Tunes for the music box: (semitones from A4, beats).
-    private val LULLABY = listOf(7 to 1f, 4 to 1f, 4 to 2f, 5 to 1f, 2 to 1f, 2 to 2f, 0 to 1f, 2 to 1f, 4 to 1f, 5 to 1f, 7 to 1f, 7 to 1f, 7 to 2f)
-    private val DANCE = listOf(0 to 1f, 4 to 1f, 7 to 1f, 12 to 1f, 7 to 1f, 4 to 1f, 2 to 1f, 5 to 1f, 9 to 1f, 14 to 1f, 9 to 1f, 5 to 1f, 4 to 1f, 7 to 1f, 11 to 1f, 16 to 2f)
-    private val HUM = listOf(0 to 2f, 2 to 1f, 4 to 1f, 2 to 2f, 0 to 2f, -3 to 2f, 0 to 4f)
     private val CHIME = listOf(12 to 1f, 16 to 1f, 19 to 1f, 24 to 3f)
     /** Long enough for the chime once through (a music box tune repeats to fill its time). */
     private const val CHIME_SECS = 1.7f
-    private val TRY_ON = listOf(19 to 1f, 26 to 2f)
-    private val CHIMES = listOf(19 to 1f, 24 to 2f, 16 to 1f, 21 to 3f, 12 to 1f, 19 to 2f, 26 to 1f, 24 to 4f)
 
     /** A tune on a music box: sine bells with a bright overtone, each ringing out. */
     private fun musicBox(tune: List<Pair<Int, Float>>, beat: Float, secs: Float): ShortArray {

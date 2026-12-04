@@ -13,23 +13,16 @@ import app.tend.MainActivity
 import app.tend.R
 import app.tend.core.Budget
 import app.tend.core.Moods
-import app.tend.core.Tasks
 import app.tend.data.TendStore
 import app.tend.ui.CharacterPainter
-import app.tend.ui.clearingBitmap
 
 /** 2x1: face, minutes left (or what earns them back), and how the companion is doing. */
 class TendWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, force = true)
 }
 
-/** 1x1: just the companion, in today's mood and with what it has earned to wear. */
+/** 1x1: just the companion, in today's mood. */
 class TendWidgetFace : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, force = true)
-}
-
-/** 2x2: the camp with the companion, and the minutes left. (Class name kept: placed widgets depend on it.) */
-class TendWidgetGarden : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, force = true)
 }
 
@@ -58,8 +51,7 @@ object Widgets {
         val ids = { cls: Class<*> -> manager.getAppWidgetIds(ComponentName(context, cls)) }
         val wide = ids(TendWidget::class.java)
         val face = ids(TendWidgetFace::class.java)
-        val garden = ids(TendWidgetGarden::class.java)
-        if (wide.isEmpty() && face.isEmpty() && garden.isEmpty()) return
+        if (wide.isEmpty() && face.isEmpty()) return
 
         val store = TendStore(context)
         val cfg = store.config
@@ -67,22 +59,14 @@ object Widgets {
         val remaining = Budget.remainingMinutes(cfg, day)
         val night = Budget.isEvening(store.eveningFrom, java.time.LocalTime.now().hour)
         val mood = Moods.atNight(Moods.of(cfg, day), night)
-        val next = Tasks.next(day, store.selectedTasks)
-        val placed = store.placed
-        val paper = app.tend.data.Friends.paperOnMe(context).isNotEmpty()
-        val ducks = app.tend.data.Friends.ducks(context).size.coerceAtMost(3)
         val fresh = app.tend.data.Friends.unseen(context)
-        val visitor = store.visitorWaiting()
-        // Evening (from the evening hour until 5:00): the camp at night, a dark card and a sleepy companion.
+        // Evening (from the evening hour until 5:00): a dark card and a sleepy companion.
         // Cheap things only before the "has anything changed?" check: this runs on every store write.
-        val layout = store.layout
-        val guests = app.tend.data.Friends.atFire(context).map { (runCatching { app.tend.core.Avatar.valueOf(it.companion) }.getOrDefault(app.tend.core.Avatar.BO)) to it.name }
-        val shown = listOf(store.avatar, mood, remaining, next?.id, day.completedTasks.sorted(), placed, night, paper, ducks, fresh?.id, store.bridgeBuilt, visitor, store.dressed(), layout, guests, app.tend.core.LiveWeather.fresh(), java.time.LocalTime.now().hour).joinToString("|")
+        val shown = listOf(store.avatar, mood, remaining, night, fresh?.id, java.time.LocalTime.now().hour).joinToString("|")
         if (!force && shown == lastShown) return
         lastShown = shown
-        val worn = store.accessories().first
 
-        // Something from a friend: a tap goes straight to the camp, where it is (the paper, the duck, the wave).
+        // Something from a friend: a tap goes straight to where it's answered.
         val open = if (fresh != null) PendingIntent.getActivity(
             context, 1,
             Intent(context, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.data.Friends.openFor(fresh.kind)),
@@ -92,15 +76,14 @@ object Widgets {
         val available = (cfg.freeMinutes + day.earnedMinutes).coerceAtLeast(1)
 
         if (wide.isNotEmpty()) manager.updateAppWidget(wide, RemoteViews(context.packageName, R.layout.widget).apply {
-            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, mood, 160, worn))
+            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, mood, 160))
             setTextViewText(R.id.minutes, minutes)
             setProgressBar(R.id.progress, 100, (remaining * 100 / available).coerceIn(0, 100), false)
-            // Out of minutes: point to what earns them back instead.
-            setTextViewText(
+                setTextViewText(
                 R.id.status,
                 if (fresh != null) fresh.kind.received(fresh.name) + "!"
                 else if (remaining > 0) Moods.status(store.avatar.displayName, mood)
-                else next?.let { "${it.title} +${it.rewardMinutes}" } ?: tr("Fresh start tomorrow", "Holnap tiszta lappal"),
+                else tr("Fresh start tomorrow", "Holnap tiszta lappal"),
             )
             setOnClickPendingIntent(R.id.root, open)
             setInt(R.id.root, "setBackgroundResource", if (night) R.drawable.widget_bg_night else R.drawable.widget_bg)
@@ -111,27 +94,10 @@ object Widgets {
         })
         if (face.isNotEmpty()) manager.updateAppWidget(face, RemoteViews(context.packageName, R.layout.widget_face).apply {
             // A friend did something: the companion lights up, and a badge says what.
-            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (fresh != null) app.tend.core.Mood.HAPPY else mood, 192, worn))
+            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (fresh != null) app.tend.core.Mood.HAPPY else mood, 192))
             setContentDescription(R.id.face, fresh?.let { it.kind.received(it.name) } ?: Moods.status(store.avatar.displayName, mood))
-            setViewVisibility(R.id.badge, if (fresh != null) android.view.View.VISIBLE else android.view.View.GONE)
-            fresh?.let { setImageViewBitmap(R.id.badge, app.tend.ui.noteBadge(96, it.kind == app.tend.data.Friends.Kind.VISIT, it.kind.emoji)) }
+            setViewVisibility(R.id.badge, android.view.View.GONE)
             setOnClickPendingIntent(R.id.root, open)
-        })
-        if (garden.isNotEmpty()) manager.updateAppWidget(garden, RemoteViews(context.packageName, R.layout.widget_garden).apply {
-            setImageViewBitmap(R.id.garden, clearingBitmap(store.avatar, placed, worn, 440, 440, night = night, paper = paper, ducks = ducks, bridge = store.bridgeBuilt, visitor = visitor,
-                layout = layout.mapValues { androidx.compose.ui.geometry.Offset(it.value.first, it.value.second) }, guests = guests))
-            val label = fresh?.let { "${it.name}: ${it.kind.short}" } ?: guests.firstOrNull()?.let { tr("${it.second} at your fire", "${it.second} a tüzednél ül") } ?: visitor?.let { tr("${it.aName.replaceFirstChar { c -> c.uppercase() }} is here", "${it.aName.replaceFirstChar { c -> c.uppercase() }} van itt") }
-            setViewVisibility(R.id.note, if (label != null) android.view.View.VISIBLE else android.view.View.GONE)
-            setTextViewText(R.id.note, label ?: "")
-            setInt(R.id.note, "setBackgroundResource", if (night) R.drawable.widget_pill_night else R.drawable.widget_pill)
-            setTextColor(R.id.note, if (night) NIGHT_TEXT else DAY_TEXT)
-            setTextViewText(R.id.minutes, minutes)
-            setOnClickPendingIntent(R.id.root, open)
-            setInt(R.id.root, "setBackgroundResource", if (night) R.drawable.widget_bg_night else R.drawable.widget_bg)
-            setInt(R.id.pill, "setBackgroundResource", if (night) R.drawable.widget_pill_night else R.drawable.widget_pill)
-            setTextColor(R.id.minutes, if (night) NIGHT_TEXT else DAY_TEXT)
-            setTextColor(R.id.pill_label, if (night) NIGHT_MUTED else DAY_MUTED)
-            setTextViewText(R.id.pill_label, tr("min", "perc"))
         })
     }
 

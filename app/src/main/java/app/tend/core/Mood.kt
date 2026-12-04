@@ -12,7 +12,6 @@ object Moods {
     /** Mood for home screen and widget. SCROLLING is only shown on the delayed-open screen. */
     fun of(cfg: BudgetConfig, day: DayState): Mood = when {
         Budget.remainingMinutes(cfg, day) < LOW_BUDGET_MINUTES -> Mood.TIRED
-        Tasks.MOVE.id in day.completedTasks || Tasks.OUTSIDE.id in day.completedTasks -> Mood.OUTSIDE
         else -> Mood.HAPPY
     }
 
@@ -30,35 +29,15 @@ object Moods {
         Mood.SLEEPY -> tr("$name is sleepy", "$name álmos")
     }
 
-    /**
-     * Companion line. Before anything is done: one gentle idea. After that: a look back at what
-     * we already did today, with praise that grows with the day. Never a to-do list, never shaming.
-     */
-    fun line(cfg: BudgetConfig, day: DayState, selected: List<TaskDef>, welcomeBack: Boolean = false, canClose: Boolean = true): String {
-        val done = selected.filter { it.id in day.completedTasks }
-        val next = Tasks.next(day, selected)
-        if (selected.isEmpty()) return tr("Pick a few things you'd rather do, and we'll do them together.", "Válassz pár dolgot, amit szívesebben csinálnál, és megcsináljuk együtt.")
-        // Out of minutes: say plainly what that means and the way back.
-        if (Budget.isLocked(cfg, day) && !welcomeBack && canClose) return next?.let { tr("Out of minutes: your apps are closed. ${it.title} opens them again (+${it.rewardMinutes} min).", "Elfogytak a percek: az appjaid zárva vannak. Ezzel újra kinyílnak: ${it.title} (+${it.rewardMinutes} perc).") }
-            ?: tr("Out of minutes: your apps are closed until tomorrow.", "Elfogytak a percek: az appjaid holnapig zárva vannak.")
-        if (done.isEmpty()) return when {
-            // Back after a few days: no catching up, just one small thing.
-            welcomeBack -> tr("Welcome back! I missed you. Let's start small today: ${next!!.title.lowercase()}?", "Jó újra látni! Hiányoztál. Kezdjük ma valami kicsivel: ${next!!.title.lowercase()}?")
-            next == Tasks.OUTSIDE -> tr("We haven't been outside in a while. Quick walk?", "Rég voltunk a szabadban. Egy gyors séta?")
-            else -> tr("What shall we do today? ${next!!.title} sounds nice.", "Mit csináljunk ma? Ez jól hangzik: ${next!!.title.lowercase()}.")
+    /** Companion line for home: what today's minutes mean, never shaming. */
+    fun line(cfg: BudgetConfig, day: DayState, welcomeBack: Boolean = false, canClose: Boolean = true): String {
+        val left = Budget.remainingMinutes(cfg, day)
+        return when {
+            welcomeBack -> tr("Welcome back! I missed you. Let's start small today.", "Jó újra látni! Hiányoztál. Kezdjük ma valami kicsivel.")
+            left <= 0 && canClose -> tr("Out of minutes: your apps rest until tomorrow. Put the phone down with me?", "Elfogytak a percek: az appjaid holnapig pihennek. Leteszed velem a telefont?")
+            left <= 0 -> tr("Out of minutes for today. Put the phone down with me?", "Mára elfogytak a percek. Leteszed velem a telefont?")
+            left < LOW_BUDGET_MINUTES -> tr("Only $left minutes left. Let's keep them for something good.", "Már csak $left perc maradt. Tartsuk meg valami jóra.")
+            else -> tr("$left minutes for today. Shall we put the phone down for a while?", "$left perced van mára. Letegyük egy kicsit a telefont?")
         }
-        val praise = when {
-            next == null -> tr("Everything's done. Proud of us.", "Minden megvan. Büszke vagyok ránk.")
-            done.size == 1 -> tr("Nice start!", "Szép kezdés!")
-            done.size == 2 -> tr("Look at us!", "Nézd, milyen ügyesek vagyunk!")
-            else -> tr("You're doing great!", "Nagyon jól megy!")
-        }
-        return tr("Today we already ${joinAnd(done.map(Tasks::pastTense))}. $praise", "Ma már ${joinAnd(done.map(Tasks::pastTense))}. $praise")
-    }
-
-    private fun joinAnd(parts: List<String>) = when (parts.size) {
-        1 -> parts[0]
-        2 -> tr("${parts[0]} and ${parts[1]}", "${parts[0]} és ${parts[1]}")
-        else -> parts.dropLast(1).joinToString(", ") + tr(" and ", " és ") + parts.last()
     }
 }

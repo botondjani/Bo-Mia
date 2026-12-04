@@ -10,14 +10,12 @@ class RecapTest {
     private val cfg = BudgetConfig(totalMinutes = 180, freeMinutes = 45)
     private val day = DayState(LocalDate.of(2026, 10, 31))
 
-    @Test fun `recap counts unused minutes and activity`() {
-        val d = Budget.credit(cfg, day.copy(usedSeconds = 30 * 60L, steps = 6240, exerciseMinutes = 48), "read", 15, false)
+    @Test fun `recap counts unused minutes`() {
+        val d = Budget.creditPhoneDown(cfg, day.copy(usedSeconds = 30 * 60L), 15)
         val r = Recap.of(cfg, d, emptyList())
         assertEquals(30, r.gotBackMinutes)
         assertEquals("within budget, normal unknown", Acorns.WITHIN_BUDGET, r.tonightAcorns)
         assertEquals(Acorns.WITHIN_BUDGET + 1, Recap.of(cfg, d, emptyList(), normalMinutes = 60).tonightAcorns)
-        assertEquals(6240, r.steps)
-        assertEquals(20, r.readingMinutes)
     }
 
     @Test fun `recap spots late regrets`() {

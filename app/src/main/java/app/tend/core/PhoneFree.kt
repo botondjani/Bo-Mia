@@ -8,25 +8,8 @@ package app.tend.core
 object PhoneFree {
     const val GRACE_SECONDS = 180L
 
-    /** Timers that need the screen off: phone-free activities, and a workout when nothing tracks exercise. */
-    fun runsPhoneFree(task: TaskDef) = task.verification == Verification.PHONE_FREE || task.id == Tasks.MOVE.id
-
-    /**
-     * Longest stretch with the screen off between [from] and [to], from (time, screenOn) transitions
-     * in order. The screen counts as on at [from], so a stretch starts at a real "screen off".
-     * Without a sleep tracker, last night's longest one stands in for sleep.
-     */
-    fun longestOffMillis(from: Long, to: Long, transitions: List<Pair<Long, Boolean>>): Long {
-        var offSince: Long? = null
-        var longest = 0L
-        for ((t, on) in transitions) {
-            if (t < from || t > to) continue
-            if (!on && offSince == null) offSince = t
-            if (on && offSince != null) { longest = maxOf(longest, t - offSince); offSince = null }
-        }
-        offSince?.let { longest = maxOf(longest, to - it) }
-        return longest
-    }
+    /** Timers that end when the phone is used. */
+    fun runsPhoneFree(task: TaskDef) = task.verification == Verification.PHONE_FREE
 
     /** What the phone did, from the system's usage events: an app came up or went away, or the screen went off. */
     enum class Kind { FOREGROUND, BACKGROUND, SCREEN_OFF }

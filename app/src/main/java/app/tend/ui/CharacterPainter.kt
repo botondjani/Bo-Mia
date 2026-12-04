@@ -269,46 +269,6 @@ object CharacterPainter {
         }
     }
 
-    /** One accessory on its own, framed on the head area, for the "things" list. */
-    fun accessoryIcon(a: Accessory, sizePx: Int): Bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).also {
-        val c = Canvas(it)
-        // Each accessory's own bounds in painter units, so every icon fills its circle the same way.
-        val box = when (a) {
-            Accessory.HEADBAND -> RectF(23f, 23f, 77f, 39f)
-            Accessory.GLASSES -> RectF(28f, 35f, 72f, 57f)
-            Accessory.HAT -> RectF(19f, 7f, 81f, 28f)
-            Accessory.FLOWER -> RectF(64f, 24f, 78f, 38f)
-            Accessory.LEAF -> RectF(51f, 8f, 68f, 22f)
-            Accessory.BOWTIE -> RectF(41f, 67f, 59f, 79f)
-            Accessory.NIGHTCAP -> RectF(30f, 2f, 76f, 26f)
-            Accessory.FLOWER_CROWN -> RectF(24f, 12f, 76f, 30f)
-            Accessory.SUNGLASSES -> RectF(27f, 37f, 73f, 55f)
-            Accessory.SCARF -> RectF(23f, 72f, 77f, 99f)
-            Accessory.BOBBLE_HAT -> RectF(22f, 2f, 78f, 34f)
-            Accessory.BERET -> RectF(25f, 6f, 75f, 30f)
-            Accessory.PARTY_HAT -> RectF(34f, -2f, 66f, 28f)
-            Accessory.BANDANA -> RectF(27f, 70f, 73f, 94f)
-            Accessory.HEADPHONES -> RectF(16f, 8f, 84f, 56f)
-            Accessory.CROWN -> RectF(32f, 3f, 68f, 26f)
-            Accessory.HAIR_BOW -> RectF(56f, 8f, 80f, 28f)
-            Accessory.CHEF_HAT -> RectF(30f, 1f, 70f, 27f)
-            Accessory.CAPTAIN_HAT -> RectF(26f, 6f, 74f, 31f)
-            Accessory.COWBOY_HAT -> RectF(13f, 3f, 87f, 34f)
-            Accessory.WIZARD_HAT -> RectF(23f, -5f, 77f, 30f)
-            Accessory.MUSTACHE -> RectF(33f, 51f, 67f, 62f)
-            Accessory.WITCH_HAT -> RectF(22f, -4f, 78f, 30f)
-            Accessory.SANTA_HAT -> RectF(30f, 2f, 76f, 27f)
-            Accessory.GARLAND -> RectF(26f, 66f, 74f, 84f)
-            Accessory.MONOCLE -> RectF(48f, 34f, 78f, 76f)
-            Accessory.STAR_GLASSES -> RectF(26f, 33f, 74f, 59f)
-        }
-        val scale = sizePx * 0.86f / maxOf(box.width(), box.height())
-        c.translate(sizePx / 2f, sizePx / 2f)
-        c.scale(scale, scale)
-        c.translate(-box.centerX(), -box.centerY())
-        drawAccessories(c, setOf(a))
-    }
-
     /** Same shapes as the Rive rig (tools/rive/make_character.py), drawn back to front. */
     private fun drawAccessories(c: Canvas, all: Set<Accessory>, mia: Boolean = false) {
         // An outfit wins over a habit's thing in the same place: one hat at a time, one pair of glasses.

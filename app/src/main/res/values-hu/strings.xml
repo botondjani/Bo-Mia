@@ -4,8 +4,6 @@
     <string name="tile_label">Telefon le</string>
     <string name="precise_label">tend: Pontos mód</string>
     <string name="widget_min_left">perc maradt</string>
-    <string name="widget_min">perc</string>
     <string name="widget_description">A társad, a hátralévő percek és a következő tevékenység</string>
     <string name="widget_face_description">A társad, a mai hangulatában</string>
-    <string name="widget_garden_description">A folyóparti táborod és a mai hátralévő percek</string>
 </resources>

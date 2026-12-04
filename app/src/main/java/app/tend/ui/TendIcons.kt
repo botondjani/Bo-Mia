@@ -56,13 +56,6 @@ object TendIcons {
     fun vector(key: String): androidx.compose.ui.graphics.vector.ImageVector =
         androidx.compose.ui.graphics.vector.ImageVector.vectorResource(res.getValue(key))
 
-    /** The icon as a painter, for drawing it on a canvas; null for old emoji keys. */
-    @Composable
-    fun painterFor(key: String): androidx.compose.ui.graphics.painter.Painter? = res[key]?.let { painterResource(it) }
-
-    /** Icons offered for the user's own activities. */
-    val ownChoices = listOf("pen", "music", "paw", "sprout", "bike", "wave", "cup", "brush", "camera", "dice", "puzzle", "star", "heart", "sun", "flower")
-
     @Composable
     fun Glyph(key: String, size: Dp = 24.dp, tint: Color = Brand.Moss) {
         val id = res[key]

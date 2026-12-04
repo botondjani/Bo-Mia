@@ -13,7 +13,6 @@ import android.content.Intent
 import app.tend.MainActivity
 import app.tend.R
 import app.tend.core.Budget
-import app.tend.core.Tasks
 import app.tend.data.TendStore
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -83,11 +82,9 @@ object Notes {
         val store = TendStore(context)
         val remaining = Budget.remainingMinutes(store.config, store.today())
         if (remaining !in 1..10 || store.noteSentOn(Kind.LOW_MINUTES.name) == LocalDate.now().toString()) return
-        val next = Tasks.next(store.today(), store.selectedTasks)
         post(
             context, Kind.LOW_MINUTES, tr("$remaining minutes left today", "Ma még $remaining perced van"),
-            next?.let { tr("${it.title} brings back +${it.rewardMinutes} min. ${store.avatar.displayName} is in.", "Ez +${it.rewardMinutes} percet hoz vissza: ${it.title.lowercase()}. ${store.avatar.displayName} benne van.") }
-                ?: tr("Make them count. ${store.avatar.displayName} is here.", "Használd ki jól. ${store.avatar.displayName} itt van."),
+            tr("Make them count. ${store.avatar.displayName} is here.", "Használd ki jól. ${store.avatar.displayName} itt van."),
         )
     }
 
@@ -97,13 +94,11 @@ object Notes {
         val name = store.avatar.displayName
         val away = System.currentTimeMillis() - store.lastOpenedAt > 2 * 24 * 3_600_000L && store.lastOpenedAt > 0
         if (away) {
-            post(context, Kind.MISSED, tr("$name misses you", "Hiányzol: $name vár"), tr("The camp is still here. One small thing today is enough.", "A tábor megvan. Ma egyetlen apróság is elég."))
+            post(context, Kind.MISSED, tr("$name misses you", "Hiányzol: $name vár"), tr("One small thing today is enough.", "Ma egyetlen apróság is elég."))
             return
         }
         val cfg = store.config
-        val best = store.selectedTasks.sortedByDescending { it.rewardMinutes }.take(2)
-        val text = if (best.isEmpty()) tr("${cfg.freeMinutes} free minutes today. Pick something you'd rather do, and earn more.", "Ma ${cfg.freeMinutes} szabad perced van. Válassz valamit, amit szívesebben csinálnál, és szerezz többet.")
-        else tr("${cfg.freeMinutes} free minutes today. ", "Ma ${cfg.freeMinutes} szabad perced van. ") + best.joinToString(tr(" and ", " és ")) { "${it.title} (+${it.rewardMinutes})" } + tr(" would add ${best.sumOf { it.rewardMinutes }}.", " még ${best.sumOf { it.rewardMinutes }} percet adna.")
+        val text = tr("${cfg.freeMinutes} free minutes today. Put the phone down for a while, and win more back.", "Ma ${cfg.freeMinutes} szabad perced van. Tedd le egy kicsit a telefont, és nyerj vissza többet.")
         post(context, Kind.MORNING, tr("Good morning from $name", "Jó reggelt kíván $name"), text)
     }
 }

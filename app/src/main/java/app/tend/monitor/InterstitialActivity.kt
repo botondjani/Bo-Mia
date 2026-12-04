@@ -49,11 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import app.tend.core.Mood
 import app.tend.core.Taglines
-import app.tend.core.Tasks
 import app.tend.data.TendStore
 import app.tend.ui.Brand
 import app.tend.ui.Card
-import app.tend.ui.drawClearing
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.layout.aspectRatio
 import app.tend.ui.TendTheme
@@ -131,7 +129,7 @@ class InterstitialActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_FOCUS, false)) {
             decided = true
             onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = backToIt() })
-            val worn = store.accessories().first
+            val worn = emptySet<app.tend.core.Accessory>()
             setContent {
                 TendTheme {
                     androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides worn) {
@@ -167,7 +165,7 @@ class InterstitialActivity : ComponentActivity() {
             appLimit = appLimit,
             appLeft = store.appLimits[pkg]?.takeIf { store.isPlus }?.let { (it - ((store.appSecondsToday()[pkg] ?: 0L) / 60).toInt()).coerceAtLeast(0) },
         )
-        val worn = store.accessories().first
+        val worn = emptySet<app.tend.core.Accessory>()
         setContent {
             TendTheme {
                 androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides worn) { view?.let { Sheet(pkg, it) } }
@@ -192,28 +190,8 @@ class InterstitialActivity : ComponentActivity() {
 
     @Composable
     private fun Header(v: View) {
-        // The camp itself, as it is right now (the weather, the dark, what's in it), with the companion in it.
-        val placed = androidx.compose.runtime.remember { store.placed }
-        val layout = androidx.compose.runtime.remember { store.layout.mapValues { androidx.compose.ui.geometry.Offset(it.value.first, it.value.second) } }
-        val worn = app.tend.ui.LocalAccessories.current
-        val ambient = app.tend.ui.rememberAmbientClock()
-        val unlocked = androidx.compose.runtime.remember { app.tend.core.Milestone.reached(store.totals()) }
         val mood = when { v.focus -> Mood.HAPPY; v.locked || v.evening || v.scheduled != null -> Mood.TIRED; else -> Mood.SCROLLING }
-        androidx.compose.foundation.Canvas(
-            Modifier.fillMaxWidth().aspectRatio(2.1f).clip(RoundedCornerShape(22.dp)),
-        ) {
-            // Closer in, around where the companion is (the whole camp would leave them tiny here).
-            val zoom = 1.3f
-            val scene = androidx.compose.ui.geometry.Size(size.width * zoom, size.width * zoom / 1.6f)
-            val at = app.tend.ui.Whereabouts.standing ?: app.tend.ui.restFraction(store.restSpot, layout)
-            val dx = (size.width / 2f - at.x * scene.width).coerceIn(size.width - scene.width, 0f)
-            val dy = (size.height * 0.74f - at.y * scene.height).coerceIn(size.height - scene.height, 0f)
-            translate(dx, dy) {
-                androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, drawContext.canvas, scene) {
-                    drawClearing(store.avatar, placed, mood, worn, layout = layout, ambient = ambient.value, rest = store.restSpot, unlocked = unlocked)
-                }
-            }
-        }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { app.tend.ui.CharacterView(store.avatar, mood, 120.dp) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text(
@@ -368,13 +346,11 @@ class InterstitialActivity : ComponentActivity() {
 
     @Composable
     private fun Locked(v: View) {
-        val next = Tasks.next(store.today(), store.selectedTasks)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Header(v)
         Text(
             if (v.appLimit != null) tr("You gave it ${v.appLimit} minutes a day. It opens again tomorrow; the other apps still have your minutes.", "Napi ${v.appLimit} percet adtál neki. Holnap újra megnyílik; a többi appra még van perced.")
-            else next?.let { tr("${it.title} brings back ${it.rewardMinutes} min. Want to do it together?", "Ez ${it.rewardMinutes} percet hoz vissza: ${it.title.lowercase()}. Megcsináljuk együtt?") }
-                ?: tr("That's all for today. Tomorrow's a fresh start.", "Mára ennyi. Holnap tiszta lappal indulunk."),
+            else tr("That's all for today. Tomorrow's a fresh start.", "Mára ennyi. Holnap tiszta lappal indulunk."),
             style = MaterialTheme.typography.bodyLarge,
         )
         }
@@ -460,8 +436,7 @@ class InterstitialActivity : ComponentActivity() {
             finish()
         }
         app.tend.data.Friends.atFire(this).firstOrNull()?.let { f -> return tr("Join ${f.name} at the fire", "Ülj le a tűzhöz: ${f.name} már ott van") to { open(app.tend.data.Friends.OPEN_JOIN) } }
-        val next = Tasks.next(store.today(), store.selectedTasks) ?: return null
-        return tr("${next.title} with ${store.avatar.displayName} · +${next.rewardMinutes} min", "${next.title} · +${next.rewardMinutes} perc") to { open(app.tend.reminder.RecapReminder.OPEN_ACTIVITIES) }
+        return tr("Put the phone down with ${store.avatar.displayName}", "Tedd le a telefont ${store.avatar.displayName} társaságában") to { open(app.tend.reminder.RecapReminder.OPEN_ACTIVITIES) }
     }
 
     /** "Not now", and what it earns while today's acorns for it last. */
