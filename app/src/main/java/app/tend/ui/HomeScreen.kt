@@ -84,8 +84,10 @@ fun HomeScreen(
     seeds: List<app.tend.core.Species> = listOf(app.tend.core.Species.DAISY),
     seed: app.tend.core.Species = app.tend.core.Species.DAISY,
     onSeed: (app.tend.core.Species) -> Unit = {},
-    /** Today's plants, the coins, and the garden. */
-    todayPlants: List<app.tend.core.Plant> = emptyList(),
+    /** Every plant, the screen time and the picked apps' time by day: for the week's card. */
+    garden: List<app.tend.core.Plant> = emptyList(),
+    screenDays: Map<java.time.LocalDate, Int> = emptyMap(),
+    appDays: Map<java.time.LocalDate, Int> = emptyMap(),
     coins: Int = 0,
     onOpenGarden: () -> Unit = {},
     /** The shop, for more seeds (from the seed picker). */
@@ -134,8 +136,6 @@ fun HomeScreen(
     /** Saturday or Sunday with the minutes gone: one more hour on offer, for today only. */
     weekendExtra: Boolean = false,
     onWeekendExtra: () -> Unit = {},
-    /** The phone's whole screen time in minutes, the last 7 days, today last (empty without usage access). */
-    screenTime: List<Int?> = emptyList(),
     /** "Good night" was pressed and it's not 7:00 yet. */
     sleeping: Boolean = false,
     onWakeUp: () -> Unit = {},
@@ -181,9 +181,9 @@ fun HomeScreen(
         }
 
         // The companion, and what they say.
-        Row(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().surface(radius = 22.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val mood = app.tend.core.Moods.atNight(Moods.of(cfg, day), isEvening)
-            CharacterView(avatar, if (sleeping) app.tend.core.Mood.SLEEPING else mood, 96.dp)
+            CharacterView(avatar, if (sleeping) app.tend.core.Mood.SLEEPING else mood, 64.dp)
             Spacer(Modifier.width(12.dp))
             Text(Moods.line(cfg, day, welcomeBack, canClose = permissions.overlay), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         }
@@ -204,19 +204,19 @@ fun HomeScreen(
             if (focusSecondsLeft == null) {
                 var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(app.tend.core.Tasks.clampTimer(timerMinutes)) }
                 fun nudge(d: Int) { minutes = app.tend.core.Tasks.clampTimer(minutes + d); onTimerMinutes(minutes) }
-                Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    Text(
-                        tr("Your plant grows while no app is open.", "A növényed addig nő, amíg nem nyitsz meg appot."),
-                        style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                    SeedPicker(seeds, seed, onSeed, onOpenShop)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StepButton(false, tr("5 minutes less", "5 perccel kevesebb"), minutes > app.tend.core.Tasks.TIMER_MIN) { nudge(-app.tend.core.Tasks.TIMER_STEP) }
-                        Text(tr("$minutes min", "$minutes perc"), style = MaterialTheme.typography.headlineSmall, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, modifier = Modifier.widthIn(min = 112.dp).semantics { liveRegion = LiveRegionMode.Polite })
-                        StepButton(true, tr("5 minutes more", "5 perccel több"), minutes < app.tend.core.Tasks.TIMER_MAX) { nudge(app.tend.core.Tasks.TIMER_STEP) }
+                Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.titleLarge)
+                        Text(tr("Your plant grows while no app is open.", "A növényed addig nő, amíg nem nyitsz meg appot."), style = MaterialTheme.typography.bodySmall)
                     }
-                    PrimaryButton(tr("Start", "Indítás"), { onStartFocus(app.tend.core.Tasks.timer(minutes)) }, modifier = Modifier.fillMaxWidth())
+                    SeedPicker(seeds, seed, onSeed, onOpenShop)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StepButton(false, tr("5 minutes less", "5 perccel kevesebb"), minutes > app.tend.core.Tasks.TIMER_MIN) { nudge(-app.tend.core.Tasks.TIMER_STEP) }
+                        Text(tr("$minutes min", "$minutes perc"), style = MaterialTheme.typography.titleLarge, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, modifier = Modifier.widthIn(min = 76.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                        StepButton(true, tr("5 minutes more", "5 perccel több"), minutes < app.tend.core.Tasks.TIMER_MAX) { nudge(app.tend.core.Tasks.TIMER_STEP) }
+                        Spacer(Modifier.width(6.dp))
+                        PrimaryButton(tr("Start", "Indítás"), { onStartFocus(app.tend.core.Tasks.timer(minutes)) }, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -342,7 +342,7 @@ fun HomeScreen(
 
         if (main != "phone") PhoneDown()
 
-        TodayGardenCard(todayPlants, coins, onOpenGarden)
+        WeekGardenCard(garden, screenDays, appDays, onOpenGarden)
 
         // Friends: who's at the fire, inviting, calling.
         var friendsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -358,10 +358,6 @@ fun HomeScreen(
             }
         }
 
-        screenTime.lastOrNull()?.let { ScreenTimeRow(it, screenTime.getOrNull(screenTime.size - 2), onOpenInsights) }
-        val today = app.tend.core.DaySummary(day.date, Budget.usedMinutes(day), remaining.coerceAtLeast(0), 0)
-        val week = app.tend.core.WeekOverview.of(history.filter { it.date != day.date } + today, day.date)
-        if (week.days.count { it != null } >= 2) WeekCard(week, onOpenInsights, screenTime)
     }
 }
 
@@ -660,25 +656,6 @@ private fun GoodNightCard(avatar: Avatar, strict: Boolean, onWake: () -> Unit) =
             )
         }
     }
-}
-
-/** The phone's whole screen time today, every app, next to yesterday's. */
-@Composable
-private fun ScreenTimeRow(today: Int, yesterday: Int?, onOpen: () -> Unit) = Row(
-    // Tapped: the full picture of your time.
-    Modifier.fillMaxWidth().surface(radius = 16.dp).tappable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    fun hm(m: Int) = if (m >= 60) tr("${m / 60} h ${m % 60} min", "${m / 60} ó ${m % 60} p") else tr("$m min", "$m perc")
-    Column(Modifier.weight(1f)) {
-        Text(tr("Screen time today", "Képernyőidő ma"), style = MaterialTheme.typography.bodyMedium)
-        Text(tr("All apps", "Az összes app"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-    }
-    Column(horizontalAlignment = Alignment.End) {
-        Text(hm(today), style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
-        if (yesterday != null) Text(tr("yesterday ${hm(yesterday)}", "tegnap ${hm(yesterday)}"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-    }
-    Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.padding(start = 6.dp).size(20.dp))
 }
 
 /** Today's minutes in a header: what's left, and a small bar of it. */

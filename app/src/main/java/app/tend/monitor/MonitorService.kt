@@ -138,12 +138,27 @@ class MonitorService : Service() {
         val gap = (System.currentTimeMillis() - lastBeat) / 1000
         store.moveSettings() // an update can start the monitor before tend is opened
         if (lastBeat > 0 && gap > GAP_LOG_SECONDS) store.logMiss("monitor_not_running_${gap}s")
-        // Stopped for over 10 minutes while the phone was on: likely a battery saver. Home offers a fix.
-        if (lastBeat > 0 && gap > 600 && store.onboarded) store.monitorSlept = true
+        // Stopped for over 10 minutes and a picked app was used meanwhile: a battery saver let it through.
+        // Not after a restart of the phone, and not when nothing was missed (a quiet night, an update).
+        if (lastBeat > 0 && gap > 600 && store.onboarded && missedWhileAsleep(lastBeat)) store.monitorSlept = true
         startInForeground()
         lastQuery = System.currentTimeMillis() - 5_000
         lastTick = System.currentTimeMillis()
         handler.post(tick)
+    }
+
+    /** Whether a picked app came to the front between [since] and now, within this boot. */
+    private fun missedWhileAsleep(since: Long): Boolean {
+        val bootedAt = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        if (since < bootedAt) return false
+        val blocked = store.blockedPackages
+        val events = runCatching { getSystemService(UsageStatsManager::class.java).queryEvents(since, System.currentTimeMillis()) }.getOrNull() ?: return false
+        val e = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && e.packageName in blocked) return true
+        }
+        return false
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY

@@ -210,6 +210,9 @@ class MainActivity : ComponentActivity() {
         finish()
     }
 
+    /** The picked apps' minutes by day (days off left out). */
+    private fun appDays(): Map<LocalDate, Int> = store.daySummaries().filter { !it.paused }.associate { it.date to it.usedMinutes }
+
     private fun openPlayListing() = open(
         Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")),
         Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")),
@@ -403,7 +406,7 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.RECAP; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
-        LaunchedEffect(openWeek) { if (openWeek) { screen = Screen.INSIGHTS; openWeek = false } }
+        LaunchedEffect(openWeek) { if (openWeek) { screen = Screen.GARDEN; openWeek = false } }
         LaunchedEffect(openFriends) { if (openFriends) screen = Screen.HOME }
 
         // The shared campfire: who's phone-free now (heard every minute while tend is open), and joining them.
@@ -459,6 +462,10 @@ class MainActivity : ComponentActivity() {
             (TaskSync.focusSecondsLeft(store, now) ?: 0) > 0 -> "focus"
             else -> "HOME"
         }
+        // The phone's screen time by day (kept ones and the last week), for home and the overview.
+        val screenDays = androidx.compose.runtime.produceState(emptyMap<LocalDate, Int>(), refresh) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.tend.monitor.ScreenTime.days(this@MainActivity, LocalDate.now().minusYears(3)) }
+        }.value
         // Each page (as a function, so `this` inside stays the activity).
         val pageContent: @Composable (String) -> Unit = { p ->
         @Suppress("UNUSED_VARIABLE") val changed = refresh // every page reads the store again after each change
@@ -574,20 +581,6 @@ class MainActivity : ComponentActivity() {
                 },
             )
 
-            p == "INSIGHTS" -> {
-                val insights = remember(refresh) {
-                    app.tend.core.InsightsOf.of(
-                        store.daySummaries(), store.normalMinutes,
-                        store.answers().count { it.kind == "pause" && it.answer == "not_now" }, LocalDate.now(),
-                    )
-                }
-                val apps = remember(refresh) { store.appMinutes().map { (pkg, before, now) -> app.tend.ui.AppTime(catalog.label(pkg), catalog.icon(pkg), before, now) } }
-                app.tend.ui.InsightsScreen(
-                    insights, apps, plus = store.isPlus, onPlus = { openPlus(app.tend.ui.PlusFrom.INSIGHTS) },
-                    garden = remember(refresh) { store.garden() },
-                ) { screen = Screen.HOME }
-            }
-
             p == "SLEEP" -> app.tend.ui.SleepScreen(store.avatar) { screen = Screen.HOME }
 
             p == "RECAP" -> {
@@ -613,7 +606,10 @@ class MainActivity : ComponentActivity() {
                 onCancel = { TaskSync.giveUp(this@MainActivity); refresh++ },
             )
 
-            p == "GARDEN" -> app.tend.ui.GardenScreen(remember(refresh) { store.garden() }, store.coins, onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP }) { screen = Screen.HOME }
+            p == "GARDEN" || p == "INSIGHTS" -> app.tend.ui.OverviewScreen(
+                store.avatar, remember(refresh) { store.garden() }, store.coins, screenDays, remember(refresh) { appDays() },
+                onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
+            ) { screen = Screen.HOME }
 
             p == "SHOP" -> {
                 val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
@@ -652,7 +648,9 @@ class MainActivity : ComponentActivity() {
                 seeds = remember(refresh) { app.tend.core.Species.entries.filter { it in store.seeds } },
                 seed = store.focusSpecies,
                 onSeed = { store.focusSpecies = it; refresh++ },
-                todayPlants = remember(refresh) { store.garden().filter { it.date() == LocalDate.now() } },
+                garden = remember(refresh) { store.garden() },
+                screenDays = screenDays,
+                appDays = remember(refresh) { appDays() },
                 coins = store.coins,
                 onOpenGarden = { screen = Screen.GARDEN },
                 onOpenShop = { shopBack = Screen.HOME; screen = Screen.SHOP },
@@ -666,7 +664,7 @@ class MainActivity : ComponentActivity() {
                 plusDaysLeft = store.trialDaysLeft.takeIf { store.plusTrialRunning },
                 onPlus = { openPlus(app.tend.ui.PlusFrom.SETTINGS) },
                 strict = store.isStrict,
-                onOpenInsights = { screen = Screen.INSIGHTS },
+                onOpenInsights = { screen = Screen.GARDEN },
                 askStats = app.tend.data.Stats.consent(this@MainActivity) == null && store.daysTended >= 1,
                 onStats = { app.tend.data.Stats.setConsent(this@MainActivity, it); refresh++ },
                 timerMinutes = store.focusTimerMinutes,
@@ -704,13 +702,6 @@ class MainActivity : ComponentActivity() {
                 },
                 weekendExtra = store.weekendExtraOffered,
                 onWeekendExtra = { store.takeWeekendExtra(); app.tend.data.Stats.log(this, "weekend_extra", mapOf("from" to "home")); refresh++ },
-                screenTime = androidx.compose.runtime.produceState(emptyList<Int?>(), refresh) {
-                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val today = LocalDate.now()
-                        if (app.tend.monitor.ScreenTime.minutes(this@MainActivity, today) == null) emptyList()
-                        else (6 downTo 0).map { app.tend.monitor.ScreenTime.minutes(this@MainActivity, today.minusDays(it.toLong())) }
-                    }
-                }.value,
                 sleeping = now < store.sleepUntil,
                 onWakeUp = { store.wakeUp(); refresh++ },
                 onOpenRecap = { screen = Screen.RECAP },

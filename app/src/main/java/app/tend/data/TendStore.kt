@@ -705,9 +705,20 @@ class TendStore(private val context: Context) {
     }
 
     /** The background monitor was found stopped for a while (battery savers do that). */
+    /** The whole phone's screen time of past days, kept (Android keeps its own only for a few days). */
+    fun screenLog(): Map<LocalDate, Int> = prefs.getString("screen_log", "").orEmpty().split(';').mapNotNull { e ->
+        e.split(':').takeIf { it.size == 2 }?.let { (d, m) -> runCatching { LocalDate.parse(d) to m.toInt() }.getOrNull() }
+    }.toMap()
+
+    fun logScreen(days: Map<LocalDate, Int>) {
+        val all = (screenLog() + days).entries.sortedBy { it.key }.takeLast(800)
+        edit { putString("screen_log", all.joinToString(";") { "${it.key}:${it.value}" }) }
+    }
+
+    /** Said for two days after it happened, then let go (it comes back only if it happens again). */
     var monitorSlept: Boolean
-        get() = prefs.getBoolean("monitor_slept", false)
-        set(v) = edit { putBoolean("monitor_slept", v) }
+        get() = System.currentTimeMillis() - prefs.getLong("monitor_slept_at", 0) < 2 * 86_400_000L
+        set(v) = edit { putLong("monitor_slept_at", if (v) System.currentTimeMillis() else 0) }
 
     /** Reels and Shorts closed (Plus, optional; Android's accessibility switch must be on too). */
     var shortsGuardOn: Boolean

@@ -38,6 +38,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
@@ -108,17 +110,10 @@ fun SettingsScreen(
     /** Open on this part (e.g. "apps"), not the list. */
     openSection: String? = null,
 ) {
-    // One short list; each part opens in place, below its row (one at a time; back closes it).
-    // "widget": the account part, scrolled down to the widget button.
-    var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(if (openSection == "widget") "account" else openSection) }
+    // One short list; each part opens as its own page (back returns to the list). "widget": the app part.
+    var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(if (openSection == "widget") "app" else openSection) }
     androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scroll = rememberScrollState()
-    if (openSection == "widget") androidx.compose.runtime.LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(300)
-        scroll.animateScrollTo(scroll.maxValue)
-    }
-
     @Composable
     fun Section(key: String) {
         when (key) {
@@ -135,20 +130,8 @@ fun SettingsScreen(
             PeriodsCard(catalog, blocked, strict, eveningFrom, onEvening, lockSchedules, onLockSchedule, onAccountChanged)
         }
         "notes" -> NotesCard(avatar.displayName, reminderEnabled, onReminder, notesMorning, notesNudges, onNotes, weeklyLetter, onWeeklyLetter, onAccountChanged)
-        // The account, and the rest: one part.
-        else -> {
-            var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            AccountCard(onAccountChanged, onRestored, onStartOver = { confirmReset = true })
-            Text(tr("WHAT FRIENDS SEE", "MIT LÁTNAK A BARÁTAID"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-            FriendsPrivacy()
-            Text(tr("SOUNDS", "HANGOK"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-            Card {
-                Sounds.Kind.entries.forEach { kind ->
-                    var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Sounds.on(ctx, kind)) }
-                    SwitchRow(kind.title, kind.about, on) { on = it; Sounds.set(ctx, kind, it) }
-                }
-            }
-            Text(tr("MORE", "EGYEBEK"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+        // How it looks and sounds: language, theme, sounds, the widget and the quick-settings tile.
+        "app" -> {
             Card {
                 LanguagePicker(plain = Brand.Sage)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,40 +144,38 @@ fun SettingsScreen(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                                 .background(if (on) Brand.Moss else Brand.Sage)
-                                .clickable { onTheme(key) }.padding(vertical = 10.dp),
+                                .tappable(role = androidx.compose.ui.semantics.Role.RadioButton) { onTheme(key) }.heightIn(min = 44.dp).wrapContentHeight(),
                         )
                     }
                 }
-                WidgetButton(avatar, onAddWidget)
-        onAddTile?.let { add ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable(onClick = add).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Phone down, from the quick settings", "Telefon le, a gyorsbeállításokból"), style = MaterialTheme.typography.bodyLarge)
-                    Text(tr("Swipe down, pick how long, and it starts", "Lehúzod, kiválasztod, meddig, és már indul is"), style = MaterialTheme.typography.bodyMedium)
-                }
-                Text(tr("Add", "Hozzáadás"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
             }
-        }
-                SwitchRow(tr("Share anonymous stats", "Névtelen statisztika megosztása"), tr("No names or apps", "Se név, se appok"), shareStats, onShareStats)
-                // Small things, two to a row, all the same width.
-                val links = listOfNotNull(
-                    onRate?.let { tr("Rate tend", "Értékeld a tendet") to it },
-                    tr("Privacy", "Adatvédelem") to onPrivacy,
-                    onFeedback?.let { tr("Feedback", "Visszajelzés") to it },
-                    onExport?.let { tr("Export data", "Adatok exportálása") to it },
-                )
-                links.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { (label, action) ->
-                            Text(
-                                label, style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center, maxLines = 1,
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Brand.Sage).clickable(onClick = action).padding(vertical = 10.dp),
-                            )
+            Text(tr("SOUNDS", "HANGOK"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            Card {
+                Sounds.Kind.entries.forEach { kind ->
+                    var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Sounds.on(ctx, kind)) }
+                    SwitchRow(kind.title, kind.about, on) { on = it; Sounds.set(ctx, kind, it) }
+                }
+            }
+            Text(tr("SHORTCUTS", "GYORSELÉRÉS"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            Card {
+                WidgetButton(avatar, onAddWidget)
+                onAddTile?.let { add ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable(onClick = add).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Phone down, from the quick settings", "Telefon le, a gyorsbeállításokból"), style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("Swipe down, pick how long, and it starts", "Lehúzod, kiválasztod, meddig, és már indul is"), style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        Text(tr("Add", "Hozzáadás"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
                     }
                 }
             }
+        }
+        // The account and friends: signing in, the backup, what friends see, starting over.
+        else -> {
+            var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            AccountCard(onAccountChanged, onRestored, onStartOver = { confirmReset = true })
+            Text(tr("WHAT FRIENDS SEE", "MIT LÁTNAK A BARÁTAID"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            FriendsPrivacy()
             if (confirmReset) androidx.compose.material3.AlertDialog(
                 onDismissRequest = { confirmReset = false },
                 title = { Text(tr("Start over?", "Újrakezded?")) },
@@ -207,64 +188,75 @@ fun SettingsScreen(
         }
     }
 
+    val store = remember { app.tend.data.TendStore(ctx) }
+    androidx.compose.animation.AnimatedContent(
+        page,
+        transitionSpec = {
+            // In to a part from the right, back to the list from the left: no jumping in place.
+            val dir = if (targetState != null) 1 else -1
+            (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(260)) { it / 4 * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))) togetherWith
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
+        },
+        label = "settings",
+    ) { shown ->
     Column(
-        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(scroll).padding(horizontal = 24.dp),
+        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        val title = SETTINGS_PAGES.firstOrNull { it.first == shown }?.second ?: tr("Settings", "Beállítások")
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.l, bottom = 2.dp)) {
-            IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onDone)
+            IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), if (shown != null && openSection == null) ({ page = null }) else onDone)
             Spacer(Modifier.width(Space.m))
-            Text(tr("Settings", "Beállítások"), style = MaterialTheme.typography.headlineMedium)
+            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        PlusCard(plus, trialDaysLeft, plusPaid, onTestTrial) { onPlus(PlusFrom.SETTINGS) }
-        // What decides the picked apps right now, in one line; and a day off, one tap away.
-        var dayOff by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        NowLine(onDayOff = { dayOff = true })
-        if (dayOff) androidx.compose.material3.AlertDialog(
-            onDismissRequest = { dayOff = false },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { BreakRows(pausedUntil, strict) { onPause(it); dayOff = false } } },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { dayOff = false }) { Text(tr("Close", "Bezárás"), color = Brand.Moss) } },
-            containerColor = Brand.Card,
-        )
-        val store = remember { app.tend.data.TendStore(ctx) }
-        val level = when { strict -> tr("Strict", "Szigorú"); store.strictLevel == app.tend.core.StrictLevel.EASY -> tr("Easy", "Laza"); else -> tr("Balanced", "Kiegyensúlyozott") }
-        val evening = when (store.eveningMode) { app.tend.core.EveningMode.OFF -> tr("evening off", "este ki"); app.tend.core.EveningMode.SLOW -> tr("slower from %d:00", "%d:00-tól lassít").format(eveningFrom); app.tend.core.EveningMode.LOCK -> tr("closed at night", "éjjel zár") }
-        val summaries = mapOf(
-            "apps" to if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app"),
-            "minutes" to tr("${cfg.freeMinutes} min a day", "napi ${cfg.freeMinutes} perc") + " · " + level + " · " + evening,
-            "notes" to when (store.notesLevel) { app.tend.core.NotesLevel.QUIET -> tr("Quiet", "Csendes"); app.tend.core.NotesLevel.NORMAL -> tr("Normal", "Normál"); app.tend.core.NotesLevel.CHATTY -> tr("Chatty", "Beszédes") },
-            "account" to tr("Sign in, backup, theme, sounds", "Belépés, mentés, téma, hangok"),
-        )
-        // Opening a part scrolls it to the top; the one open before closes at once (no two animations fighting).
-        val rowY = remember { mutableMapOf<String, Float>() }
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        androidx.compose.runtime.LaunchedEffect(page) {
-            val key = page ?: return@LaunchedEffect
-            kotlinx.coroutines.delay(60)
-            rowY[key]?.let { y -> scroll.animateScrollTo((y - with(density) { 12.dp.toPx() }).toInt().coerceAtLeast(0)) }
-        }
-        SETTINGS_PAGES.forEach { (key, title, icon) ->
-            val open = page == key
-            Box(Modifier.onGloballyPositioned { rowY[key] = it.positionInParent().y }.surface(radius = 20.dp).padding(horizontal = 14.dp, vertical = 2.dp)) {
-                run {
-                    MenuRow(icon, if (key == "notes") tr("${avatar.displayName}'s notes", "${avatar.displayName} üzenetei") else title, summaries[key] ?: "", open) {
-                        page = if (open) null else key
+        if (shown != null) Section(shown)
+        else {
+            PlusCard(plus, trialDaysLeft, plusPaid, onTestTrial) { onPlus(PlusFrom.SETTINGS) }
+            // What decides the picked apps right now, in one line; and a day off, one tap away.
+            var dayOff by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            NowLine(onDayOff = { dayOff = true })
+            if (dayOff) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { dayOff = false },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { BreakRows(pausedUntil, strict) { onPause(it); dayOff = false } } },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { dayOff = false }) { Text(tr("Close", "Bezárás"), color = Brand.Moss) } },
+                containerColor = Brand.Card,
+            )
+            val level = when { strict -> tr("Strict", "Szigorú"); store.strictLevel == app.tend.core.StrictLevel.EASY -> tr("Easy", "Laza"); else -> tr("Balanced", "Kiegyensúlyozott") }
+            val summaries = mapOf(
+                "apps" to if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app"),
+                "minutes" to tr("${cfg.freeMinutes} min a day", "napi ${cfg.freeMinutes} perc") + " · " + level,
+                "notes" to when (store.notesLevel) { app.tend.core.NotesLevel.QUIET -> tr("Quiet", "Csendes"); app.tend.core.NotesLevel.NORMAL -> tr("Normal", "Normál"); app.tend.core.NotesLevel.CHATTY -> tr("Chatty", "Beszédes") },
+                "account" to if (app.tend.data.Account.user(ctx) != null) tr("Signed in · backup", "Belépve · mentés") else tr("Sign in, backup, friends", "Belépés, mentés, barátok"),
+                "app" to tr("Language, theme, sounds, widget", "Nyelv, téma, hangok, widget"),
+            )
+            Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(horizontal = 14.dp, vertical = 4.dp)) {
+                SETTINGS_PAGES.forEachIndexed { i, (key, title, icon) ->
+                    if (i > 0) Divider()
+                    MenuRow(icon, title, summaries[key] ?: "") { page = key }
+                }
+            }
+            // The small things, as plain rows: nothing to open.
+            Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(horizontal = 14.dp, vertical = 4.dp)) {
+                SwitchRow(tr("Share anonymous stats", "Névtelen statisztika"), tr("No names or apps", "Se név, se appok"), shareStats, onShareStats)
+                listOfNotNull(
+                    onRate?.let { tr("Rate tend", "Értékeld a tendet") to it },
+                    tr("Privacy", "Adatvédelem") to onPrivacy,
+                    onFeedback?.let { tr("Feedback", "Visszajelzés") to it },
+                    onExport?.let { tr("Export data", "Adatok exportálása") to it },
+                ).forEach { (label, action) ->
+                    Divider()
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tappable(onClick = action), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
                     }
                 }
             }
-            androidx.compose.animation.AnimatedVisibility(
-                open,
-                enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f)) +
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)),
-                exit = androidx.compose.animation.ExitTransition.None,
-            ) {
-                Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Section(key) }
-            }
+            // Testers only: the Play build doesn't show it.
+            val diagnostics = if (app.tend.BuildConfig.PLAY) "" else if (missCount == 0) tr(" · no blocking misses", " · nem maradt el Megállító") else tr(" · $missCount blocking misses", " · $missCount elmaradt Megállító")
+            Text("tend $version$diagnostics", style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
-        // Testers only: the Play build doesn't show it.
-        val diagnostics = if (app.tend.BuildConfig.PLAY) "" else if (missCount == 0) tr(" · no blocking misses", " · nem maradt el Megállító") else tr(" · $missCount blocking misses", " · $missCount elmaradt Megállító")
-        Text("tend $version$diagnostics", style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.padding(bottom = 24.dp))
+    }
     }
 }
 
@@ -272,13 +264,14 @@ private val SETTINGS_PAGES = listOf(
     Triple("apps", tr("Picked apps", "Kiválasztott appok"), "lock"),
     Triple("minutes", tr("Minutes, strictness, times", "Keret, szigor, időszakok"), "dial"),
     Triple("notes", tr("Bo's notes", "Bo üzenetei"), "bell"),
-    Triple("account", tr("Account & more", "Fiók és egyebek"), "person"),
+    Triple("account", tr("Account & friends", "Fiók és barátok"), "person"),
+    Triple("app", tr("Look & sound", "Megjelenés és hangok"), "sparkle"),
 )
 
-/** One row of the settings menu: an icon, the title, how it's set now, and an arrow (down while open). */
+/** One row of the settings menu: an icon, the title, how it's set now, and an arrow in. */
 @Composable
-private fun MenuRow(icon: String, title: String, summary: String, open: Boolean, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable(onClick = onClick).padding(vertical = 8.dp),
+private fun MenuRow(icon: String, title: String, summary: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().tappable(onClick = onClick).padding(vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Brand.Sage), contentAlignment = Alignment.Center) {
@@ -289,9 +282,7 @@ private fun MenuRow(icon: String, title: String, summary: String, open: Boolean,
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(summary, style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
-    // Pointing down while open.
-    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 90f else 0f, androidx.compose.animation.core.spring(stiffness = 500f), label = "chevron")
-    androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
+    androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(20.dp))
 }
 
 /** Any hour from 16:00 round to 3:00, one step at a time. */

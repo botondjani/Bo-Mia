@@ -38,4 +38,22 @@ object ScreenTime {
         // No events at all: no usage access (a phone in use always has some).
         if (seen) (total / 60_000).toInt() else null
     }.getOrNull()
+
+    /**
+     * Screen time by day from [from] to today: past days from the kept log, the rest (and any of the last
+     * week not kept yet) from Android, which are then kept. Empty without usage access.
+     */
+    fun days(context: Context, from: LocalDate): Map<LocalDate, Int> {
+        val store = app.tend.data.TendStore(context)
+        val kept = store.screenLog()
+        val today = LocalDate.now()
+        val fresh = mutableMapOf<LocalDate, Int>()
+        var d = maxOf(from, today.minusDays(7))
+        while (!d.isAfter(today)) {
+            if (d !in kept || d == today) minutes(context, d)?.let { fresh[d] = it }
+            d = d.plusDays(1)
+        }
+        store.logScreen(fresh.filterKeys { it < today })
+        return (kept + fresh).filterKeys { !it.isBefore(from) }
+    }
 }
