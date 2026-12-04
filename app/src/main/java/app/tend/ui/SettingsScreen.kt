@@ -119,13 +119,12 @@ fun SettingsScreen(
         when (key) {
         // The apps, in one list; what opening each does; the full picker opens below it.
         "apps" -> AppsCard(catalog, blocked, onToggleApp, strict)
-        // The day's minutes and the weekend, how strict, and the times of day: one page.
+        // The day's minutes, Strict mode and the night rest: one page.
         "minutes" -> {
             Card {
                 BudgetSteppers(cfg, onConfig)
             }
-            StrictCard(plus, strict, if (plus || strict) strictEndsAt else 0, onStrict, { onPlus(PlusFrom.STRICT) }, avatar.displayName)
-            PeriodsCard(catalog, blocked, strict, eveningFrom, onEvening, lockSchedules, onLockSchedule, onAccountChanged)
+            RulesCard(strict, strictEndsAt, onStrict, eveningFrom, onEvening, onAccountChanged)
         }
         "notes" -> NotesCard(avatar.displayName, reminderEnabled, onReminder, notesMorning, notesNudges, onNotes, weeklyLetter, onWeeklyLetter, onAccountChanged)
         // How it looks and sounds: language, theme, sounds, the widget and the quick-settings tile.
@@ -219,10 +218,9 @@ fun SettingsScreen(
                 confirmButton = { androidx.compose.material3.TextButton(onClick = { dayOff = false }) { Text(tr("Close", "Bezárás"), color = Brand.Moss) } },
                 containerColor = Brand.Card,
             )
-            val level = when { strict -> tr("Strict", "Szigorú"); store.strictLevel == app.tend.core.StrictLevel.EASY -> tr("Easy", "Laza"); else -> tr("Balanced", "Kiegyensúlyozott") }
             val summaries = mapOf(
                 "apps" to if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app"),
-                "minutes" to tr("${cfg.freeMinutes} min a day", "napi ${cfg.freeMinutes} perc") + " · " + level,
+                "minutes" to rulesLine(store),
                 "notes" to listOfNotNull(tr("invite", "meghívó").takeIf { store.notesMorning }, tr("minutes", "percek").takeIf { store.notesNudges }, tr("weekly", "heti").takeIf { store.weeklyLetter }).joinToString(", ").ifEmpty { tr("Only the plant you started", "Csak az indított növény") }.replaceFirstChar { it.uppercase() },
                 "account" to if (app.tend.data.Account.user(ctx) != null) tr("Signed in · backup", "Belépve · mentés") else tr("Sign in, backup, friends", "Belépés, mentés, barátok"),
                 "app" to tr("Language, theme, sounds, widget", "Nyelv, téma, hangok, widget"),
@@ -260,7 +258,7 @@ fun SettingsScreen(
 
 private val SETTINGS_PAGES = listOf(
     Triple("apps", tr("Picked apps", "Kiválasztott appok"), "lock"),
-    Triple("minutes", tr("Minutes, strictness, times", "Keret, szigor, időszakok"), "dial"),
+    Triple("minutes", tr("Rules", "Szabályok"), "dial"),
     Triple("notes", tr("Notifications", "Értesítések"), "bell"),
     Triple("account", tr("Account & friends", "Fiók és barátok"), "person"),
     Triple("app", tr("Look & sound", "Megjelenés és hangok"), "sparkle"),
@@ -283,6 +281,34 @@ private fun MenuRow(icon: String, title: String, summary: String, onClick: () ->
     androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(20.dp))
 }
 
+/** Strict mode and the night rest, each one switch, each said in a line. */
+@Composable
+private fun RulesCard(strict: Boolean, strictEndsAt: Long, onStrict: (Boolean) -> Unit, eveningFrom: Int, onEvening: (Int) -> Unit, onChanged: () -> Unit) = Card {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { app.tend.data.TendStore(ctx) }
+    SwitchRow(
+        tr("Strict mode", "Szigorú mód"),
+        tr("A 10-second wait instead of 5, no day off, the minutes only get fewer. Off only from the next day.", "5 helyett 10 mp várakozás, nincs szabadnap, a keret csak csökkenhet. Kikapcsolni csak másnaptól lehet."),
+        strict && strictEndsAt == 0L, onStrict,
+    )
+    if (strict && strictEndsAt > 0) Text(tr("Strict until midnight.", "Éjfélig szigorú."), style = MaterialTheme.typography.bodySmall, color = Brand.Warn)
+    Divider()
+    var night by remember { androidx.compose.runtime.mutableStateOf(store.eveningMode == app.tend.core.EveningMode.LOCK) }
+    SwitchRow(
+        tr("Night rest", "Éjszakai pihenő"),
+        tr("The picked apps are closed from ${eveningFrom}:00 until 7:00.", "A kiválasztott appok ${eveningFrom}:00-tól reggel 7-ig zárva."),
+        night,
+    ) { on ->
+        // Strict keeps a night rest on.
+        if (strict && night && !on) return@SwitchRow
+        store.eveningMode = if (on) app.tend.core.EveningMode.LOCK else app.tend.core.EveningMode.OFF; night = on; onChanged()
+    }
+    if (night) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Starts at", "Kezdete"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        EveningStepper(eveningFrom, onEvening)
+    }
+}
+
 /** Any hour from 16:00 round to 3:00, one step at a time. */
 @Composable
 private fun EveningStepper(hour: Int, onChange: (Int) -> Unit) {
@@ -294,17 +320,6 @@ private fun EveningStepper(hour: Int, onChange: (Int) -> Unit) {
         StepButton(true, tr("An hour later", "Egy órával később"), i < hours.lastIndex, diameter = 36.dp) { onChange(hours[i + 1]) }
     }
 }
-
-@Composable
-private fun HourStepper(label: String, hour: Int, modifier: Modifier, onChange: (Int) -> Unit) =
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Brand.Sage).padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        StepButton(false, tr("$label: an hour earlier", "$label: egy órával korábban"), diameter = 36.dp) { onChange((hour + 23) % 24) }
-        Text("%d:00".format(hour), style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-        StepButton(true, tr("$label: an hour later", "$label: egy órával később"), diameter = 36.dp) { onChange((hour + 1) % 24) }
-      }
-    }
 
 @Composable
 private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) =
@@ -547,12 +562,11 @@ private fun NowLine(onDayOff: () -> Unit) {
     val store = remember { app.tend.data.TendStore(ctx) }
     val lock = store.activeLock()
     val left = app.tend.core.Budget.remainingMinutes(store.config, store.today())
-    val level = when (store.effectiveStrict) { app.tend.core.StrictLevel.EASY -> tr("easy", "laza"); app.tend.core.StrictLevel.BALANCED -> tr("balanced", "kiegyensúlyozott"); app.tend.core.StrictLevel.STRICT -> tr("strict", "szigorú") }
     val parts = listOfNotNull(
         if (store.isPaused) tr("a day off", "szabadnap") else null,
         lock?.let { tr("${it.label} until %d:00".format(it.to), "${it.label} %d:00-ig".format(it.to)) },
         if (left <= 0) tr("today's minutes are gone", "a mai keret elfogyott") else tr("$left min left", "$left perc maradt"),
-        level,
+        tr("strict", "szigorú").takeIf { store.isStrict },
     )
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Card).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("NOW", "MOST"), style = MaterialTheme.typography.labelSmall, color = Brand.Moss)
@@ -563,47 +577,6 @@ private fun NowLine(onDayOff: () -> Unit) {
             modifier = Modifier.padding(start = 4.dp).minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(Brand.Sage).tappable(onClick = onDayOff).padding(horizontal = 10.dp, vertical = 6.dp),
         )
     }
-}
-
-/** How strict tend is: three levels, each said plainly; Strict comes with Plus. */
-@Composable
-private fun StrictCard(plus: Boolean, strict: Boolean, strictEndsAt: Long, onStrict: (Boolean) -> Unit, onPlus: () -> Unit, avatarName: String) = Card {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val store = remember { app.tend.data.TendStore(ctx) }
-    var chosen by remember { androidx.compose.runtime.mutableStateOf(if (strict) app.tend.core.StrictLevel.STRICT else store.effectiveStrict) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OptionCard(tr("Easy", "Laza"), tr("A 3 s wait (8 s in the evening). $avatarName peeks in after 20 minutes. Out of minutes: 5 more for coins, once a day.", "3 mp várakozás (este 8). $avatarName 20 perc után néz be. Ha elfogyott: 5 perc érméért, naponta egyszer."), chosen == app.tend.core.StrictLevel.EASY) {
-            if (strict && strictEndsAt == 0L) onStrict(false)
-            store.strictLevel = app.tend.core.StrictLevel.EASY; chosen = store.strictLevel
-        }
-        OptionCard(tr("Balanced", "Kiegyensúlyozott"), tr("A 5 s wait (10 s in the evening). $avatarName peeks in after 15 minutes. Out of minutes: 5 more for coins, once a day.", "5 mp várakozás (este 10). $avatarName 15 perc után néz be. Ha elfogyott: 5 perc érméért, naponta egyszer."), chosen == app.tend.core.StrictLevel.BALANCED) {
-            if (strict && strictEndsAt == 0L) onStrict(false)
-            store.strictLevel = app.tend.core.StrictLevel.BALANCED; chosen = store.strictLevel
-        }
-        OptionCard(tr("Strict", "Szigorú"), tr("A 10 s wait, no 5 minutes for coins, no day off; the minutes only get fewer; off only from the next day.", "10 mp várakozás, nincs 5 perc érméért, nincs Szabadnap; a keret csak csökkenhet; kikapcsolni csak másnaptól lehet."), chosen == app.tend.core.StrictLevel.STRICT, plusMark = !plus) {
-            if (!plus) onPlus()
-            else { if (!strict || strictEndsAt > 0) onStrict(true); store.strictLevel = app.tend.core.StrictLevel.STRICT; chosen = app.tend.core.StrictLevel.STRICT }
-        }
-        if (strict && strictEndsAt > 0) Text(
-            tr("Strict until midnight, then ${if (store.strictLevel == app.tend.core.StrictLevel.EASY) "Easy" else "Balanced"}.", "Éjfélig szigorú, utána ${if (store.strictLevel == app.tend.core.StrictLevel.EASY) "laza" else "kiegyensúlyozott"}."),
-            style = MaterialTheme.typography.bodySmall, color = Brand.Warn,
-        )
-    }
-}
-
-/** The weekend's extra hour: never, always, or offered when the minutes run out (Friday from 18:00 counts). */
-@Composable
-private fun WeekendRow(strict: Boolean) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val store = remember { app.tend.data.TendStore(ctx) }
-    var mode by remember { androidx.compose.runtime.mutableStateOf(store.weekendMode) }
-    Text(tr("Weekend", "Hétvége"), style = MaterialTheme.typography.bodyLarge)
-    Text(
-        if (strict) tr("Not in strict mode.", "Szigorú fokozatban nincs.") else tr("+${BudgetConfig.WEEKEND_PLUS} minutes on Saturday and Sunday (Friday from 18:00)", "+${BudgetConfig.WEEKEND_PLUS} perc szombaton és vasárnap (pénteken 18:00-tól)"),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    val modes = listOf(app.tend.core.WeekendMode.OFF, app.tend.core.WeekendMode.ALWAYS, app.tend.core.WeekendMode.ASK)
-    Choice(listOf(tr("Off", "Ki"), tr("Always", "Mindig"), tr("Ask me", "Kérdezzen")), modes.indexOf(mode)) { store.weekendMode = modes[it]; mode = modes[it] }
 }
 
 /** What Bo tells you, one switch each: one level for everyone, at most three a day, never at night. */
@@ -617,140 +590,6 @@ private fun NotesCard(
     SwitchRow(tr("Minutes running out", "Fogyó percek"), tr("When 10 minutes are left", "Amikor 10 perc maradt"), notesNudges) { onNotes("nudges", it) }
     SwitchRow(tr("Weekly overview", "Heti összesítés"), tr("On Sunday evening", "Vasárnap este"), weeklyLetter, onWeeklyLetter)
     Text(tr("Your plant growing and your friends' calls always come. At most three others a day, never at night.", "A növényed és a barátaid hívása mindig jön. Másból naponta legfeljebb három, éjjel soha."), style = MaterialTheme.typography.bodySmall)
-}
-
-/** The day as a bar, midnight to midnight: when the evening slows things down and when locks close them. */
-@Composable
-private fun DayBar(eveningFrom: Int, evening: app.tend.core.EveningMode, locks: List<app.tend.core.LockSchedule>) {
-    val today = java.time.LocalDate.now().dayOfWeek
-    val moss = Brand.Moss
-    val slow = Brand.Mint.copy(alpha = 0.55f)
-    val track = Brand.Sage
-    val muted = Brand.Muted
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(40.dp)) {
-        val barH = 14.dp.toPx()
-        val r = androidx.compose.ui.geometry.CornerRadius(barH / 2)
-        fun x(h: Int) = size.width * h / 24f
-        drawRoundRect(track, size = androidx.compose.ui.geometry.Size(size.width, barH), cornerRadius = r)
-        fun span(from: Int, to: Int, c: Color) {
-            if (from == to) return
-            if (from < to) drawRect(c, androidx.compose.ui.geometry.Offset(x(from), 0f), androidx.compose.ui.geometry.Size(x(to) - x(from), barH))
-            else { drawRect(c, androidx.compose.ui.geometry.Offset(x(from), 0f), androidx.compose.ui.geometry.Size(size.width - x(from), barH)); drawRect(c, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Size(x(to), barH)) }
-        }
-        if (evening != app.tend.core.EveningMode.OFF && eveningFrom >= 0) span(eveningFrom, 5, slow)
-        locks.filter { it.on && today in it.days }.forEach { span(it.from, it.to, moss) }
-        val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 11.sp.toPx(); color = muted.toArgb(); textAlign = android.graphics.Paint.Align.CENTER }
-        listOf(0, 6, 12, 18, 24).forEach { h ->
-            text.textAlign = when (h) { 0 -> android.graphics.Paint.Align.LEFT; 24 -> android.graphics.Paint.Align.RIGHT; else -> android.graphics.Paint.Align.CENTER }
-            drawContext.canvas.nativeCanvas.drawText("$h", x(h), size.height - 2.dp.toPx(), text)
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(slow)); Text(tr("slower", "lassít"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(moss)); Text(tr("closed (today)", "zárva (ma)"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-    }
-}
-
-/** Which days a lock runs on: seven chips, Monday first. */
-@Composable
-private fun DayChips(days: Set<java.time.DayOfWeek>, onChange: (Set<java.time.DayOfWeek>) -> Unit) =
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        java.time.DayOfWeek.entries.forEach { d ->
-            val on = d in days
-            Text(
-                d.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, app.tend.core.Lang.locale).replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                color = if (on) Brand.OnMoss else Brand.Moss,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Brand.Moss else Brand.Sage)
-                    .tappable { val next = if (on) days - d else days + d; if (next.isNotEmpty()) onChange(next) }.padding(vertical = 8.dp),
-            )
-        }
-    }
-
-/** Which picked apps a lock closes: all of them, or the ones chosen. */
-@Composable
-private fun LockApps(catalog: AppCatalog, blocked: Set<String>, apps: Set<String>, onChange: (Set<String>) -> Unit) =
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val all = apps.isEmpty()
-        Text(
-            tr("All picked apps", "Minden kiválasztott app"), style = MaterialTheme.typography.labelMedium,
-            color = if (all) Brand.OnMoss else Brand.Moss,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (all) Brand.Moss else Brand.Sage).tappable { onChange(emptySet()) }.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-        blocked.sortedBy { catalog.label(it).lowercase() }.forEach { pkg ->
-            val on = !all && pkg in apps
-            Text(
-                catalog.label(pkg), style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                color = if (on) Brand.OnMoss else Brand.Moss,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Brand.Moss else Brand.Sage)
-                    .tappable { val next = if (on) apps - pkg else apps + pkg; onChange(next) }.padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
-    }
-
-/** One lock: on or off, and its hours, days and apps while on. */
-@Composable
-private fun LockEditor(catalog: AppCatalog, blocked: Set<String>, lock: app.tend.core.LockSchedule, title: String, onLock: (app.tend.core.LockSchedule) -> Unit) {
-    val daysText = when (lock.days) {
-        app.tend.core.LockSchedule.ALL_DAYS -> tr("every day", "minden nap")
-        app.tend.core.LockSchedule.WEEKDAYS -> tr("weekdays", "hétköznap")
-        else -> tr("${lock.days.size} days a week", "heti ${lock.days.size} nap")
-    }
-    var editing by remember { androidx.compose.runtime.mutableStateOf(false) }
-    SwitchRow(title, "%d:00 – %d:00 · %s".format(lock.from, lock.to, daysText) + if (lock.apps.isNotEmpty()) tr(" · ${lock.apps.size} apps", " · ${lock.apps.size} app") else "", lock.on) { editing = it; onLock(lock.copy(on = it)) }
-    if (lock.on && editing) Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            HourStepper(tr("From", "Ettől"), lock.from, Modifier.weight(1f)) { onLock(lock.copy(from = it)) }
-            HourStepper(tr("To", "Eddig"), lock.to, Modifier.weight(1f)) { onLock(lock.copy(to = it)) }
-        }
-        DayChips(lock.days) { onLock(lock.copy(days = it)) }
-        LockApps(catalog, blocked, lock.apps) { onLock(lock.copy(apps = it)) }
-    }
-    // Change it: hours, days, apps.
-    if (lock.on) Text(if (editing) tr("Done", "Kész") else tr("Change", "Módosítás"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).tappable { editing = !editing }.padding(vertical = 4.dp))
-}
-
-/** Times of the day, in one place: the evening (off, slower, or closed) and work hours, over a bar showing today. */
-@Composable
-private fun PeriodsCard(
-    catalog: AppCatalog, blocked: Set<String>, strict: Boolean,
-    eveningFrom: Int, onEvening: (Int) -> Unit, lockSchedules: List<app.tend.core.LockSchedule>, onLockSchedule: (app.tend.core.LockSchedule) -> Unit, onChanged: () -> Unit,
-) = Card {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val store = remember { app.tend.data.TendStore(ctx) }
-    var evening by remember { androidx.compose.runtime.mutableStateOf(store.eveningMode) }
-    val bed = lockSchedules.first { it.id == "bed" }
-    val work = lockSchedules.first { it.id == "work" }
-    DayBar(eveningFrom, evening, lockSchedules)
-    Text(tr("EVENING", "ESTE"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(top = 6.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("Evening starts at", "Az este kezdete"), style = MaterialTheme.typography.bodyLarge)
-            Text(tr("Until 5:00", "5:00-ig tart"), style = MaterialTheme.typography.bodyMedium)
-        }
-        EveningStepper(eveningFrom, onEvening)
-    }
-    val modes = app.tend.core.EveningMode.entries
-    Choice(listOf(tr("Off", "Ki"), tr("Slower", "Lassít"), tr("Closed", "Zár")), modes.indexOf(evening)) {
-        if (strict && evening == app.tend.core.EveningMode.LOCK && modes[it] != app.tend.core.EveningMode.LOCK) return@Choice
-        store.eveningMode = modes[it]; evening = modes[it]; onChanged()
-    }
-    Text(
-        when (evening) {
-            app.tend.core.EveningMode.OFF -> tr("The evening is like any other time.", "Az este olyan, mint bármikor máskor.")
-            app.tend.core.EveningMode.SLOW -> tr("The pause waits 5 s longer and ${store.avatar.displayName} gets sleepy.", "A Megállító 5 mp-cel tovább vár, és ${store.avatar.displayName} elálmosodik.")
-            app.tend.core.EveningMode.LOCK -> tr("Slower from the evening, and closed at bedtime:", "Estétől lassít, lefekvéskor pedig zár:")
-        },
-        style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
-    )
-    if (evening == app.tend.core.EveningMode.LOCK) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        HourStepper(tr("Bedtime", "Lefekvés"), bed.from, Modifier.weight(1f)) { onLockSchedule(bed.copy(from = it)) }
-        HourStepper(tr("Until", "Eddig"), bed.to, Modifier.weight(1f)) { onLockSchedule(bed.copy(to = it)) }
-    }
-    Text(tr("WORK", "MUNKA"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(top = 6.dp))
-    LockEditor(catalog, blocked, work, tr("Work hours", "Munkaidő"), onLockSchedule)
-    Text(tr("A lock keeps the picked apps closed: only \"Not now\", something better, or once a day 5 minutes for ${app.tend.data.TendStore.LOCK_PASS_COINS} coins.", "A zár csukva tartja a kiválasztott appokat: csak „Most nem”, valami jobb, vagy naponta egyszer 5 perc ${app.tend.data.TendStore.LOCK_PASS_COINS} érméért."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }
 
 /** What friends see of you (never your screen time or apps). Kept here and sent to the server when there's an account. */

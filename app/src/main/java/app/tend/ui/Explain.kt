@@ -19,61 +19,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.verticalScroll
 import app.tend.core.Budget
-import app.tend.core.Coins
 import app.tend.core.BudgetConfig
 
-/** The rules in force today, as one line: "Balanced · 45 min a day · slower from 22:00". */
+/** The rules in force today, as one line: "45 min a day · night rest from 22:00 · Strict". */
 fun rulesLine(store: app.tend.data.TendStore): String = listOfNotNull(
-    if (store.isPaused) tr("Day off", "Szabadnap") else levelName(store),
-    tr("${store.config.freeMinutes} min a day", "napi ${store.config.freeMinutes} perc"),
-    when (store.eveningMode) {
-        app.tend.core.EveningMode.OFF -> null
-        app.tend.core.EveningMode.SLOW -> tr("slower from ${store.eveningFrom}:00", "${store.eveningFrom}:00-tól lassít")
-        app.tend.core.EveningMode.LOCK -> tr("closed from ${store.eveningFrom}:00", "${store.eveningFrom}:00-tól zár")
-    },
+    tr("Day off today", "Ma szabadnap").takeIf { store.isPaused },
+    tr("${store.config.freeMinutes} min a day", "napi ${store.config.freeMinutes} perc").takeIf { !store.isPaused },
+    tr("night rest from ${store.eveningFrom}:00", "${store.eveningFrom}:00-tól éjszakai pihenő").takeIf { store.eveningMode == app.tend.core.EveningMode.LOCK },
+    tr("Strict", "Szigorú").takeIf { store.isStrict },
 ).joinToString(" · ")
 
-private fun levelName(store: app.tend.data.TendStore) = when {
-    store.isStrict -> tr("Strict", "Szigorú")
-    store.strictLevel == app.tend.core.StrictLevel.EASY -> tr("Easy", "Laza")
-    else -> tr("Balanced", "Kiegyensúlyozott")
-}
-
 /**
- * How tend protects you today, plainly, one rule a line: the minutes, the pause before an app, the
- * evening and work-hours locks, Bo's peeks, how strict, and a day off. [onChange] opens the settings.
+ * How tend protects you today, plainly, one rule a line: the minutes, the pause before an app, the night
+ * rest, Bo's peeks, Strict mode, and a day off. [onChange] opens the settings.
  */
 @Composable
 fun MinutesDialog(cfg: BudgetConfig, canClose: Boolean = true, onDayOff: (() -> Unit)? = null, onChange: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val store = androidx.compose.runtime.remember { app.tend.data.TendStore(ctx) }
-    val level = if (store.isStrict) app.tend.core.StrictLevel.STRICT else store.strictLevel
-    val wait = app.tend.core.Budget.openDelaySeconds(level, 0)
-    val peek = app.tend.monitor.Peek.everyMs(level) / 60_000
+    val wait = app.tend.core.Budget.openDelaySeconds(store.effectiveStrict)
+    val peek = app.tend.monitor.Peek.everyMs(store.effectiveStrict) / 60_000
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("How tend protects you today", "Így véd ma a tend")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 if (store.isPaused) Rule("sun", tr("Day off", "Szabadnap"), tr("Today nothing is paused, locked or counted.", "Ma semmi nem állít meg, nem zár és nem számol."))
-                Rule("hourglass", tr("${cfg.freeMinutes} minutes a day", "Napi ${cfg.freeMinutes} perc"),
-                    if (canClose) tr("In the apps you picked. At 0 they stay closed until tomorrow. Putting the phone down grows your garden, not your minutes.", "A kiválasztott appokra. Nullánál holnapig zárva maradnak. A letett telefon a kertedet növeli, nem a perceidet.")
+                Rule("hourglass", tr("${app.tend.core.InsightsOf.hours(cfg.freeMinutes)} a day", "Napi ${app.tend.core.InsightsOf.hours(cfg.freeMinutes)}"),
+                    if (canClose) tr("For the apps you picked, together. At 0 they stay closed until tomorrow.", "A kiválasztott appokra, együtt. Nullánál holnapig zárva maradnak.")
                     else tr("At 0 you get a note, but tend can't close the apps without \"display over other apps\".", "Nullánál szólunk, de a „más appok fölött” engedély nélkül a tend nem tudja bezárni őket."))
-                Rule("dial", tr("A $wait-second pause", "$wait másodperc szünet"), tr("Before each picked app opens (${Budget.EVENING_EXTRA_SECONDS} s more in the evening). Often that's enough to put it down.", "Minden kiválasztott app megnyitása előtt (este ${Budget.EVENING_EXTRA_SECONDS} mp-cel több). Gyakran ennyi is elég, hogy letedd."))
-                when (store.eveningMode) {
-                    app.tend.core.EveningMode.OFF -> {}
-                    app.tend.core.EveningMode.SLOW -> Rule("moon", tr("Evening from ${store.eveningFrom}:00", "Este ${store.eveningFrom}:00-tól"), tr("A longer, sleepy pause until 5:00.", "Hosszabb, álmos Megállító hajnali 5-ig."))
-                    app.tend.core.EveningMode.LOCK -> Rule("moon", tr("Closed from ${store.eveningFrom}:00", "${store.eveningFrom}:00-tól zárva"), tr("The picked apps rest until morning.", "A kiválasztott appok reggelig pihennek."))
-                }
-                store.lockSchedules.filter { it.on }.forEach { l ->
-                    Rule("lock", l.label, tr("${l.from}:00–${l.to}:00: the picked apps are closed.", "${l.from}:00–${l.to}:00: a kiválasztott appok zárva."))
-                }
-                Rule("friends", tr("Bo peeks in", "Bo benéz"), tr("After $peek minutes in a row in a picked app: a small face at the edge, nothing to tap away.", "$peek perc egyhuzamban egy kiválasztott appban: egy kis arc a képernyő szélén, nem kell elkoppintani."))
-                Rule("star", levelName(store), when (level) {
-                    app.tend.core.StrictLevel.EASY -> tr("The gentlest: the shortest pause. Out of minutes: 5 more for ${Coins.BORROW} coins, once a day.", "A legszelídebb: a legrövidebb szünet. Ha elfogyott: 5 perc ${Coins.BORROW} érméért, naponta egyszer.")
-                    app.tend.core.StrictLevel.BALANCED -> tr("Out of minutes, if it can't wait: 5 more for ${Coins.BORROW} coins, once a day.", "Ha elfogyott és nem várhat: 5 perc ${Coins.BORROW} érméért, naponta egyszer.")
-                    app.tend.core.StrictLevel.STRICT -> tr("No way round: no extra minutes, no day off, apps can't be taken off the list.", "Kiskapuk nélkül: nincs plusz perc, nincs szabadnap, appot nem vehetsz le a listáról.")
-                })
+                Rule("dial", tr("A $wait-second pause", "$wait másodperc szünet"), tr("Before a picked app opens: then \"Not now\" or \"Open\". Often the pause is enough.", "Mielőtt egy kiválasztott app megnyílik: utána „Most nem” vagy „Megnyitás”. Gyakran ennyi is elég."))
+                if (store.eveningMode == app.tend.core.EveningMode.LOCK) Rule("moon", tr("Night rest from ${store.eveningFrom}:00", "Éjszakai pihenő ${store.eveningFrom}:00-tól"), tr("The picked apps are closed until 7:00.", "A kiválasztott appok reggel 7-ig zárva."))
+                Rule("friends", tr("Bo peeks in", "Bo benéz"), tr("After $peek minutes in a row in a picked app: a small face at the edge.", "$peek perc egyhuzamban egy kiválasztott appban: egy kis arc a képernyő szélén."))
+                if (store.isStrict) Rule("star", tr("Strict mode", "Szigorú mód"), tr("No day off, and the minutes only get fewer. Off only from the next day.", "Nincs szabadnap, és a keret csak csökkenhet. Kikapcsolni csak másnaptól lehet."))
+                Rule("flower", tr("Coins come from plants", "Az érme a növényekből jön"), tr("Put the phone down, and what grows pays. Minutes aren't for sale.", "Tedd le a telefont, és ami kinő, az fizet. Percet nem lehet venni."))
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Got it", "Értem"), color = Brand.Moss) } },

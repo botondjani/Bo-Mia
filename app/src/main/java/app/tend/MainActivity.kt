@@ -551,12 +551,7 @@ class MainActivity : ComponentActivity() {
                 onPause = { if (it == 0) store.resume() else if (store.isStrict) strictNo() else store.pause(it); refresh++ },
                 strict = store.isStrict,
                 strictEndsAt = store.strictEndsAt,
-                onStrict = { on ->
-                    val was = store.isStrict
-                    store.setStrict(on); refresh++
-                    // Strict off: a buddy hears of it.
-                    if (was && !on) lifecycleScope.launch { app.tend.data.Friends.buddyAlert(this@MainActivity, app.tend.data.Friends.STRICT_OFF) }
-                },
+                onStrict = { on -> store.setStrict(on); refresh++ },
                 plus = store.isPlus,
                 trialDaysLeft = store.trialDaysLeft.takeIf { store.plusTrialRunning },
                 plusPaid = store.plusPaid,

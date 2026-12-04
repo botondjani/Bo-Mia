@@ -287,17 +287,6 @@ class InterstitialActivity : ComponentActivity() {
             finish()
         })
         SecondaryButton(notNowLabel(), ::notNow)
-        // Once a day, when it really can't wait: five minutes now, paid in coins.
-        if (store.canBorrow) Text(
-            tr("I need 5 minutes now (${app.tend.core.Coins.BORROW} coins, once a day)", "Most kell 5 perc (${app.tend.core.Coins.BORROW} érme, naponta egyszer)"),
-            style = MaterialTheme.typography.labelLarge, color = Brand.Muted, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-                if (!store.borrow(pkgName)) return@clickable
-                decide("borrowed")
-                packageManager.getLaunchIntentForPackage(pkgName)?.let { startActivity(it) }
-                finish()
-            }.padding(vertical = 10.dp),
-        )
         }
     }
 

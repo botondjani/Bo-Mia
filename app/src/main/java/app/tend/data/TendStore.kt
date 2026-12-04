@@ -137,7 +137,7 @@ class TendStore(private val context: Context) {
 
     /** Once a day, not in strict mode: 5 minutes of [pkg] during a scheduled lock, for [LOCK_PASS_COINS] coins. */
     val lockPassLeft: Boolean
-        get() = !isStrict && prefs.getString("lock_pass_day", "") != LocalDate.now().toString() && coins >= LOCK_PASS_COINS
+        get() = false // no paid way into a lock
 
     fun takeLockPass(pkg: String): Boolean {
         if (!lockPassLeft) return false
@@ -274,7 +274,7 @@ class TendStore(private val context: Context) {
     /**
      * Learns your normal once from the phone's own usage stats: the picked apps' daily average in
      * the 14 days before tend. Without usage access (or with no data) it tries again next time; if
-     * it never works, the first week with tend becomes the normal (see [closeDayCoins]).
+     * it never works, the first week with tend becomes the normal.
      */
     fun learnNormal() {
         if (normalMinutes != null || blockedPackages.isEmpty()) return
@@ -305,17 +305,6 @@ class TendStore(private val context: Context) {
             .sortedByDescending { it.second }
     }
 
-    /** At day close: within the budget, and below your normal (or, without one, a first week's average). */
-    private fun closeDayCoins(d: DayState) {
-        if (d.date.toString() in pausedDays) return
-        val used = ((d.usedSeconds + 59) / 60).toInt()
-        val available = Budget.remainingMinutes(config, d) + used
-        // Plain writes here: refreshing the widgets would read today() again before the new day is saved.
-        val normal = normalMinutes ?: app.tend.core.Coins.normalFrom(lines("history.csv").filter { it.substringBefore(',') !in pausedDays }.mapNotNull { it.split(',').getOrNull(1)?.toIntOrNull() })
-            ?.also { prefs.edit().putInt("normal_min", it).apply() }
-        val earned = app.tend.core.Coins.atDayClose(used, available, normal)
-        if (earned > 0) addCoins(earned, "day", on = d.date, refreshWidgets = false)
-    }
 
     // ---- What friends see, and pranks ----
 
@@ -496,7 +485,6 @@ class TendStore(private val context: Context) {
         val stored = readDay()
         if (stored != null && stored.date == now) return stored
         val fresh = DayState(now)
-        stored?.let { d -> closeDayCoins(d) }
         flushHealth()
         stored?.let { d -> summary(d).let { Stats.log(context, "day_closed", mapOf("used_min" to it.usedMinutes, "unused_min" to it.unusedMinutes, "tasks" to it.tasksDone)); append("history.csv", "${it.date},${it.usedMinutes},${it.unusedMinutes},${it.tasksDone},${it.done.joinToString(";")}") } }
         writeDay(fresh) {
@@ -576,7 +564,7 @@ class TendStore(private val context: Context) {
 
     /** Out of minutes: today's one "5 minutes now" is still there, and there are coins for it. */
     val canBorrow: Boolean
-        get() = !isStrict && prefs.getString("borrow_on", "") != LocalDate.now().toString() && coins >= app.tend.core.Coins.BORROW
+        get() = false // coins are for the garden only: minutes aren't for sale
 
     /** Spends coins on five uncounted minutes in [pkg], once a day. */
     fun borrow(pkg: String): Boolean {
@@ -618,10 +606,10 @@ class TendStore(private val context: Context) {
 
     /** How strict tend is right now: Strict only with Plus (and while strict mode lasts), else the level chosen. */
     val effectiveStrict: app.tend.core.StrictLevel
-        get() = if (isStrict) app.tend.core.StrictLevel.STRICT else strictLevel.takeIf { it != app.tend.core.StrictLevel.STRICT } ?: app.tend.core.StrictLevel.BALANCED
+        get() = if (isStrict) app.tend.core.StrictLevel.STRICT else app.tend.core.StrictLevel.BALANCED
 
     /** Whether the evening makes the Megállító wait longer (the evening mode isn't off). */
-    val eveningSlows: Boolean get() = eveningMode != app.tend.core.EveningMode.OFF
+    val eveningSlows: Boolean get() = false // the evening no longer slows: the night rest closes, or nothing
 
     /** The minutes last chosen on the Megállító (5 or 15), for "your 15 minutes are up". */
     val lastPassMinutes: Int get() = prefs.getInt("pass_minutes", 0)
@@ -649,8 +637,9 @@ class TendStore(private val context: Context) {
      */
     val lockSchedules: List<LockSchedule>
         get() = listOf(
-            readLock("lock_bed", LockSchedule.BEDTIME).copy(on = eveningMode == app.tend.core.EveningMode.LOCK),
-            readLock("lock_work", LockSchedule.WORK),
+            // The night rest: from the evening's hour until 7:00. (Work hours are gone.)
+            readLock("lock_bed", LockSchedule.BEDTIME).copy(on = eveningMode == app.tend.core.EveningMode.LOCK, from = eveningFrom, to = 7),
+            readLock("lock_work", LockSchedule.WORK).copy(on = false),
         )
 
     fun setLockSchedule(s: LockSchedule) = edit {
@@ -717,7 +706,8 @@ class TendStore(private val context: Context) {
     val nextNotNowCoins: Int
         get() {
             val n = if (prefs.getString("not_now_day", "") == LocalDate.now().toString()) prefs.getInt("not_now_count", 0) else 0
-            return app.tend.core.Coins.forNotNows(n + 1) - app.tend.core.Coins.forNotNows(n)
+            @Suppress("UNUSED_VARIABLE") val unused = n
+            return 0
         }
 
     /** Answers to "What are you looking for?" and "Worth it?" — source of the weekly patterns. */
@@ -727,8 +717,7 @@ class TendStore(private val context: Context) {
             val today = LocalDate.now().toString()
             val n = if (prefs.getString("not_now_day", "") == today) prefs.getInt("not_now_count", 0) else 0
             edit { putString("not_now_day", today); putInt("not_now_count", n + 1) }
-            val delta = app.tend.core.Coins.forNotNows(n + 1) - app.tend.core.Coins.forNotNows(n)
-            if (delta > 0) addCoins(delta, "not_now")
+            // Coins come from plants only: a "Not now" is its own reward.
         }
         append("answers.csv", "${LocalDateTime.now()},$kind,$pkg,$answer,$sessionSeconds")
     }

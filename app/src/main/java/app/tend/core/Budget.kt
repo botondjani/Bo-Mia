@@ -49,20 +49,11 @@ object Budget {
     /** At zero, the picked apps stay closed until tomorrow. */
     fun isLocked(cfg: BudgetConfig, day: DayState): Boolean = remainingMinutes(cfg, day) <= 0
 
-    /**
-     * Wait before an open: the base for the first two in an hour, then a second more for each one
-     * after ([earlierThisHour]: opens in the last hour before this one), up to the most; in the
-     * evening at least the evening's.
-     */
-    /**
-     * The Megállító's wait before an app can be opened, by how strict tend is: Easy 3 s, Balanced 5 s,
-     * Strict 10 s; in the evening 5 s more. From the third open within an hour, a second more for each,
-     * up to 10, 12 or 20 s.
-     */
-    fun openDelaySeconds(level: StrictLevel, earlierThisHour: Int, evening: Boolean = false): Int {
-        val (base, cap) = when (level) { StrictLevel.EASY -> 3 to 10; StrictLevel.BALANCED -> 5 to 12; StrictLevel.STRICT -> 10 to 20 }
-        val start = base + if (evening) EVENING_EXTRA_SECONDS else 0
-        return minOf(start + (earlierThisHour - 1).coerceAtLeast(0), maxOf(cap, start))
+    /** The Megállító's wait before a picked app opens: 5 seconds, 10 in Strict mode. */
+    @Suppress("UNUSED_PARAMETER")
+    fun openDelaySeconds(level: StrictLevel, earlierThisHour: Int = 0, evening: Boolean = false): Int = when (level) {
+        // Fixed, so it's always clear: 5 seconds, 10 in Strict mode (3 only in the first gentle days).
+        StrictLevel.EASY -> 3; StrictLevel.BALANCED -> 5; StrictLevel.STRICT -> 10
     }
 
     /** What the evening adds to the Megállító's wait. */

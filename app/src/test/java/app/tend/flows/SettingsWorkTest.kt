@@ -15,23 +15,24 @@ class SettingsWorkTest {
     private val ctx = org.robolectric.RuntimeEnvironment.getApplication()
     private val s = TendStore(ctx)
 
-    @Test fun strictnessSetsTheWait() {
+    @Test fun strictModeSetsTheWait() {
+        // One switch: 5 seconds, or 10 in Strict mode (an old "Easy" is just the normal now).
         s.strictLevel = StrictLevel.EASY
-        assertEquals(3, Budget.openDelaySeconds(s.effectiveStrict, 1))
-        s.strictLevel = StrictLevel.BALANCED
-        assertEquals(5, Budget.openDelaySeconds(s.effectiveStrict, 1))
-        // Strict without Plus: Balanced.
-        s.strictLevel = StrictLevel.STRICT
-        if (!s.isPlus) assertEquals(StrictLevel.BALANCED, s.effectiveStrict)
+        assertEquals(5, Budget.openDelaySeconds(s.effectiveStrict))
+        s.setStrict(true)
+        assertEquals(10, Budget.openDelaySeconds(s.effectiveStrict))
     }
 
-    @Test fun eveningModeClosesOrSlows() {
+    @Test fun nightRestClosesFromItsHourUntilSeven() {
+        s.eveningFrom = 22
         s.eveningMode = EveningMode.LOCK
-        assertTrue(s.lockSchedules.first { it.id == "bed" }.on)
-        s.eveningMode = EveningMode.SLOW
-        assertFalse(s.lockSchedules.first { it.id == "bed" }.on); assertTrue(s.eveningSlows)
+        val bed = s.lockSchedules.first { it.id == "bed" }
+        assertTrue(bed.on); assertEquals(22, bed.from); assertEquals(7, bed.to)
         s.eveningMode = EveningMode.OFF
-        assertFalse(s.eveningSlows)
+        assertFalse(s.lockSchedules.first { it.id == "bed" }.on)
+        // Work hours are gone, whatever was saved.
+        s.setLockSchedule(LockSchedule.WORK.copy(on = true))
+        assertFalse(s.lockSchedules.first { it.id == "work" }.on)
     }
 
     @Test fun appModes() {
@@ -51,10 +52,11 @@ class SettingsWorkTest {
         assertTrue(s.notesMorning && s.notesNudges && s.reminderEnabled && s.weeklyLetter)
     }
 
-    @Test fun locksAndDayOff() {
+    @Test fun dayOffLiftsTheNightRest() {
         val h = java.time.LocalTime.now().hour
-        s.setLockSchedule(LockSchedule.WORK.copy(on = true, from = h, to = (h + 1) % 24, days = LockSchedule.ALL_DAYS, apps = setOf("a.b")))
-        assertNotNull(s.activeLock("a.b")); assertNull(s.activeLock("c.d"))
+        if (h in 3..6) return // the rest would start after it ends
+        s.eveningFrom = h; s.eveningMode = EveningMode.LOCK
+        assertNotNull(s.activeLock("a.b"))
         s.pause(1)
         assertNull(s.activeLock("a.b"))
     }
@@ -62,5 +64,10 @@ class SettingsWorkTest {
     @Test fun budget() {
         s.baseConfig = s.baseConfig.copy(freeMinutes = 30)
         assertEquals(30, s.config.freeMinutes)
+        // From half an hour to four hours.
+        s.baseConfig = s.baseConfig.copy(freeMinutes = 15)
+        assertEquals(30, s.config.freeMinutes)
+        s.baseConfig = s.baseConfig.copy(freeMinutes = 300)
+        assertEquals(240, s.config.freeMinutes)
     }
 }

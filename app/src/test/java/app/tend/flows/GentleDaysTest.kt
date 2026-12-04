@@ -14,8 +14,10 @@ class GentleDaysTest {
     @Test fun firstTwoDaysAreGentle() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         val s = TendStore(ctx)
-        // A lock that covers every hour, every day.
-        s.setLockSchedule(LockSchedule.WORK.copy(on = true, from = java.time.LocalTime.now().hour, to = (java.time.LocalTime.now().hour + 1) % 24, days = LockSchedule.ALL_DAYS))
+        // The night rest, starting this hour (it lasts until 7:00).
+        val h = java.time.LocalTime.now().hour
+        if (h in 3..6) return // the rest would start after it ends: nothing to check at this hour
+        s.eveningFrom = h; s.eveningMode = EveningMode.LOCK
         val day = 24 * 3_600_000L
         s.onboardedAt = System.currentTimeMillis()
         assertEquals(1, s.dayOfUse); assertTrue(s.gentleDays); assertNull(s.activeLock("x"))

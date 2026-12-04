@@ -246,7 +246,6 @@ fun HomeScreen(
         }
 
         // Bo asks one thing at a time in the first week: what the evening should do, who to invite, a stricter level.
-        ask?.let { a -> AskCard(avatar, a) { onAnswer(a, it) } }
 
         // What needs a look (a permission, a crash, the trial's end…): one directly, more under "To do (n)".
         val todo = mutableListOf<@Composable () -> Unit>()
@@ -300,123 +299,20 @@ fun HomeScreen(
             containerColor = Brand.Card,
         )
         if (weekendAsk) WeekendExtraDialog(onTake = { weekendAsk = false; onWeekendExtra() }, onDismiss = { weekendAsk = false })
+        // The phone may stop tend in the background: the fix, as a to-do like the rest.
+        if (batteryRisk) todo += {
+            Notice(
+                "alert", if (monitorSlept) tr("${avatar.displayName} fell asleep in the background", "${avatar.displayName} elaludt a háttérben") else tr("Keep ${avatar.displayName} awake", "Maradjon ébren: ${avatar.displayName}"),
+                tr("Your phone may stop tend in the background. Tap to allow it to run.", "A telefonod leállíthatja a tendet a háttérben. Koppints, és engedélyezd."), onKeepAwake,
+            )
+        }
         TodoList(todo)
-
-        if (monitorSlept && batteryRisk) Notice("alert", tr("${avatar.displayName} fell asleep in the background", "${avatar.displayName} elaludt a háttérben"), tr("Your phone paused tend for a while. Tap to keep ${avatar.displayName} awake.", "A telefonod egy időre leállította a tendet. Koppints, hogy ${avatar.displayName} ébren maradjon."), onKeepAwake)
-        val nextSteps = showNextSteps && (batteryRisk || !signedIn || (!nextStepsImportantOnly && (!widgetPlaced || notesOff)))
-        if (nextSteps) NextSteps(
-            avatar,
-            widget = !widgetPlaced && !nextStepsImportantOnly, onWidget = { if (!onAddWidget()) widgetGuide = true },
-            notes = notesOff && !nextStepsImportantOnly, onNotes = onAllowNotes,
-            battery = batteryRisk && !monitorSlept, onBattery = onKeepAwake,
-            account = !signedIn, onAccount = onOpenAccount,
-            onDismiss = onNextStepsDone,
-        )
-        if (askStats && !nextSteps) StatsAsk(onStats)
 
         if (main != "phone") PhoneDown()
 
         WeekGardenCard(garden, screenDays, appDays, onOpenGarden)
 
 
-    }
-}
-
-/** Once: may tend send anonymous counts? Both answers are one tap, and it can be changed in settings. */
-@Composable
-private fun StatsAsk(onStats: (Boolean) -> Unit) = Column(
-    Modifier.fillMaxWidth().surface().padding(horizontal = 16.dp, vertical = 14.dp),
-    verticalArrangement = Arrangement.spacedBy(6.dp),
-) {
-    Text(tr("Help make tend better?", "Segítesz jobbá tenni a tendet?"), style = MaterialTheme.typography.titleMedium)
-    Text(tr("Share anonymous counts, like which screens get used. Never your apps or name.", "Névtelen számok megosztása, például hogy mely képernyőket használják. Az appjaid és a neved soha."), style = MaterialTheme.typography.bodyMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-        Text(
-            tr("Sure", "Persze"), style = MaterialTheme.typography.labelLarge, color = Brand.OnMoss, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Brand.Moss).tappable { onStats(true) }.padding(vertical = 14.dp),
-        )
-        Text(
-            tr("No thanks", "Köszi, nem"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Brand.Sage).tappable { onStats(false) }.padding(vertical = 14.dp),
-        )
-    }
-}
-
-/**
- * A little after onboarding: what makes tend better from here, one card per step, swiped through.
- * Each card does its thing in one tap; the widget and the rest stay in settings.
- */
-@Composable
-private fun NextSteps(
-    avatar: Avatar,
-    widget: Boolean, onWidget: () -> Unit,
-    notes: Boolean, onNotes: () -> Unit,
-    battery: Boolean, onBattery: () -> Unit,
-    account: Boolean = false, onAccount: () -> Unit = {},
-    pause: Boolean = false, onPause: () -> Unit = {},
-    onDismiss: () -> Unit,
-) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    class Step(val icon: String, val title: String, val body: String, val cta: String, val action: () -> Unit)
-    val name = avatar.displayName
-    val steps = listOfNotNull(
-        // First, so the pause keeps working: one "Allow" in a system dialog.
-        if (battery) Step("sparkle", tr("Keep $name awake", "Maradjon ébren: $name"), tr("Keeps the pause working in the background.", "Így a Megállító a háttérben is működik."), tr("Allow", "Engedélyezem"), onBattery) else null,
-        if (widget) Step("sun", tr("Home screen widget", "Widget a kezdőképernyőre"), tr("$name at a glance, next to your apps.", "$name egy pillantásra, az appjaid mellett."), tr("Add", "Hozzáadás"), onWidget) else null,
-        if (notes) Step("moon", tr("Calm evenings", "Nyugodt esték"), tr("An evening recap, sleepy pauses at night and a Sunday letter.", "Esti összefoglaló, álmos Megállító éjjel és egy vasárnapi levél."), tr("Turn on", "Bekapcsolom"), onNotes) else null,
-        // Last: an account keeps everything safe and lets friends in (setup doesn't ask for one).
-        if (account) Step("friends", tr("Keep it all safe", "Tartsd biztonságban"), tr("A backup, and friends at your fire.", "Mentés, és barátok a tüzednél."), tr("Log in", "Belépés"), onAccount) else null,
-        // Then: a pause before the apps that pull hardest (only the minutes count until then).
-        if (pause) Step("sparkle", tr("A pause before an app", "Megállító egy app előtt"), tr("A few seconds before, say, Instagram opens.", "Pár másodperc, mielőtt mondjuk az Instagram megnyílik."), tr("Set up", "Beállítom"), onPause) else null,
-    )
-    val pager = androidx.compose.foundation.pager.rememberPagerState { steps.size }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (steps.size > 1) tr("NEXT STEPS · ${pager.currentPage + 1} OF ${steps.size}", "KÖVETKEZŐ LÉPÉSEK · ${pager.currentPage + 1} / ${steps.size}") else tr("NEXT STEP", "KÖVETKEZŐ LÉPÉS"),
-            style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f),
-        )
-        Text(
-            tr("Not now", "Most nem"), style = MaterialTheme.typography.labelLarge, color = Brand.Muted,
-            modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(10.dp)).tappable(onClick = onDismiss).padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-    // The next card peeks in from the right, so it's clear there's more to swipe.
-    androidx.compose.foundation.pager.HorizontalPager(
-        pager, Modifier.fillMaxWidth(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(end = if (steps.size > 1) 28.dp else 0.dp),
-        pageSpacing = 10.dp, verticalAlignment = Alignment.Top,
-    ) { i ->
-        val step = steps[i]
-        // One slim row: icon, two lines of text, and a small pill that does it. A soft mint wash
-        // and a hairline edge set it apart from the cards below.
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.Card, Brand.Mint.copy(alpha = 0.22f))))
-                .border(1.dp, Brand.Mint.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
-                .tappable(onClick = step.action)
-                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TendIcons.Badge(step.icon, 36.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(step.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(
-                    step.body, style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
-                    minLines = 2, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                step.cta, style = MaterialTheme.typography.labelMedium, color = Brand.OnMoss, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Moss).padding(horizontal = 12.dp, vertical = 7.dp),
-            )
-        }
-    }
-    if (steps.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        repeat(steps.size) { i ->
-            val on = i == pager.currentPage
-            Box(Modifier.padding(horizontal = 3.dp).size(if (on) 8.dp else 6.dp).clip(CircleShape).background(if (on) Brand.Moss else Brand.Mint.copy(alpha = 0.45f)))
-        }
     }
 }
 
@@ -734,47 +630,3 @@ sealed class Ask {
     data class Level(val to: app.tend.core.StrictLevel) : Ask()
 }
 
-/** One of Bo's first-week questions, with its answers as buttons. */
-@Composable
-private fun AskCard(avatar: Avatar, ask: Ask, onAnswer: (Int) -> Unit) = Column(
-    Modifier.fillMaxWidth().surface(radius = 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        CharacterView(avatar, app.tend.core.Mood.HAPPY, 48.dp, lightweight = true)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            when (ask) {
-                Ask.Evening -> tr("It's your first evening. What should the evenings do?", "Ez az első estéd. Mit csináljanak az esték?")
-                Ask.Invite -> tr("A good day! Who would you invite to the fire?", "Jó nap volt! Kit hívnál a tűzhöz?")
-                is Ask.Level -> tr("A week together. Ready for a little more?", "Egy hete vagyunk együtt. Jöhet egy kicsit több?")
-            },
-            style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
-        )
-    }
-    Text(
-        when (ask) {
-            Ask.Evening -> tr("Slower: a longer, sleepy pause. Closed: the apps rest until morning. You can change it any time.", "Lassít: hosszabb, álmos Megállító. Zár: az appok reggelig pihennek. Bármikor átállíthatod.")
-            Ask.Invite -> tr("Put your phones down together, at the fire.", "Tegyétek le együtt a telefont, a tűznél.")
-            is Ask.Level -> if (ask.to == app.tend.core.StrictLevel.STRICT) tr("Strict: a 10-second wait and no shortcuts. It's in Settings, if you'd like it.", "Szigorú: 10 mp várakozás, kiskapuk nélkül. A Beállításokban megtalálod, ha kéred.")
-                else tr("Balanced: a 5-second wait instead of 3, and ${avatar.displayName} peeks in a bit sooner.", "Kiegyensúlyozott: 3 helyett 5 mp várakozás, és ${avatar.displayName} kicsit hamarabb benéz.")
-        },
-        style = MaterialTheme.typography.bodyMedium, color = Brand.Muted,
-    )
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        when (ask) {
-            Ask.Evening -> {
-                ChipButton(tr("Slower", "Lassítson"), { onAnswer(1) })
-                ChipButton(tr("Closed", "Zárjon"), { onAnswer(2) }, filled = false)
-                ChipButton(tr("Nothing", "Semmi"), { onAnswer(0) }, filled = false)
-            }
-            Ask.Invite -> {
-                ChipButton(tr("Invite someone", "Meghívok valakit"), { onAnswer(1) })
-                ChipButton(tr("Not now", "Most nem"), { onAnswer(0) }, filled = false)
-            }
-            is Ask.Level -> {
-                ChipButton(if (ask.to == app.tend.core.StrictLevel.STRICT) tr("Have a look", "Megnézem") else tr("Yes, Balanced", "Igen, Kiegyensúlyozott"), { onAnswer(1) })
-                ChipButton(tr("Not now", "Most nem"), { onAnswer(0) }, filled = false)
-            }
-        }
-    }
-}

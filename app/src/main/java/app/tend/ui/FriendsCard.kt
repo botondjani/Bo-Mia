@@ -68,7 +68,6 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     var asking by remember { mutableStateOf<Pair<String, Friends.Friend>?>(null) }
     var removing by remember { mutableStateOf<Friends.Friend?>(null) }
     var blocking by remember { mutableStateOf<Friends.Friend?>(null) }
-    var buddyAbout by remember { mutableStateOf<Friends.Friend?>(null) }
     var visiting by remember { mutableStateOf<Friends.Friend?>(null) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     // Called to the fire in the last hour.
@@ -121,25 +120,10 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             Text(tr("TOGETHER", "EGYÜTT"), style = MaterialTheme.typography.labelSmall)
             Together("fire", tr("Call to the fire", "Hívás a tűzhöz"), tr("They get a note; put your phones down at the same time.", "Értesítést kap, és egyszerre teszitek le a telefont."))
             Together("flower", tr("Visit their garden", "Kertlátogatás"), tr("See what grew for them this week.", "Megnézed, mi nőtt nála a héten."))
-            Together("heart", tr("A buddy", "Pajtás"), tr("Hears from tend if you turn Strict off, or go over 3 times in a week.", "Szólunk neki, ha kikapcsolod a Szigorút, vagy egy héten 3-szor túllépsz."))
         }
         if (signedIn) {
             val list = friends.orEmpty()
             if (notes.isNotEmpty()) Card { notes.forEach { n -> NoteRow(n) } }
-            // Asked to be someone's buddy: yes or no, right here.
-            list.filter { it.buddyIn == "asked" }.forEach { f ->
-                Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        tr("${f.name} asks you to be their buddy: you'll hear from tend if they turn Strict off or go over their minutes 3 times in a week. Nothing else, and either of you can stop it any time.",
-                            "${f.name} a pajtásának kér: szólunk neked, ha kikapcsolja a Szigorút, vagy egy héten háromszor túllépi a keretét. Mást nem, és bármelyikőtök bármikor kiléphet."),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChipButton(tr("Yes", "Vállalom"), { scope.launch { if (Friends.buddyAnswer(context, f.id, true)) { note = tr("You're ${f.name}'s buddy now.", "Mostantól ${f.name} pajtása vagy."); reload() } } })
-                        ChipButton(tr("No", "Most nem"), { scope.launch { if (Friends.buddyAnswer(context, f.id, false)) reload() } }, filled = false)
-                    }
-                }
-            }
             Text(if (list.isEmpty()) tr("YOUR FRIENDS", "A BARÁTAID") else tr("YOUR FRIENDS · ${list.size}", "A BARÁTAID · ${list.size}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             if (list.isEmpty()) Text(
                 if (offline) tr("Can't reach the server right now.", "Most nem érjük el a szervert.") else tr("No friends yet. Invite someone: when they accept, they show up here.", "Még nincs barátod. Hívj meg valakit: ha elfogadja, itt jelenik meg."),
@@ -156,7 +140,6 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                             else { called = called - f.id; note = tr("Couldn't call ${f.name} right now (once an hour to each friend).", "Most nem sikerült hívni: ${f.name} (egy barátot óránként egyszer lehet).") }
                         }
                     },
-                    onBuddy = { buddyAbout = f },
                     onBlock = { blocking = f },
                 ) { removing = f }
             }
@@ -195,42 +178,6 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             containerColor = Brand.Card,
         )
     }
-    // A buddy: asking, taking it back, or ending it.
-    buddyAbout?.let { f ->
-        val mine = friends.orEmpty().count { it.buddyOut != null }
-        val max = Friends.buddiesMax(context)
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { buddyAbout = null },
-            icon = { Face(f.companion, 56) },
-            title = { Text(if (f.buddyOut == null && f.buddyIn == null) tr("Ask ${f.name} to be your buddy?", "Pajtásnak kéred: ${f.name}?") else tr("${f.name} and you", "${f.name} és te")) },
-            text = {
-                Text(
-                    when {
-                        f.buddyOut == "yes" -> tr("${f.name} is your buddy: they hear when you turn Strict off or go over your minutes 3 times in a week.", "${f.name} a pajtásod: szólunk neki, ha kikapcsolod a Szigorút, vagy egy héten háromszor túllépted a keretet.")
-                        f.buddyOut == "asked" -> tr("Asked. Waiting for ${f.name} to say yes.", "Elküldve. Várjuk, hogy ${f.name} igent mondjon.")
-                        f.buddyIn == "yes" -> tr("You're ${f.name}'s buddy.", "Te vagy ${f.name} pajtása.")
-                        mine >= max -> if (max == 1) tr("You have a buddy already. With Plus you can have three.", "Már van pajtásod. Plusszal három is lehet.") else tr("You have three buddies already.", "Már három pajtásod van.")
-                        else -> tr("If you agree, ${f.name} hears from tend when you turn Strict off or go over your minutes 3 times in a week. Nothing else: not your apps or minutes. Either of you can stop it any time.", "Ha elfogadja, ${f.name} értesítést kap, ha kikapcsolod a Szigorút, vagy egy héten háromszor túllépted a keretet. Mást nem: sem az appjaidat, sem a perceidet. Bármelyikőtök bármikor kiléphet.")
-                    },
-                )
-            },
-            confirmButton = {
-                val pact = f.buddyOut != null || f.buddyIn != null
-                when {
-                    pact -> androidx.compose.material3.TextButton(onClick = { buddyAbout = null; scope.launch { Friends.buddyLeave(context, f.id); reload() } }) {
-                        Text(if (f.buddyOut == "asked" && f.buddyIn == null) tr("Take it back", "Visszavonom") else tr("End it", "Kilépek"), color = Brand.Warn)
-                    }
-                    mine < max -> androidx.compose.material3.TextButton(onClick = {
-                        buddyAbout = null
-                        scope.launch { note = if (Friends.buddyAsk(context, f.id)) tr("Asked ${f.name}.", "Elküldve: ${f.name}.") else tr("Couldn't ask right now.", "Most nem sikerült elküldeni."); reload() }
-                    }) { Text(tr("Ask", "Kérem"), color = Brand.Moss) }
-                    else -> {}
-                }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { buddyAbout = null }) { Text(tr("Close", "Bezárás"), color = Brand.Muted) } },
-            containerColor = Brand.Card,
-        )
-    }
     removing?.let { f ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { removing = null },
@@ -259,7 +206,7 @@ private fun Together(icon: String, title: String, what: String) = Row(verticalAl
 
 /** A friend: their face, how they're doing, and the two things to do with them; the rest behind ⋮. */
 @Composable
-private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBuddy: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Column(
+private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Column(
     Modifier.fillMaxWidth().surface(radius = 20.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +219,6 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
             val line = listOfNotNull(
                 tr("Phone down now", "Most leteszi a telefont").takeIf { (f.focusUntil ?: 0) > now },
                 tr("$grown plants", "$grown növény"),
-                tr("Your buddy", "Pajtás").takeIf { f.buddyOut == "yes" || f.buddyIn == "yes" },
             ).joinToString(" · ")
             Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
@@ -282,7 +228,6 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
                 Text("\u22EE", style = MaterialTheme.typography.titleLarge, color = Brand.Muted)
             }
             androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = Brand.Card) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text(if (f.buddyOut != null || f.buddyIn == "yes") tr("Buddy", "Pajtás") else tr("Ask to be your buddy", "Pajtásnak kérem")) }, onClick = { more = false; onBuddy() })
                 androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Remove ${f.name}", "Eltávolítás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onRemove() })
                 androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Block ${f.name}", "Tiltás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onBlock() })
             }
