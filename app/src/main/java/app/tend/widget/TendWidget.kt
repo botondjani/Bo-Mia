@@ -62,7 +62,7 @@ object Widgets {
         val fresh = app.tend.data.Friends.unseen(context)
         // Evening (from the evening hour until 5:00): a dark card and a sleepy companion.
         // Cheap things only before the "has anything changed?" check: this runs on every store write.
-        val shown = listOf(store.avatar, mood, remaining, night, fresh?.id, java.time.LocalTime.now().hour).joinToString("|")
+        val shown = listOf(store.avatar, mood, remaining, night, fresh?.id, store.worn, java.time.LocalTime.now().hour).joinToString("|")
         if (!force && shown == lastShown) return
         lastShown = shown
 
@@ -76,7 +76,7 @@ object Widgets {
         val available = cfg.freeMinutes.coerceAtLeast(1)
 
         if (wide.isNotEmpty()) manager.updateAppWidget(wide, RemoteViews(context.packageName, R.layout.widget).apply {
-            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, mood, 160))
+            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, mood, 160, store.wornAccessories))
             setTextViewText(R.id.minutes, minutes)
             setProgressBar(R.id.progress, 100, (remaining * 100 / available).coerceIn(0, 100), false)
                 setTextViewText(
@@ -94,7 +94,7 @@ object Widgets {
         })
         if (face.isNotEmpty()) manager.updateAppWidget(face, RemoteViews(context.packageName, R.layout.widget_face).apply {
             // A friend did something: the companion lights up, and a badge says what.
-            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (fresh != null) app.tend.core.Mood.HAPPY else mood, 192))
+            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (fresh != null) app.tend.core.Mood.HAPPY else mood, 192, store.wornAccessories))
             setContentDescription(R.id.face, fresh?.let { it.kind.received(it.name) } ?: Moods.status(store.avatar.displayName, mood))
             setViewVisibility(R.id.badge, android.view.View.GONE)
             setOnClickPendingIntent(R.id.root, open)

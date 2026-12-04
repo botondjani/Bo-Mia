@@ -8,6 +8,7 @@ import app.tend.core.Answer
 import app.tend.core.DayState
 import app.tend.core.DaySummary
 import app.tend.core.LockSchedule
+import app.tend.core.slot
 import app.tend.core.TaskDef
 import app.tend.core.Tasks
 import app.tend.core.WorthIt
@@ -438,6 +439,50 @@ class TendStore(private val context: Context) {
         get() = enumPref("focus_species", app.tend.core.Species.DAISY).takeIf { it in seeds } ?: app.tend.core.Species.DAISY
         set(v) = edit { putString("focus_species", v.name) }
 
+    // ---- The shop: decorations and outfits ----
+
+    private inline fun <reified E : Enum<E>> enumSet(key: String): Set<E> =
+        prefs.getStringSet(key, emptySet())!!.mapNotNull { n -> runCatching { enumValueOf<E>(n) }.getOrNull() }.toSet()
+
+    /** Pays [price] for something sold on [forSale]; false when it isn't sold now or the coins aren't there. */
+    private fun pay(price: Int, forSale: Boolean, why: String): Boolean {
+        if (!forSale || coins < price) return false
+        addCoins(-price, why)
+        return true
+    }
+
+    /** Decorations bought for the garden. */
+    val decor: Set<app.tend.core.Decor> get() = enumSet("decor")
+
+    fun buyDecor(d: app.tend.core.Decor, today: LocalDate = LocalDate.now()): Boolean {
+        if (d in decor || !pay(d.price, d.forSale(today), "decor")) return false
+        edit { putStringSet("decor", decor.map { it.name }.toSet() + d.name) }
+        Stats.log(context, "decor_bought", mapOf("which" to d.name.lowercase()))
+        return true
+    }
+
+    /** Outfits bought for the companion, and the ones worn now (one per place). */
+    val outfits: Set<app.tend.core.Outfit> get() = enumSet("outfits_owned")
+    val worn: Set<app.tend.core.Outfit> get() = enumSet<app.tend.core.Outfit>("worn").filter { it in outfits }.toSet()
+    val wornAccessories: Set<app.tend.core.Accessory> get() = worn.map { it.accessory }.toSet()
+
+    /** Buys [o] and puts it on. */
+    fun buyOutfit(o: app.tend.core.Outfit, today: LocalDate = LocalDate.now()): Boolean {
+        if (o in outfits || !pay(o.price, o.forSale(today), "outfit")) return false
+        edit { putStringSet("outfits_owned", outfits.map { it.name }.toSet() + o.name) }
+        toggleWear(o)
+        Stats.log(context, "outfit_bought", mapOf("which" to o.name.lowercase()))
+        return true
+    }
+
+    /** Puts [o] on (whatever was in its place comes off), or takes it off. */
+    fun toggleWear(o: app.tend.core.Outfit) {
+        if (o !in outfits) return
+        val now = worn
+        val next = if (o in now) now - o else now.filter { it.accessory.slot != o.accessory.slot }.toSet() + o
+        edit { putStringSet("worn", next.map { it.name }.toSet()) }
+    }
+
     // ---- The garden ----
 
     /** Every plant so far, oldest first. */
@@ -458,8 +503,7 @@ class TendStore(private val context: Context) {
 
     /** Buys [s] (when it's for sale now and there are coins for it); false when it can't be bought. */
     fun buySeed(s: app.tend.core.Species, today: LocalDate = LocalDate.now()): Boolean {
-        if (s in seeds || !s.forSale(today) || coins < s.price) return false
-        addCoins(-s.price, "seed")
+        if (s in seeds || !pay(s.price, s.forSale(today), "seed")) return false
         edit { putStringSet("seeds", seeds.map { it.name }.toSet() + s.name) }
         Stats.log(context, "seed_bought", mapOf("species" to s.name.lowercase()))
         return true

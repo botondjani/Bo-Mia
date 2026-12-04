@@ -125,7 +125,7 @@ class InterstitialActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_FOCUS, false)) {
             decided = true
             onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = backToIt() })
-            val worn = emptySet<app.tend.core.Accessory>()
+            val worn = store.wornAccessories
             setContent {
                 TendTheme {
                     androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides worn) {
@@ -158,7 +158,7 @@ class InterstitialActivity : ComponentActivity() {
             chosen = store.lastPassMinutes,
             scheduled = scheduled,
         )
-        val worn = emptySet<app.tend.core.Accessory>()
+        val worn = store.wornAccessories
         setContent {
             TendTheme {
                 androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides worn) { view?.let { Sheet(pkg, it) } }

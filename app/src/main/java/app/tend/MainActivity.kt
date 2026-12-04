@@ -119,7 +119,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIntent(intent)
         setContent {
             TendTheme {
-                Box(Modifier.fillMaxSize().safeDrawingPadding()) { catalog?.let { Content(it) } }
+                // What the companion wears and what stands in the garden, everywhere they're drawn.
+                @Suppress("UNUSED_VARIABLE") val changed = refresh
+                androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides store.wornAccessories, app.tend.ui.LocalDecor provides store.decor) {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) { catalog?.let { Content(it) } }
+                }
             }
         }
     }
@@ -611,7 +615,14 @@ class MainActivity : ComponentActivity() {
 
             p == "GARDEN" -> app.tend.ui.GardenScreen(remember(refresh) { store.garden() }, store.coins, onShop = { screen = Screen.SHOP }) { screen = Screen.HOME }
 
-            p == "SHOP" -> app.tend.ui.SeedShopScreen(store.seeds, store.coins, onBuy = { sp -> store.buySeed(sp).also { if (it) { app.tend.ui.Sounds.coins(this); refresh++ } } }) { screen = Screen.GARDEN }
+            p == "SHOP" -> {
+                val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
+                app.tend.ui.ShopScreen(
+                    store.avatar, store.coins, store.seeds, store.decor, store.outfits, store.worn,
+                    onBuySeed = { bought(store.buySeed(it)) }, onBuyDecor = { bought(store.buyDecor(it)) }, onBuyOutfit = { bought(store.buyOutfit(it)) },
+                    onWear = { store.toggleWear(it); refresh++ },
+                ) { screen = Screen.GARDEN }
+            }
 
             else -> HomeScreen(
                 avatar = store.avatar,

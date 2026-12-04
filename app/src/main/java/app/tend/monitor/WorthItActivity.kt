@@ -51,7 +51,7 @@ class WorthItActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = dismiss()
         })
-        val worn = emptySet<app.tend.core.Accessory>()
+        val worn = store.wornAccessories
         setContent {
             TendTheme {
                 androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides worn) {

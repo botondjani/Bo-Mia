@@ -346,7 +346,7 @@ class MonitorService : Service() {
         // Every half hour of it, today's minutes in the apps so far (all of today, not just this stretch).
         val total = if (minutes >= 28 && (minutes + 2) / 30 != (minutes - 8) / 30) app.tend.core.Budget.usedMinutes(store.today()) else null
         peek.show(
-            store.avatar, emptySet(), minutes, label, total,
+            store.avatar, store.wornAccessories, minutes, label, total,
             onCome = {
                 peeksIgnored = 0
                 app.tend.data.Stats.log(this, "peek_come", mapOf("minutes" to minutes))

@@ -213,6 +213,105 @@ fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, 
     }
 }
 
+/** A decoration, standing on the ground at ([cx], [ground]); [u] is a garden cell's width. */
+fun DrawScope.drawDecor(d: app.tend.core.Decor, cx: Float, ground: Float, u: Float) {
+    val wood = Color(0xFFB98552); val woodDark = Color(0xFF8E6237); val stone = Color(0xFFB9BDB8); val stoneDark = Color(0xFF8F948E)
+    when (d) {
+        app.tend.core.Decor.FENCE -> {
+            drawRect(woodDark, Offset(cx - u * 0.45f, ground - u * 0.22f), Size(u * 0.9f, u * 0.04f))
+            drawRect(woodDark, Offset(cx - u * 0.45f, ground - u * 0.12f), Size(u * 0.9f, u * 0.04f))
+            for (k in 0..4) {
+                val x = cx - u * 0.42f + k * u * 0.2f
+                drawPath(Path().apply { moveTo(x, ground); lineTo(x, ground - u * 0.3f); lineTo(x + u * 0.04f, ground - u * 0.35f); lineTo(x + u * 0.08f, ground - u * 0.3f); lineTo(x + u * 0.08f, ground); close() }, Color(0xFFF3EEE2))
+            }
+        }
+        app.tend.core.Decor.WATERING_CAN -> {
+            val c = Color(0xFF6FA3C8)
+            drawRoundRect(c, Offset(cx - u * 0.13f, ground - u * 0.2f), Size(u * 0.26f, u * 0.2f), CornerRadius(u * 0.04f))
+            drawLine(c, Offset(cx + u * 0.12f, ground - u * 0.08f), Offset(cx + u * 0.27f, ground - u * 0.24f), u * 0.035f, StrokeCap.Round)
+            drawArc(c, 180f, 180f, false, Offset(cx - u * 0.1f, ground - u * 0.3f), Size(u * 0.2f, u * 0.2f), style = Stroke(u * 0.025f))
+        }
+        app.tend.core.Decor.BENCH -> {
+            drawRect(wood, Offset(cx - u * 0.38f, ground - u * 0.2f), Size(u * 0.76f, u * 0.05f))
+            drawRect(wood, Offset(cx - u * 0.38f, ground - u * 0.34f), Size(u * 0.76f, u * 0.05f))
+            for (x in listOf(-0.34f, 0.3f)) drawRect(woodDark, Offset(cx + u * x, ground - u * 0.34f), Size(u * 0.04f, u * 0.34f))
+        }
+        app.tend.core.Decor.LANTERN -> {
+            drawLine(Color(0xFF3E4A42), Offset(cx, ground), Offset(cx, ground - u * 0.5f), u * 0.025f)
+            drawCircle(Color(0xFFFFE08A).copy(alpha = 0.35f), u * 0.12f, Offset(cx, ground - u * 0.56f))
+            drawRoundRect(Color(0xFFFFE08A), Offset(cx - u * 0.06f, ground - u * 0.64f), Size(u * 0.12f, u * 0.14f), CornerRadius(u * 0.02f))
+            drawRect(Color(0xFF3E4A42), Offset(cx - u * 0.08f, ground - u * 0.67f), Size(u * 0.16f, u * 0.03f))
+        }
+        app.tend.core.Decor.BIRDHOUSE -> {
+            drawLine(woodDark, Offset(cx, ground), Offset(cx, ground - u * 0.35f), u * 0.04f)
+            drawRect(wood, Offset(cx - u * 0.1f, ground - u * 0.52f), Size(u * 0.2f, u * 0.18f))
+            drawPath(Path().apply { moveTo(cx - u * 0.14f, ground - u * 0.5f); lineTo(cx, ground - u * 0.64f); lineTo(cx + u * 0.14f, ground - u * 0.5f); close() }, Color(0xFFC0532E))
+            drawCircle(Color(0xFF4A3424), u * 0.035f, Offset(cx, ground - u * 0.44f))
+        }
+        app.tend.core.Decor.BIRDBATH -> {
+            drawRect(stoneDark, Offset(cx - u * 0.04f, ground - u * 0.25f), Size(u * 0.08f, u * 0.25f))
+            drawOval(stone, Offset(cx - u * 0.2f, ground - u * 0.32f), Size(u * 0.4f, u * 0.1f))
+            drawOval(Color(0xFF9CCBE3), Offset(cx - u * 0.15f, ground - u * 0.31f), Size(u * 0.3f, u * 0.06f))
+            drawCircle(Color(0xFF6E8C9E), u * 0.035f, Offset(cx + u * 0.1f, ground - u * 0.37f))
+        }
+        app.tend.core.Decor.GNOME -> {
+            drawOval(Color(0xFF4F7FBF), Offset(cx - u * 0.1f, ground - u * 0.2f), Size(u * 0.2f, u * 0.2f))
+            drawOval(Color.White, Offset(cx - u * 0.08f, ground - u * 0.25f), Size(u * 0.16f, u * 0.12f))
+            drawCircle(Color(0xFFF2C9A5), u * 0.05f, Offset(cx, ground - u * 0.27f))
+            drawPath(Path().apply { moveTo(cx - u * 0.08f, ground - u * 0.29f); lineTo(cx, ground - u * 0.5f); lineTo(cx + u * 0.08f, ground - u * 0.29f); close() }, Color(0xFFD94A3D))
+        }
+        app.tend.core.Decor.SCARECROW -> {
+            drawLine(woodDark, Offset(cx, ground), Offset(cx, ground - u * 0.62f), u * 0.04f)
+            drawLine(woodDark, Offset(cx - u * 0.22f, ground - u * 0.42f), Offset(cx + u * 0.22f, ground - u * 0.42f), u * 0.035f)
+            drawRect(Color(0xFF6C8DB5), Offset(cx - u * 0.12f, ground - u * 0.46f), Size(u * 0.24f, u * 0.2f))
+            drawCircle(Color(0xFFE8D29A), u * 0.07f, Offset(cx, ground - u * 0.55f))
+            drawRect(Color(0xFF8A6A3A), Offset(cx - u * 0.11f, ground - u * 0.64f), Size(u * 0.22f, u * 0.03f))
+            drawRect(Color(0xFF8A6A3A), Offset(cx - u * 0.06f, ground - u * 0.7f), Size(u * 0.12f, u * 0.07f))
+        }
+        app.tend.core.Decor.SNOWMAN -> {
+            drawCircle(Color.White, u * 0.13f, Offset(cx, ground - u * 0.13f)); drawCircle(Color(0xFFDCE4E8), u * 0.13f, Offset(cx, ground - u * 0.13f), style = Stroke(u * 0.008f))
+            drawCircle(Color.White, u * 0.09f, Offset(cx, ground - u * 0.33f)); drawCircle(Color(0xFFDCE4E8), u * 0.09f, Offset(cx, ground - u * 0.33f), style = Stroke(u * 0.008f))
+            drawCircle(Color(0xFF2B2522), u * 0.012f, Offset(cx - u * 0.03f, ground - u * 0.35f)); drawCircle(Color(0xFF2B2522), u * 0.012f, Offset(cx + u * 0.03f, ground - u * 0.35f))
+            drawPath(Path().apply { moveTo(cx, ground - u * 0.32f); lineTo(cx + u * 0.08f, ground - u * 0.31f); lineTo(cx, ground - u * 0.3f); close() }, Color(0xFFE9822E))
+            drawRect(Color(0xFFD94A3D), Offset(cx - u * 0.09f, ground - u * 0.26f), Size(u * 0.18f, u * 0.03f))
+        }
+        app.tend.core.Decor.JACK_O_LANTERN -> {
+            drawCircle(Color(0xFFFFB347).copy(alpha = 0.3f), u * 0.2f, Offset(cx, ground - u * 0.1f))
+            for (k in -1..1) drawOval(Color(0xFFE9822E), Offset(cx - u * 0.12f + k * u * 0.05f, ground - u * 0.2f), Size(u * 0.24f, u * 0.2f))
+            val face = Color(0xFFFFE27A)
+            drawPath(Path().apply { moveTo(cx - u * 0.08f, ground - u * 0.14f); lineTo(cx - u * 0.04f, ground - u * 0.16f); lineTo(cx - u * 0.05f, ground - u * 0.11f); close() }, face)
+            drawPath(Path().apply { moveTo(cx + u * 0.08f, ground - u * 0.14f); lineTo(cx + u * 0.04f, ground - u * 0.16f); lineTo(cx + u * 0.05f, ground - u * 0.11f); close() }, face)
+            drawArc(face, 10f, 160f, false, Offset(cx - u * 0.07f, ground - u * 0.11f), Size(u * 0.14f, u * 0.07f), style = Stroke(u * 0.02f))
+            drawLine(Stem, Offset(cx, ground - u * 0.2f), Offset(cx + u * 0.02f, ground - u * 0.25f), u * 0.025f, StrokeCap.Round)
+        }
+        app.tend.core.Decor.ADVENT_TREE -> {
+            drawRect(woodDark, Offset(cx - u * 0.03f, ground - u * 0.08f), Size(u * 0.06f, u * 0.08f))
+            for (k in 0..2) {
+                val w = u * (0.34f - k * 0.08f); val y = ground - u * (0.08f + k * 0.15f)
+                drawPath(Path().apply { moveTo(cx - w / 2, y); lineTo(cx, y - u * 0.22f); lineTo(cx + w / 2, y); close() }, Color(0xFF2F6B45))
+            }
+            listOf(-0.1f to 0.14f, 0.08f to 0.2f, -0.05f to 0.32f, 0.06f to 0.4f, 0.12f to 0.1f).forEachIndexed { i, (dx, dy) ->
+                val col = listOf(Color(0xFFFFD36B), Color(0xFFE85A4F), Color(0xFF8FD3AE))[i % 3]
+                drawCircle(col, u * 0.022f, Offset(cx + u * dx, ground - u * dy))
+            }
+            drawCircle(Color(0xFFFFD36B), u * 0.035f, Offset(cx, ground - u * 0.53f))
+        }
+        app.tend.core.Decor.FIREFLY_JAR -> {
+            drawRoundRect(Color(0xFFDDEFF0).copy(alpha = 0.8f), Offset(cx - u * 0.09f, ground - u * 0.26f), Size(u * 0.18f, u * 0.26f), CornerRadius(u * 0.04f))
+            drawRect(Color(0xFF8E6237), Offset(cx - u * 0.08f, ground - u * 0.3f), Size(u * 0.16f, u * 0.04f))
+            for ((dx, dy) in listOf(-0.03f to 0.08f, 0.04f to 0.14f, -0.02f to 0.19f)) {
+                drawCircle(Color(0xFFFFF0A0).copy(alpha = 0.5f), u * 0.03f, Offset(cx + u * dx, ground - u * dy)); drawCircle(Color(0xFFFFF6C8), u * 0.012f, Offset(cx + u * dx, ground - u * dy))
+            }
+        }
+    }
+}
+
+/** A decoration on its own, for the shop. */
+@Composable
+fun DecorIcon(d: app.tend.core.Decor, size: androidx.compose.ui.unit.Dp) = Canvas(Modifier.size(size).clip(CircleShape).background(Color(0xFFE3EFDC))) {
+    drawDecor(d, this.size.width / 2, this.size.height * 0.84f, this.size.width * 1.1f)
+}
+
 /** A seed's look on its own (in the shop and the picker): grown, of a good size, on a little mound. */
 @Composable
 fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size).clip(CircleShape).background(Color(0xFFE3EFDC))) {
@@ -238,19 +337,25 @@ const val GARDEN_COLUMNS = 5
 /** A row's height, in cells: room for the tallest sunflower under the bed above. */
 private const val ROW = 1.15f
 
+/** The strip along the front where the decorations stand, in cells. */
+private const val DECOR_ROW = 0.85f
+
+/** The garden's decorations, so every garden picture shows them without passing them through. */
+val LocalDecor = androidx.compose.runtime.compositionLocalOf<Set<app.tend.core.Decor>> { emptySet() }
+
 /**
  * The garden: [plants] in rows of [GARDEN_COLUMNS], oldest first, on the season's ground, with what
  * the season and any special time add (a light dusting of snow, autumn leaves, Advent's little lights).
  * [minRows] keeps a few empty beds in view; a tap on a plant calls [onTap].
  */
 @Composable
-fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDate = LocalDate.now(), minRows: Int = 2, onTap: ((Plant) -> Unit)? = null) {
+fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDate = LocalDate.now(), minRows: Int = 2, decor: Collection<app.tend.core.Decor> = LocalDecor.current, onTap: ((Plant) -> Unit)? = null) {
     val season = Season.of(date)
     val special = SpecialTime.on(date)
     val rows = maxOf(minRows, (plants.size + GARDEN_COLUMNS - 1) / GARDEN_COLUMNS)
     val (ground, stripe) = groundOf(season)
     Canvas(
-        modifier.fillMaxWidth().aspectRatio(GARDEN_COLUMNS / (rows * ROW + 0.35f)).clip(RoundedCornerShape(24.dp))
+        modifier.fillMaxWidth().aspectRatio(GARDEN_COLUMNS / (rows * ROW + 0.35f + if (decor.isEmpty()) 0f else DECOR_ROW)).clip(RoundedCornerShape(24.dp))
             .then(if (onTap != null) Modifier.pointerInput(plants) {
                 detectTapGestures { at ->
                     val cell = size.width / GARDEN_COLUMNS
@@ -286,6 +391,12 @@ fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDat
             drawOval(SoilDark, Offset(cx - cell * 0.26f, gy - cell * 0.02f), Size(cell * 0.52f, cell * 0.07f))
             if (season == Season.WINTER) drawOval(Color.White.copy(alpha = 0.7f), Offset(cx - cell * 0.28f, gy - cell * 0.075f), Size(cell * 0.4f, cell * 0.06f))
             plants.getOrNull(r * GARDEN_COLUMNS + c)?.let { p -> drawPlant(p.species, p.size, p.grown, cx, gy, cell) }
+        }
+        // The decorations along the front, evenly spaced.
+        if (decor.isNotEmpty()) {
+            val gy = size.height - cell * 0.12f
+            val shown = decor.sortedBy { it.ordinal }
+            shown.forEachIndexed { i, d -> drawDecor(d, (i + 0.5f) * size.width / shown.size, gy, cell.coerceAtMost(size.width / shown.size * 1.3f)) }
         }
         // A special time over it all.
         when (special) {
@@ -392,7 +503,7 @@ fun GardenScreen(plants: List<Plant>, coins: Int, onShop: () -> Unit, onBack: ()
                 }
             }
         }
-        PrimaryButton(tr("Seed shop", "Magbolt"), onShop, modifier = Modifier.fillMaxWidth())
+        PrimaryButton(tr("Shop", "Bolt"), onShop, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -409,11 +520,82 @@ fun SeasonLine(date: LocalDate) {
     }
 }
 
-/** The seed shop: every seed, what it costs, and when it's sold; the daisy is everyone's. */
+/** One thing for sale: what it looks like, its name, when it's sold, and the price or what it is to you. */
 @Composable
-fun SeedShopScreen(owned: Set<Species>, coins: Int, onBuy: (Species) -> Boolean, onBack: () -> Unit) {
+private fun ShopTile(
+    title: String, whenSold: String?, price: Int, coins: Int, owned: Boolean, forSale: Boolean, modifier: Modifier,
+    ownedLabel: String = tr("Yours", "Megvan"), onOwned: (() -> Unit)? = null, onBuy: () -> Unit, picture: @Composable () -> Unit,
+) = Column(
+    modifier.surface(radius = 20.dp).then(if (owned && onOwned != null) Modifier.tappable(onClick = onOwned) else Modifier).padding(12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    picture()
+    Text(title, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 1)
+    Text(whenSold ?: tr("All year", "Egész évben"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, maxLines = 1)
+    when {
+        owned -> Text(ownedLabel, style = MaterialTheme.typography.labelLarge, color = Brand.Moss, modifier = Modifier.padding(vertical = 6.dp))
+        !forSale -> Text(tr("Not now", "Most nem kapható"), style = MaterialTheme.typography.labelLarge, color = Brand.Muted, modifier = Modifier.padding(vertical = 6.dp))
+        else -> Row(
+            Modifier.clip(RoundedCornerShape(50)).background(if (coins >= price) Brand.Moss else Brand.Mint.copy(alpha = 0.4f))
+                .tappable(onClick = onBuy).padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoinIcon(14.dp)
+            Spacer(Modifier.width(5.dp))
+            Text("$price", style = MaterialTheme.typography.labelLarge, color = if (coins >= price) Color.White else Brand.Moss)
+        }
+    }
+}
+
+/** Tiles two to a row. */
+@Composable
+private fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    items.chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { tile(it, Modifier.weight(1f)) }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/**
+ * The shop, in four parts: seeds, things for the garden, things for the companion, and what's
+ * special right now (the season's, and a special time's, with how long it lasts).
+ */
+@Composable
+fun ShopScreen(
+    avatar: app.tend.core.Avatar, coins: Int,
+    seeds: Set<Species>, decor: Set<app.tend.core.Decor>, outfits: Set<app.tend.core.Outfit>, worn: Set<app.tend.core.Outfit>,
+    onBuySeed: (Species) -> Boolean, onBuyDecor: (app.tend.core.Decor) -> Boolean, onBuyOutfit: (app.tend.core.Outfit) -> Boolean, onWear: (app.tend.core.Outfit) -> Unit,
+    onBack: () -> Unit,
+) {
     val today = LocalDate.now()
+    var tab by rememberSaveable { mutableStateOf(if (SpecialTime.on(today) != null) 3 else 0) }
     var note by remember { mutableStateOf<String?>(null) }
+    fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
+    val season = app.tend.core.Season.of(today)
+    val special = SpecialTime.on(today)
+    @Composable fun OutfitTile(o: app.tend.core.Outfit, m: Modifier) =
+        ShopTile(
+            o.title, o.whenSold, o.price, coins, o in outfits, o.forSale(today), m,
+            ownedLabel = if (o in worn) tr("Wearing · take off", "Rajta · leveszem") else tr("Put on", "Felveszi"), onOwned = { onWear(o) },
+            onBuy = { buy(o.price, onBuyOutfit(o)) },
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalAccessories provides setOf(o.accessory)) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 72.dp, lightweight = true) }
+        }
+    // Any mix of seeds, decorations and outfits, as tiles in one grid.
+    @Composable fun Tile(item: Any, m: Modifier) = when (item) {
+        is Species -> ShopTile(item.title, item.whenSold, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }) { SpeciesIcon(item, 72.dp) }
+        is app.tend.core.Decor -> ShopTile(item.title, item.whenSold, item.price, coins, item in decor, item.forSale(today), m, ownedLabel = tr("In the garden", "A kertben"), onBuy = { buy(item.price, onBuyDecor(item)) }) { DecorIcon(item, 72.dp) }
+        is app.tend.core.Outfit -> OutfitTile(item, m)
+        else -> Unit
+    }
+    @Composable fun Items(list: List<Any>) = TileGrid(list) { item, m -> Tile(item, m) }
+    @Composable fun Seeds(list: List<Species>) = Items(list)
+    @Composable fun Decors(list: List<app.tend.core.Decor>) = Items(list)
+    @Composable fun Outfits(list: List<app.tend.core.Outfit>) = Items(list)
+    // Not owned and on sale now first; then the rest of the year's; owned last.
+    fun <T> sorted(list: List<T>, owned: (T) -> Boolean, sale: (T) -> Boolean) = list.sortedBy { if (owned(it)) 2 else if (sale(it)) 0 else 1 }
     Column(
         Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(Space.m),
@@ -421,44 +603,48 @@ fun SeedShopScreen(owned: Set<Species>, coins: Int, onBuy: (Species) -> Boolean,
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
             Spacer(Modifier.width(12.dp))
-            Text(tr("Seed shop", "Magbolt"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text(tr("Shop", "Bolt"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             CoinPill(coins)
         }
-        Text(tr("A coin for every minute your plants grow. A seed, once bought, is yours to plant any time.", "Minden perc, amíg a növényed nő, egy érmét ér. A megvett mag a tiéd, bármikor ültetheted."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
-        SpecialTime.on(today)?.let { s ->
-            Text("${s.title}: ${s.line}", style = MaterialTheme.typography.bodyMedium, color = Brand.Moss)
+        Text(tr("A coin for every minute your plants grow. What you buy is yours for good.", "Minden perc, amíg a növényed nő, egy érmét ér. Amit megveszel, örökre a tiéd."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(tr("Seeds", "Magok"), tr("Garden", "Kert"), avatar.displayName, tr("Special", "Különleges")).forEachIndexed { i, label ->
+                Text(
+                    label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), textAlign = TextAlign.Center, maxLines = 1,
+                    color = if (tab == i) Color.White else Brand.Moss,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Brand.Moss else Color.Transparent).tappable { tab = i; note = null }.padding(vertical = 8.dp),
+                )
+            }
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Coral) }
-        // Now on sale first, then the rest of the year's.
-        Species.entries.sortedBy { if (it in owned) 2 else if (it.forSale(today)) 0 else 1 }.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { s ->
-                    val mine = s in owned
-                    val sale = s.forSale(today)
-                    Column(
-                        Modifier.weight(1f).surface(radius = 20.dp).padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        SpeciesIcon(s, 72.dp)
-                        Text(s.title, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 1)
-                        Text(s.whenSold ?: tr("All year", "Egész évben"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, maxLines = 1)
-                        when {
-                            mine -> Text(tr("Yours", "Megvan"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, modifier = Modifier.padding(vertical = 6.dp))
-                            !sale -> Text(tr("Not now", "Most nem kapható"), style = MaterialTheme.typography.labelLarge, color = Brand.Muted, modifier = Modifier.padding(vertical = 6.dp))
-                            else -> Row(
-                                Modifier.clip(RoundedCornerShape(50)).background(if (coins >= s.price) Brand.Moss else Brand.Mint.copy(alpha = 0.4f))
-                                    .tappable { if (!onBuy(s)) note = tr("Not enough coins yet: ${s.price - coins} more.", "Még nincs elég érméd: hiányzik ${s.price - coins}.") else note = null }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CoinIcon(14.dp)
-                                Spacer(Modifier.width(5.dp))
-                                Text("${s.price}", style = MaterialTheme.typography.labelLarge, color = if (coins >= s.price) Color.White else Brand.Moss)
-                            }
-                        }
+        when (tab) {
+            0 -> Seeds(sorted(Species.entries, { it in seeds }, { it.forSale(today) }))
+            1 -> Decors(sorted(app.tend.core.Decor.entries, { it in decor }, { it.forSale(today) }))
+            2 -> {
+                // The companion as they are now, then what they can wear: tap one you have to put it on or take it off.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalAccessories provides worn.map { it.accessory }.toSet()) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 120.dp) }
+                }
+                Outfits(sorted(app.tend.core.Outfit.entries, { it in outfits }, { it.forSale(today) }))
+            }
+            else -> {
+                // What's only now: the special time (and how long it lasts), then the season's.
+                if (special != null) {
+                    Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(special.title, style = MaterialTheme.typography.titleLarge, color = Brand.Moss)
+                        Text(special.line, style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("${special.daysLeft(today)} more days", "Még ${special.daysLeft(today)} napig"), style = MaterialTheme.typography.labelLarge, color = Brand.Coral)
+                    }
+                    Items(Species.entries.filter { it.special == special } + app.tend.core.Decor.entries.filter { it.special == special } + app.tend.core.Outfit.entries.filter { it.special == special })
+                } else {
+                    val next = SpecialTime.entries.minByOrNull { st -> (1..366).first { st.on(today.plusDays(it.toLong())) } }
+                    next?.let { st ->
+                        val inDays = (1..366).first { st.on(today.plusDays(it.toLong())) }
+                        Text(tr("Next: ${st.title}, in $inDays days.", "Legközelebb: ${st.title}, $inDays nap múlva."), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                Text(tr("THIS SEASON: ${season.title.uppercase()}", "EZ AZ ÉVSZAK: ${season.title.uppercase()}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
+                Items(Species.entries.filter { it.season == season } + app.tend.core.Decor.entries.filter { it.season == season } + app.tend.core.Outfit.entries.filter { it.season == season })
             }
         }
     }

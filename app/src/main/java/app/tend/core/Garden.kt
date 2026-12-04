@@ -49,20 +49,14 @@ enum class Species(val title: String, val price: Int, val season: Season? = null
     ;
 
     /** Can be bought on [date]: always, in its season, or during its special time. */
-    fun forSale(date: LocalDate): Boolean = when {
-        special != null -> special.on(date)
-        season != null -> season == Season.of(date)
-        else -> true
-    }
+    fun forSale(date: LocalDate): Boolean = soldOn(date, season, special)
 
     /** "the tulip", "az eper": the name with its article, in lower case. */
     val the: String
         get() = title.lowercase().let { t -> tr("the $t", (if (t.first() in "aáeéiíoóöőuúüű") "az " else "a ") + t) }
 
-    /** When it's sold, in a few words ("In spring", "During Advent"); null when always. */
-    val whenSold: String?
-        get() = special?.let { tr("Only at ${it.title}", "Csak: ${it.title}") }
-            ?: season?.let { tr("In ${it.title.lowercase()}", "Évszak: ${it.title.lowercase()}") }
+    /** When it's sold, in a few words ("In spring", "Only at Advent"); null when always. */
+    val whenSold: String? get() = soldWhen(season, special)
 }
 
 /** One planted session: when it started, how long it ran, what grew, and whether it made it (or wilted). */

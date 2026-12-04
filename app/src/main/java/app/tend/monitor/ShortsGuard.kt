@@ -62,7 +62,7 @@ class ShortsGuard : AccessibilityService() {
             elevation = dp(8f).toFloat()
             setPadding(dp(8f), dp(6f), dp(16f), dp(6f))
             addView(ImageView(context).apply {
-                setImageBitmap(CharacterPainter.bitmap(store.avatar, Mood.HAPPY, dp(40f), emptySet<app.tend.core.Accessory>()))
+                setImageBitmap(CharacterPainter.bitmap(store.avatar, Mood.HAPPY, dp(40f), store.wornAccessories))
                 layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
             })
             addView(TextView(context).apply {
