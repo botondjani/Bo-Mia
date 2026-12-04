@@ -485,7 +485,6 @@ class MainActivity : ComponentActivity() {
                     cfg = store.baseConfig,
                     blocked = store.blockedPackages,
                     perms = permissionActions(),
-                    onAvatar = { store.avatar = it; refresh++ },
                     onConfig = { store.baseConfig = it; refresh++ },
                     onToggleApp = toggleApp,
                     signedIn = app.tend.data.Account.user(this) != null,
@@ -500,7 +499,6 @@ class MainActivity : ComponentActivity() {
                 avatar = store.avatar,
                 cfg = store.baseConfig,
                 blocked = store.blockedPackages,
-                onAvatar = { store.avatar = it; saveProfile(); refresh++ },
                 onAccountChanged = { saveProfile(); refresh++ },
                 onRestored = ::restartFresh,
                 onConfig = {

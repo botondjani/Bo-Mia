@@ -51,7 +51,6 @@ fun SettingsScreen(
     avatar: Avatar,
     cfg: BudgetConfig,
     blocked: Set<String>,
-    onAvatar: (Avatar) -> Unit,
     /** After signing in or out: save the profile, redraw. */
     onAccountChanged: () -> Unit = {},
     /** After a backup was restored: start the app again on the restored data. */
@@ -140,8 +139,6 @@ fun SettingsScreen(
         else -> {
             var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             AccountCard(onAccountChanged, onRestored, onStartOver = { confirmReset = true })
-            Text(tr("COMPANION", "TÁRS"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-            CompanionPicker(avatar, onAvatar, compact = true)
             Text(tr("WHAT FRIENDS SEE", "MIT LÁTNAK A BARÁTAID"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             FriendsPrivacy()
             Text(tr("SOUNDS", "HANGOK"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
@@ -236,7 +233,7 @@ fun SettingsScreen(
             "apps" to if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app"),
             "minutes" to tr("${cfg.freeMinutes} min a day", "napi ${cfg.freeMinutes} perc") + " · " + level + " · " + evening,
             "notes" to when (store.notesLevel) { app.tend.core.NotesLevel.QUIET -> tr("Quiet", "Csendes"); app.tend.core.NotesLevel.NORMAL -> tr("Normal", "Normál"); app.tend.core.NotesLevel.CHATTY -> tr("Chatty", "Beszédes") },
-            "account" to tr("Sign in, backup, ${avatar.displayName}, theme, sounds", "Belépés, mentés, ${avatar.displayName}, téma, hangok"),
+            "account" to tr("Sign in, backup, theme, sounds", "Belépés, mentés, téma, hangok"),
         )
         // Opening a part scrolls it to the top; the one open before closes at once (no two animations fighting).
         val rowY = remember { mutableMapOf<String, Float>() }

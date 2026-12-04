@@ -23,9 +23,8 @@ import java.time.LocalDateTime
 class TendStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("tend", Context.MODE_PRIVATE)
 
-    var avatar: Avatar
-        get() = Avatar.valueOf(prefs.getString("avatar", Avatar.BO.name)!!)
-        set(v) = edit { putString("avatar", v.name) }
+    /** Always Bo (Mia is gone; an old choice of her reads as Bo). */
+    val avatar: Avatar get() = Avatar.BO
 
     var onboarded: Boolean
         get() = prefs.getBoolean("onboarded", false)

@@ -29,13 +29,13 @@ class NewUserFlowTest {
         val perms = PermissionActions(Permissions(false, false), false, false, {}, {}, {})
         var finished = false
         rule.setContent { TendTheme {
-            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {}, {},
+            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {},
                 account = { AccountCard(onChanged = {}) }) { finished = true }
         } }
         save("n0")
-        rule.onNodeWithText("regisztráció nélkül", substring = true).performClick(); save("n1")
-        rule.onNodeWithText("Tovább, Bo jön velem").performClick(); save("n2")
-        rule.onNodeWithText("Értem").performClick(); save("n3")
+        // The account is optional: offered as a link, not a step.
+        rule.onNodeWithText("Van már fiókom").assertExists()
+        rule.onNodeWithText("Kezdjük").performClick(); save("n1")
         rule.onNodeWithText("Folytatom nélküle").performClick(); rule.waitForIdle(); save("n3b")
         rule.onNodeWithText("Folytatom így").performClick(); save("n4")
         rule.onNodeWithText("Tovább 1 appal").performClick(); save("n5")
@@ -46,10 +46,10 @@ class NewUserFlowTest {
         ThemeChoice.mode = "light"
         val perms = PermissionActions(Permissions(true, true), false, false, {}, {}, {})
         rule.setContent { TendTheme {
-            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {}, {}, signedIn = true) {}
+            Onboarding(AppCatalog(rule.activity), Avatar.BO, BudgetConfig(), setOf("x"), perms, {}, {}, signedIn = true) {}
         } }
-        rule.onNodeWithText("Tovább, Bo jön velem").performClick(); save("b1")
-        rule.onNodeWithText("Értem").performClick(); save("b2")
+        rule.onNodeWithText("Van már fiókom").assertDoesNotExist()
+        rule.onNodeWithText("Kezdjük").performClick(); save("b1")
         // All on already: Continue, not a bounce.
         rule.onNodeWithText("Tovább").performClick(); save("b3")
         rule.onNodeWithText("Tovább 1 appal").assertExists()
@@ -58,6 +58,6 @@ class NewUserFlowTest {
         // Still on the permissions page, and back again goes further back.
         rule.onNodeWithText("Két engedély kell", substring = true).assertExists()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; save("b6")
-        rule.onNodeWithText("Értem").assertExists()
+        rule.onNodeWithText("Kezdjük").assertExists()
     }
 }

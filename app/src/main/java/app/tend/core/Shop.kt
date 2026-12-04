@@ -11,8 +11,8 @@ internal fun soldOn(date: LocalDate, season: Season?, special: SpecialTime?): Bo
 
 /** When it's sold, in a few words ("In winter", "Only at Advent"); null when always. */
 internal fun soldWhen(season: Season?, special: SpecialTime?): String? =
-    special?.let { tr("Only at ${it.title}", "Csak: ${it.title}") }
-        ?: season?.let { tr("In ${it.title.lowercase()}", "Évszak: ${it.title.lowercase()}") }
+    special?.title
+        ?: season?.let { when (it) { Season.SPRING -> tr("In spring", "Tavasszal"); Season.SUMMER -> tr("In summer", "Nyáron"); Season.AUTUMN -> tr("In autumn", "Ősszel"); Season.WINTER -> tr("In winter", "Télen") } }
 
 /** Things for the garden, standing along its front edge once bought. */
 enum class Decor(val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null) {

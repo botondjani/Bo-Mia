@@ -205,9 +205,9 @@ fun HomeScreen(
                 var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(app.tend.core.Tasks.clampTimer(timerMinutes)) }
                 fun nudge(d: Int) { minutes = app.tend.core.Tasks.clampTimer(minutes + d); onTimerMinutes(minutes) }
                 Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr("Phone down, plant something", "Tedd le a telefont, ültess valamit"), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Text(
-                        tr("It grows while every app waits. Pick up the phone, and it wilts.", "Addig nő, amíg minden app vár. Ha felveszed a telefont, elhervad."),
+                        tr("Your plant grows while no app is open.", "A növényed addig nő, amíg nem nyitsz meg appot."),
                         style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                     SeedPicker(seeds, seed, onSeed, onOpenShop)
@@ -520,28 +520,25 @@ private fun FocusTimerContent(
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
 ) {
     Text(if (hello) tr("HERE WE GO!", "KEZDJÜK!") else tr("GROWING: ${species.title.uppercase()}", "NŐ: ${species.title.uppercase()}"), style = MaterialTheme.typography.labelSmall)
-    Box(contentAlignment = Alignment.Center) {
+    // The ring holds only what grows and the time left; everything else sits outside it.
+    Box(Modifier.size(272.dp), contentAlignment = Alignment.Center) {
         val total = task.target * 60f
-        // Wide enough that the companion and the time sit inside the ring with room to spare.
-        androidx.compose.foundation.Canvas(Modifier.size(300.dp)) {
-            val w = 14.dp.toPx()
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val w = 12.dp.toPx()
             val inset = w / 2
             val arc = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
             val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
             val style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            // A soft disc inside the ring, so the plant stands on something.
+            drawCircle(Brand.Card, size.minDimension / 2 - w)
             drawArc(Brand.Mint.copy(alpha = 0.3f), 0f, 360f, false, topLeft, arc, style = style)
             drawArc(Brand.Moss, -90f, 360f * (1f - secondsLeft / total) * appear.coerceIn(0f, 1f), false, topLeft, arc, style = style)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.graphicsLayer {
-                val pop = 0.6f + 0.4f * appear
-                scaleX = pop; scaleY = pop
-            }) {
-                // The plant growing in the middle, the companion watching it, the phone asleep on its face.
-                GrowingPlant(species, task.target, (1f - secondsLeft / total).coerceIn(0f, 1f), Modifier.size(150.dp))
-                Box(Modifier.align(Alignment.BottomStart).offset(x = (-62).dp)) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 72.dp) }
-                FaceDownPhone(Modifier.align(Alignment.BottomEnd).offset(x = 74.dp, y = 2.dp))
-            }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer {
+            val pop = 0.6f + 0.4f * appear
+            scaleX = pop; scaleY = pop
+        }) {
+            GrowingPlant(species, task.target, (1f - secondsLeft / total).coerceIn(0f, 1f), Modifier.size(150.dp))
             // Said in whole minutes: a screen reader doesn't need every second.
             val minutesLeft = ((secondsLeft + 59) / 60).toInt()
             Text(
@@ -550,8 +547,13 @@ private fun FocusTimerContent(
             )
         }
     }
+    // Under the ring: Bo, keeping the phone company while it sleeps face down.
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        CharacterView(avatar, app.tend.core.Mood.HAPPY, 64.dp)
+        FaceDownPhone()
+    }
     Text(
-        tr("Every app waits until it's grown: +${task.target} coins. Open one, and ${species.the} wilts.", "Minden app megvárja, míg kinő: +${task.target} érme. Ha megnyitsz egyet, ${species.the} elhervad."),
+        tr("Open an app, and ${species.the} wilts. Grown: +${task.target} coins.", "Ha megnyitsz egy appot, ${species.the} elhervad. Ha kinő: +${task.target} érme."),
         style = MaterialTheme.typography.bodyMedium,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )

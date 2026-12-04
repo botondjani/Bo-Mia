@@ -178,7 +178,7 @@ private fun RiveCharacter(rig: ByteArray, avatar: Avatar, mood: Float, accessori
             // A rig missing an input must not crash the app; it just won't react to it.
             val rive = v as? RiveAnimationView ?: return@AndroidView
             runCatching { rive.setNumberState(RiveRig.STATE_MACHINE, RiveRig.INPUT_MOOD, mood) }
-            runCatching { rive.setBooleanState(RiveRig.STATE_MACHINE, RiveRig.INPUT_MIA, avatar == Avatar.MIA) }
+            runCatching { rive.setBooleanState(RiveRig.STATE_MACHINE, RiveRig.INPUT_MIA, false) }
             val shown = app.tend.core.Accessories.shown(accessories)
             for (a in Accessory.entries) runCatching { rive.setBooleanState(RiveRig.STATE_MACHINE, RiveRig.inputOf(a), a in shown) }
             runCatching { rive.setBooleanState(RiveRig.STATE_MACHINE, RiveRig.INPUT_SCIENTIST, scientist) }

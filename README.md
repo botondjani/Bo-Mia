@@ -1,6 +1,6 @@
 # tend
 
-*Take care of you. Offline.* A screen-time companion for Android: you get a small free budget each day and earn the rest by doing real things. Bo or Mia, a small blob character, reflects how your day is going.
+*Take care of you. Offline.* A screen-time companion for Android: you get a small free budget each day and earn the rest by doing real things. Bo, a small blob character, reflects how your day is going.
 
 This is the MVP skeleton described in the concept doc. Native Android, English only, distributed as a side-loaded APK.
 

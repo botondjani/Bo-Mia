@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,14 +97,18 @@ class PermissionActions(
 /** Where Android's restricted-settings lock stands: none, locked, or refused once (the unlock option now shows). */
 enum class PermissionLock { NONE, LOCKED, TRIPPED }
 
-// Short on purpose: the town is asked later in the camp, and an account is offered on home (or right here, for those who have one).
 private const val STEP_MS = 650L
 
 /** How big the companion is at the top of setup (the same on every page). */
-private val COMPANION_SIZE = 130.dp
+private val COMPANION_SIZE = 104.dp
 
-private enum class Step { SIGN_IN, WELCOME, INTRO, PERMS, APPS, MINUTES }
+private enum class Step { WELCOME, PERMS, APPS, MINUTES }
 
+/**
+ * Setup, only what's needed: what tend is (and the language), the two switches, the apps, the minutes.
+ * An account is optional: "I have an account" on the first page, for those coming back.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun Onboarding(
     catalog: AppCatalog,
@@ -110,15 +116,13 @@ fun Onboarding(
     cfg: BudgetConfig,
     blocked: Set<String>,
     perms: PermissionActions,
-    onAvatar: (Avatar) -> Unit,
     onConfig: (BudgetConfig) -> Unit,
     onToggleApp: (String) -> Unit,
     signedIn: Boolean = false,
     account: @Composable (onDone: () -> Unit) -> Unit = {},
     onFinish: () -> Unit,
 ) {
-    // Already signed in (back after a restart, say): straight past the sign-in page.
-    var stepIndex by rememberSaveable { mutableIntStateOf(if (signedIn) Step.WELCOME.ordinal else 0) }
+    var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     val step = Step.entries[stepIndex]
     // A second tap on "Continue" while the page slides in lands on the next page's button: steps move at most
     // once per transition, so none is skipped.
@@ -135,26 +139,18 @@ fun Onboarding(
 
     Column(Modifier.fillMaxSize().background(Brand.Sage)) {
         Progress(stepIndex + 1, Step.entries.size + 1) { if (stepIndex > 0) { movedAt = android.os.SystemClock.uptimeMillis(); stepIndex-- } }
-        // Once picked, the companion stays put at the top, big, while only what's under them changes. Not
-        // before (no Bo or Mia until one is chosen).
-        androidx.compose.animation.AnimatedVisibility(
-            step != Step.SIGN_IN && step != Step.WELCOME,
-            enter = androidx.compose.animation.expandVertically(tween(420)) + androidx.compose.animation.fadeIn(tween(420)),
-            exit = androidx.compose.animation.shrinkVertically(tween(380)) + androidx.compose.animation.fadeOut(tween(260)),
-        ) {
-            Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                BobbingCharacter(avatar, Mood.HAPPY, COMPANION_SIZE)
-                // The speech bubble's point, up towards them: it stays, the bubble under it changes.
-                androidx.compose.foundation.Canvas(Modifier.size(18.dp, 9.dp)) {
-                    drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); close() }, Brand.Card)
-                }
+        // Bo stays put at the top while only what's under him changes.
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            BobbingCharacter(avatar, Mood.HAPPY, COMPANION_SIZE)
+            // The speech bubble's point, up towards him: it stays, the bubble under it changes.
+            androidx.compose.foundation.Canvas(Modifier.size(18.dp, 9.dp)) {
+                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); close() }, Brand.Card)
             }
         }
         AnimatedContent(
             targetState = step,
             transitionSpec = {
-                // Under the companion, the page slides all the way across: the old one out to the side, the new one in
-                // from the other, together, with a soft ease (and a touch of fade at the far ends).
+                // Under Bo, the page slides across: the old one out to the side, the new one in from the other.
                 val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
                 val ease = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
                 (slideInHorizontally(tween(480, easing = ease)) { it * dir } + androidx.compose.animation.fadeIn(tween(480, easing = ease), initialAlpha = 0.3f)) togetherWith
@@ -164,43 +160,22 @@ fun Onboarding(
             label = "onboarding",
         ) { s ->
             when (s) {
-                // The chosen companion says hello, big: what tend is, in a sentence.
-                // Hello, and how it works, on one page: who they are, then three lines, nothing to set.
-                Step.INTRO -> StepPage(cta = tr("Got it", "Értem"), onCta = next, scroll = false) {
-                    Says(avatar, tr("Hi, I'm ${avatar.displayName}!", "Szia, ${avatar.displayName} vagyok!"), tr("I'll help you scroll less. Here's how:", "Segítek kevesebbet görgetni. Így működik:"), figure = 0.dp)
-                    Point("sparkle", tr("You pick the apps that take your time.", "Kiválasztod az appokat, amik elviszik az idődet."))
-                    Point("sun", tr("A few minutes a day come free. When they're gone, those apps close.", "Naponta egy kevés idő ingyen jár rájuk. Ha elfogy, bezárnak."))
-                    Point("heart", tr("Put the phone down with me, and you win minutes back.", "Tedd le velem a telefont, és perceket nyersz vissza."))
-                }
-
-                // The very first page: sign in (an old camp comes back by itself) or start without an account.
-                Step.SIGN_IN -> Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Title(tr("Welcome to tend", "Üdv a tendben"), tr("Less scrolling, more of your day. An account is optional.", "Kevesebb görgetés, több a napodból. Fiók nem kötelező."))
-                        // Google or an e-mail code; with a backup on this account, the old camp is restored and setup ends there.
-                        account { next() }
-                        LanguagePicker()
+                // Hello, and how it works, in three lines; the language; an account only for those who have one.
+                Step.WELCOME -> StepPage(cta = tr("Let's start", "Kezdjük"), onCta = next) {
+                    var signIn by rememberSaveable { mutableStateOf(false) }
+                    Says(avatar, tr("Hi, I'm ${avatar.displayName}!", "Szia, ${avatar.displayName} vagyok!"), tr("I'll help you scroll less.", "Segítek kevesebbet görgetni."), figure = 0.dp)
+                    Point("sparkle", tr("Pick the apps that take your time.", "Kiválasztod az appokat, amik elviszik az idődet."))
+                    Point("sun", tr("They get a few minutes a day. Then they rest until tomorrow.", "Naponta pár percet kapnak, utána holnapig pihennek."))
+                    Point("heart", tr("Put the phone down, and a plant grows. Every minute is a coin.", "Tedd le a telefont, és nő egy növény. Minden perc egy érme."))
+                    LanguagePicker(Modifier.padding(top = 4.dp))
+                    if (!signedIn) LinkText(tr("I have an account", "Van már fiókom"), { signIn = true })
+                    if (signIn) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { signIn = false }, containerColor = Brand.Sage) {
+                        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(tr("Welcome back", "Üdv újra"), style = MaterialTheme.typography.headlineSmall)
+                            Text(tr("Sign in, and your garden comes back if there's a backup.", "Lépj be, és ha van mentésed, a kerted visszajön."), style = MaterialTheme.typography.bodyMedium)
+                            account { signIn = false; next() }
+                        }
                     }
-                    // Starting without an account is a real choice, as big as signing in: a full button, and what it means.
-                    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            tr("Start without an account", "Kezdés regisztráció nélkül"), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(2.dp, Brand.Moss, RoundedCornerShape(18.dp)).tappable(onClick = next).padding(vertical = 16.dp),
-                        )
-                        Text(
-                            tr("Everything works without one. You can sign up later and keep everything.", "Minden működik nélküle is. Később is regisztrálhatsz, és minden megmarad."),
-                            style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-
-                // First: the language, and who keeps you company.
-                Step.WELCOME -> StepPage(cta = tr("Continue with ${avatar.displayName}", "Tovább, ${avatar.displayName} jön velem"), onCta = next, scroll = false) {
-                    // The language is on the sign-in page; here only when that page was skipped (signed in already).
-                    Title(tr("Who keeps you company?", "Ki legyen veled?"), tr("You can switch any time.", "Bármikor válthatsz."))
-                    CompanionPicker(avatar, onAvatar)
-                    if (signedIn) LanguagePicker()
-                    Spacer(Modifier.weight(1f))
                 }
 
                 // The switches tend needs, one at a time: only what's still missing shows.
@@ -211,7 +186,7 @@ fun Onboarding(
                     var askSkip by rememberSaveable { mutableStateOf(false) }
                     if (askSkip) LimitedModeDialog(perms.permissions, onConfirm = { askSkip = false; next() }, onDismiss = { askSkip = false })
                     val p = perms.permissions
-                    Says(avatar, tr("I need two switches to work.", "Két engedély kell, hogy működjek."), if (p.allGranted) tr("All set, thank you!", "Megvan, köszönöm!") else tr("Both on this page. It all stays on your phone.", "Mindkettő itt van. Minden a telefonodon marad."), figure = 0.dp)
+                    Says(avatar, tr("I need two switches.", "Két engedély kell."), if (p.allGranted) tr("All set, thank you!", "Megvan, köszönöm!") else tr("Everything stays on your phone.", "Minden a telefonodon marad."), figure = 0.dp)
                     // Both turned on here: a moment to see the two ticks, then on by itself. Not when they were on
                     // already (come back to with Back): that would bounce straight forward again.
                     val grantedBefore = rememberSaveable { p.allGranted }
@@ -238,7 +213,7 @@ fun Onboarding(
                         TendIcons.Glyph("sparkle", 16.dp, tint = Brand.Muted)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            tr("A tap opens Android's settings: switch tend on there, and you're brought straight back.", "Egy koppintás megnyitja az Android beállítását: ott kapcsold be a tendet, és utána magától visszahoz."),
+                            tr("Switch tend on in Android's settings; you're brought back.", "Kapcsold be a tendet az Android beállításában; utána visszahoz."),
                             style = MaterialTheme.typography.bodyMedium, color = Brand.Muted,
                         )
                     }
@@ -265,7 +240,7 @@ fun Onboarding(
                     cta = if (blocked.isEmpty()) tr("Pick at least one", "Válassz legalább egyet") else tr("Continue with ${blocked.size} app${if (blocked.size == 1) "" else "s"}", "Tovább ${blocked.size} appal"),
                     ctaEnabled = blocked.isNotEmpty(), onCta = next, scroll = false,
                 ) {
-                    Says(avatar, tr("Which apps take your time?", "Mely appok viszik el az idődet?"), tr("Their time comes off your daily minutes.", "Ezek ideje fogy a napi keretedből."), figure = 0.dp)
+                    Says(avatar, tr("Which apps take your time?", "Mely appok viszik el az idődet?"), tr("Their time comes off your daily minutes.", "Ezek ideje fogy a napi keretből."), figure = 0.dp)
                     // The most used, in that order, and nothing else: picking doesn't move them (ones found by search are counted below).
                     val tiles = catalog.suggested.take(8)
                     if (tiles.isNotEmpty()) AppGrid(catalog, tiles, blocked, onToggleApp)
@@ -296,8 +271,7 @@ fun Onboarding(
                     val now = blocked.sumOf { catalog.dailyMinutes[it] ?: 0 }
                     Says(avatar,
                         tr("How much time a day for them?", "Mennyi idő jár rájuk naponta?"),
-                        (if (now > 0) tr("They take about $now min a day now. ", "Most nagyjából napi $now percet visznek el. ") else "") +
-                            tr("When they're gone, those apps rest until tomorrow.", "Ha elfogy, ezek az appok holnapig pihennek."),
+                        if (now > 0) tr("Now they take about $now min a day.", "Most kb. napi $now percet visznek el.") else tr("Then they rest until tomorrow.", "Utána holnapig pihennek."),
                         figure = 0.dp,
                     )
                     Card { BudgetSteppers(cfg, onConfig) }
@@ -380,38 +354,6 @@ fun LanguagePicker(modifier: Modifier = Modifier, plain: Color = Brand.Card) {
         }
     }
 }
-
-@Composable
-fun CompanionPicker(avatar: Avatar, onAvatar: (Avatar) -> Unit, compact: Boolean = false) =
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Avatar.entries.forEach { a ->
-            val selected = a == avatar
-            // Settings: a small face and the name side by side.
-            if (compact) Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(if (selected) Brand.Picked else Brand.Card)
-                    .border(if (selected) 2.dp else 1.dp, if (selected) Brand.Moss else Brand.Mint.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
-                    .clickable { onAvatar(a) }.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                CharacterView(a, Mood.HAPPY, 48.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(a.displayName, style = MaterialTheme.typography.titleMedium, color = if (selected) Brand.Moss else Brand.Ink)
-                if (selected) {
-                    Spacer(Modifier.width(6.dp))
-                    androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.Moss, modifier = Modifier.size(18.dp))
-                }
-            } else Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(Brand.Card)
-                    .border(3.dp, if (selected) Brand.Moss else Color.Transparent, RoundedCornerShape(24.dp))
-                    .clickable { onAvatar(a) }.padding(vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (selected) BobbingCharacter(a, Mood.HAPPY, 110.dp) else CharacterView(a, Mood.HAPPY, 110.dp)
-                Text(a.displayName, style = MaterialTheme.typography.titleLarge)
-            }
-        }
-    }
 
 @Composable
 fun AppPicker(catalog: AppCatalog, blocked: Set<String>, onToggle: (String) -> Unit) {
@@ -751,7 +693,7 @@ fun WidgetGuideDialog(avatar: Avatar, onDone: () -> Unit) {
 @Composable
 fun LinkText(text: String, onClick: () -> Unit) = Text(
     text, style = MaterialTheme.typography.labelLarge, color = Brand.Moss,
-    modifier = Modifier.tappable(onClick = onClick).padding(vertical = Space.s),
+    modifier = Modifier.heightIn(min = 48.dp).tappable(onClick = onClick).wrapContentHeight(),
 )
 
 /** What still works if a switch stays off, so skipping is an informed choice, not a dead end. */

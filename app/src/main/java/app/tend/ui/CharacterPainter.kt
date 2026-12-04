@@ -10,7 +10,7 @@ import app.tend.core.Avatar
 import app.tend.core.Mood
 
 /**
- * Placeholder for the Rive rig: draws Bo/Mia in one of the four states on a plain
+ * Placeholder for the Rive rig: draws Bo in one of the four states on a plain
  * android.graphics.Canvas, so the same drawing serves Compose and the home screen widget.
  * Coordinates are in a 100x100 box.
  */
@@ -51,11 +51,6 @@ object CharacterPainter {
     private const val WITCH = 0xFF34343F.toInt()
     private const val WITCH_DARK = 0xFF24242C.toInt()
     private const val SANTA = 0xFFD2483F.toInt()
-    /** Things on Mia's head sit this much higher (painter units), over her ears and bow. */
-    const val MIA_HAT_LIFT = 3f
-    val MIA_LIFT = setOf(Accessory.HAT, Accessory.NIGHTCAP, Accessory.BOBBLE_HAT, Accessory.BERET, Accessory.PARTY_HAT, Accessory.CROWN,
-        Accessory.CHEF_HAT, Accessory.CAPTAIN_HAT, Accessory.COWBOY_HAT, Accessory.WIZARD_HAT, Accessory.FLOWER_CROWN, Accessory.WITCH_HAT, Accessory.SANTA_HAT)
-
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 2.6f; color = INK
@@ -100,18 +95,9 @@ object CharacterPainter {
         if (pose.shadow) { fill.color = SHADOW; c.drawOval(RectF(26f, 90f, 74f, 97f), fill) }
 
         // Hair / ears behind the body
-        when (avatar) {
-            Avatar.BO -> {
-                fill.color = HAIR
-                c.drawOval(RectF(43f, 12f, 50f, 24f), fill)
-                c.drawOval(RectF(49f, 12f, 56f, 24f), fill)
-            }
-            Avatar.MIA -> {
-                fill.color = CORAL
-                c.drawCircle(30f, 25f, 7f, fill)
-                c.drawCircle(70f, 25f, 7f, fill)
-            }
-        }
+        fill.color = HAIR
+        c.drawOval(RectF(43f, 12f, 50f, 24f), fill)
+        c.drawOval(RectF(49f, 12f, 56f, 24f), fill)
 
         // Body: soft egg-shaped blob
         fill.color = body
@@ -126,12 +112,6 @@ object CharacterPainter {
         c.drawPath(blob, fill)
         fill.color = belly; c.drawOval(RectF(32f, 62f, 68f, 90f), fill)
 
-        if (avatar == Avatar.MIA) { // bow
-            fill.color = SUNNY
-            c.drawPath(Path().apply { moveTo(50f, 22f); lineTo(42f, 17f); lineTo(42f, 27f); close() }, fill)
-            c.drawPath(Path().apply { moveTo(50f, 22f); lineTo(58f, 17f); lineTo(58f, 27f); close() }, fill)
-        }
-
         // Cheeks
         fill.color = CHEEK; fill.alpha = 150
         c.drawCircle(30f, 60f, 5f, fill); c.drawCircle(70f, 60f, 5f, fill)
@@ -142,7 +122,7 @@ object CharacterPainter {
         drawMouth(c, mood)
         drawExtras(c, mood)
         if (pose.book) drawBook(c)
-        drawAccessories(c, if (pose.scientist) accessories + Accessory.GLASSES else accessories, mia = avatar == Avatar.MIA)
+        drawAccessories(c, if (pose.scientist) accessories + Accessory.GLASSES else accessories)
         if (pose.scientist) drawPointer(c, pose.point)
         drawProp(c, pose.prop, body)
         c.restore()
@@ -270,16 +250,9 @@ object CharacterPainter {
     }
 
     /** Same shapes as the Rive rig (tools/rive/make_character.py), drawn back to front. */
-    private fun drawAccessories(c: Canvas, all: Set<Accessory>, mia: Boolean = false) {
+    private fun drawAccessories(c: Canvas, all: Set<Accessory>) {
         // An outfit wins over a habit's thing in the same place: one hat at a time, one pair of glasses.
         val shown = app.tend.core.Accessories.shown(all)
-        // On Mia a hat sits a little higher, over her ears and bow.
-        val lifted = if (mia) shown.filter { it in MIA_LIFT }.toSet() else emptySet()
-        if (lifted.isNotEmpty()) {
-            drawAccessories(c, shown - lifted)
-            c.save(); c.translate(0f, -MIA_HAT_LIFT); drawAccessories(c, lifted); c.restore()
-            return
-        }
         val a = shown
         if (Accessory.HEADBAND in a) {
             stroke.color = CORAL; stroke.strokeWidth = 4.5f

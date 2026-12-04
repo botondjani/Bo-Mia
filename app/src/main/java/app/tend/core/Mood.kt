@@ -3,8 +3,8 @@ package app.tend.core
 /** The four character states. A mirror of the day, never a punishment. */
 enum class Mood { HAPPY, TIRED, SCROLLING, OUTSIDE, /** Asleep after "Good night": eyes closed, a smile, z z. */ SLEEPING, /** The evening: heavy lids, still smiling. */ SLEEPY }
 
-/** Bo and Mia: one shared rig, differing only in hair and colour. */
-enum class Avatar(val displayName: String) { BO("Bo"), MIA("Mia") }
+/** The companion: Bo. */
+enum class Avatar(val displayName: String) { BO("Bo") }
 
 object Moods {
     const val LOW_BUDGET_MINUTES = 10
