@@ -17,15 +17,15 @@ class GardenFlowTest {
 
     @Test fun growingGivesCoinsAndBuysSeeds() {
         val start = s.coins
-        s.plant(Plant(System.currentTimeMillis(), 60, Species.DAISY, grown = true))
-        assertEquals(start + 60, s.coins)
+        s.plant(Plant(System.currentTimeMillis(), 90, Species.DAISY, grown = true))
+        assertEquals(start + 90, s.coins) // 90 minutes: a bush
         s.plant(Plant(System.currentTimeMillis(), 30, Species.DAISY, grown = false))
-        assertEquals(start + 60, s.coins)
+        assertEquals(start + 90, s.coins)
         assertEquals(2, s.garden().size)
         // The daisy is everyone's; lavender is bought once, then it can be planted.
         assertEquals(setOf(Species.DAISY), s.seeds)
         assertTrue(s.buySeed(Species.LAVENDER))
-        assertEquals(start + 60 - Species.LAVENDER.price, s.coins)
+        assertEquals(start + 90 - Species.LAVENDER.price, s.coins)
         assertFalse(s.buySeed(Species.LAVENDER))
         s.focusSpecies = Species.LAVENDER
         assertEquals(Species.LAVENDER, s.focusSpecies)

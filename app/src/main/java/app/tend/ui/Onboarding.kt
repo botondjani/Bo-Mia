@@ -166,7 +166,7 @@ fun Onboarding(
                     Says(avatar, tr("Hi, I'm ${avatar.displayName}!", "Szia, ${avatar.displayName} vagyok!"), tr("I'll help you scroll less.", "Segítek kevesebbet görgetni."), figure = 0.dp)
                     Point("sparkle", tr("Pick the apps that take your time.", "Kiválasztod az appokat, amik elviszik az idődet."))
                     Point("sun", tr("They get a few minutes a day. Then they rest until tomorrow.", "Naponta pár percet kapnak, utána holnapig pihennek."))
-                    Point("heart", tr("Put the phone down, and a plant grows. Every minute is a coin.", "Tedd le a telefont, és nő egy növény. Minden perc egy érme."))
+                    Point("heart", tr("Put the phone down, and a plant grows: the longer, the finer.", "Tedd le a telefont, és nő egy növény: minél tovább, annál szebb."))
                     LanguagePicker(Modifier.padding(top = 4.dp))
                     if (!signedIn) LinkText(tr("I have an account", "Van már fiókom"), { signIn = true })
                     if (signIn) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { signIn = false }, containerColor = Brand.Sage) {

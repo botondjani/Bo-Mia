@@ -25,7 +25,7 @@ TEDD LE A TELEFONT, NŐJÖN A KERT
 • Válassz magot és időt (15–120 perc), és indul
 • A növény a szemed előtt nő; minél tovább tart, annál nagyobb
 • Ha közben megnyitsz egy appot, elhervad, és száraz szárként a kertben marad
-• Minden kinőtt perc egy érmét ér
+• Minél tovább nő, annál szebb: kicsi, bimbós, csokor, bokor, pompás, és annál több érmét ér
 • A kerted napról napra telik: ma, a héten, a hónapban, mindig
 
 BOLT, ÉVSZAKOK, KÜLÖNLEGES IDŐK

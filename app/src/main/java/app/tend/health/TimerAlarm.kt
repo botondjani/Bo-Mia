@@ -39,7 +39,7 @@ object TimerAlarm {
             result == TaskSync.TimerResult.BROKEN ->
                 tr("The phone came back a little early", "A telefon kicsit korán került elő") to tr("${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} wilted. No worries: plant another one whenever you like.", "${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} elhervadt. Semmi baj: bármikor ültethetsz újat.")
             else -> tr("A ${store.focusSpecies.title.lowercase()} grew!", "Kinőtt egy ${store.focusSpecies.title.lowercase()}!") to
-                tr("${task.target} minutes without the phone: +${task.target} coins. $name kept time.", "${task.target} perc telefon nélkül: +${task.target} érme. $name mérte az időt.")
+                tr("${task.target} minutes without the phone: +${app.tend.core.Bloom.of(task.target).coins} coins. $name kept time.", "${task.target} perc telefon nélkül: +${app.tend.core.Bloom.of(task.target).coins} érme. $name mérte az időt.")
         }
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Timers", "Időzítők"), NotificationManager.IMPORTANCE_DEFAULT))

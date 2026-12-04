@@ -386,7 +386,7 @@ class MainActivity : ComponentActivity() {
             val name = p.species.the.replaceFirstChar { it.uppercase() }
             Toast.makeText(
                 this@MainActivity,
-                if (p.grown) tr("$name grew: +${p.minutes} coins", "$name kinőtt: +${p.minutes} érme") else tr("$name wilted. Plant another whenever you like.", "$name elhervadt. Bármikor ültethetsz újat."),
+                if (p.grown) tr("$name grew: +${app.tend.core.Garden.coinsFor(p)} coins", "$name kinőtt: +${app.tend.core.Garden.coinsFor(p)} érme") else tr("$name wilted. Plant another whenever you like.", "$name elhervadt. Bármikor ültethetsz újat."),
                 Toast.LENGTH_LONG,
             ).show()
             if (p.grown) app.tend.ui.Sounds.coins(this@MainActivity)

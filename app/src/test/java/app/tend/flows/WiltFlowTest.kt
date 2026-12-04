@@ -45,7 +45,7 @@ class WiltFlowTest {
         val coins = s.coins
         val p = session(insta = 5_000)
         assertTrue(p.grown)
-        assertEquals(coins + 25, s.coins)
+        assertEquals(coins + Bloom.of(25).coins, s.coins)
     }
 
     @Test fun scrollingWilts() {

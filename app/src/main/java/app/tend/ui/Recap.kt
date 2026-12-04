@@ -73,7 +73,7 @@ fun RecapScreen(
                 Text(tr("TODAY'S GARDEN", "A MAI KERT"), style = MaterialTheme.typography.labelSmall)
                 Text(
                     if (plants.isEmpty()) tr("Nothing planted today. Tomorrow, maybe?", "Ma nem ültettél semmit. Holnap talán?")
-                    else gardenLine(plants) + tr(" · +${app.tend.core.Garden.summary(plants).minutes} coins", " · +${app.tend.core.Garden.summary(plants).minutes} érme"),
+                    else gardenLine(plants) + tr(" · +${app.tend.core.Garden.coinsFor(plants)} coins", " · +${app.tend.core.Garden.coinsFor(plants)} érme"),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

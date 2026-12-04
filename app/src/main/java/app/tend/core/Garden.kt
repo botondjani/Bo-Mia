@@ -79,12 +79,13 @@ data class Plant(val start: Long, val minutes: Int, val species: Species, val gr
  * How fine a plant grows, by how long the phone was down: the longer, the more it flowers. Each step
  * starts at [from] minutes.
  */
-enum class Bloom(val from: Int, val title: String) {
-    SMALL(0, tr("Small", "Kicsi")),
-    BUDDING(25, tr("Budding", "Bimbós")),
-    BUNCH(45, tr("A bunch", "Csokor")),
-    BUSH(75, tr("A bush", "Bokor")),
-    SPLENDID(120, tr("Splendid", "Pompás")),
+enum class Bloom(val from: Int, val title: String, val coins: Int) {
+    // The coins grow faster than the minutes: two hours at once is worth more than four half hours.
+    SMALL(0, tr("Small", "Kicsi"), 10),
+    BUDDING(25, tr("Budding", "Bimbós"), 25),
+    BUNCH(45, tr("A bunch", "Csokor"), 50),
+    BUSH(75, tr("A bush", "Bokor"), 90),
+    SPLENDID(120, tr("Splendid", "Pompás"), 150),
     ;
 
     val size: Int get() = ordinal + 1
@@ -98,8 +99,11 @@ enum class Bloom(val from: Int, val title: String) {
 }
 
 object Garden {
-    /** Coins a grown plant gives: one a minute. A wilted one gives none. */
-    fun coinsFor(p: Plant): Int = if (p.grown) p.minutes else 0
+    /** Coins a grown plant gives, by how fine it grew ([Bloom.coins]). A wilted one gives none. */
+    fun coinsFor(p: Plant): Int = if (p.grown) Bloom.of(p.minutes).coins else 0
+
+    /** The coins of a few plants. */
+    fun coinsFor(plants: List<Plant>): Int = plants.sumOf { coinsFor(it) }
 
     /** What a stretch of days grew: plants, minutes grown, and how many wilted. */
     data class Summary(val grown: Int, val wilted: Int, val minutes: Int)

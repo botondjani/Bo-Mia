@@ -510,8 +510,9 @@ class TendStore(private val context: Context) {
 
     /** Length of a plain timer ([Tasks.timer]) while one runs. */
     var focusTimerMinutes: Int
-        get() = prefs.getInt("focus_timer_min", 25)
-        set(v) = edit { putInt("focus_timer_min", v) }
+        // 45 to start: long enough for a bunch, a plant that already looks like something.
+        get() = prefs.getInt("focus_len", DEFAULT_FOCUS_MINUTES)
+        set(v) = edit { putInt("focus_len", v) }
 
     val focusTask: TaskDef get() = Tasks.timer(focusTimerMinutes)
 
@@ -871,6 +872,7 @@ class TendStore(private val context: Context) {
 
     companion object {
         const val STARTING_COINS = 20
+        const val DEFAULT_FOCUS_MINUTES = 45
         private val HEALTH = listOf("shown", "retry", "missed", "gap", "stopped")
         const val PLUS_TRIAL_DAYS = 14
         /** Whether Plus can be bought (Google Play billing). Until it can, it's on for everyone and no trial counts down. */

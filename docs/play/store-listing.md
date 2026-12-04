@@ -44,7 +44,7 @@ PUT THE PHONE DOWN, GROW A GARDEN
 • Pick a seed and a time (15 to 120 minutes), and start
 • The plant grows before your eyes; the longer, the bigger
 • Open an app in the meantime and it wilts, and stays in your garden, dry
-• Every minute grown is a coin
+• The longer it grows, the finer it gets (small, budding, a bunch, a bush, splendid), and the more coins
 • Your garden fills up day by day: today, this week, this month, all of it
 
 SHOP, SEASONS, SPECIAL TIMES

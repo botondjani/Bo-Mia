@@ -114,7 +114,7 @@ fun HomeScreen(
     askStats: Boolean = false,
     onStats: (Boolean) -> Unit = {},
     /** The length of the last "phone down" (15 to 120 minutes), and saying a new one. */
-    timerMinutes: Int = 25,
+    timerMinutes: Int = app.tend.data.TendStore.DEFAULT_FOCUS_MINUTES,
     onTimerMinutes: (Int) -> Unit = {},
     onFriendsChanged: () -> Unit = {},
     /** Opens the friends sheet once (from a note), then [onFriendsShown]. */
@@ -535,7 +535,7 @@ private fun FocusTimerContent(
         FaceDownPhone()
     }
     Text(
-        tr("Open an app, and ${species.the} wilts. Grown: +${task.target} coins.", "Ha megnyitsz egy appot, ${species.the} elhervad. Ha kinő: +${task.target} érme."),
+        tr("Open an app, and ${species.the} wilts. Grown: +${app.tend.core.Bloom.of(task.target).coins} coins.", "Ha megnyitsz egy appot, ${species.the} elhervad. Ha kinő: +${app.tend.core.Bloom.of(task.target).coins} érme."),
         style = MaterialTheme.typography.bodyMedium,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
