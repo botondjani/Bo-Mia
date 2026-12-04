@@ -460,27 +460,9 @@ class TendStore(private val context: Context) {
         return true
     }
 
-    /** Outfits bought for the companion, and the ones worn now (one per place). */
-    val outfits: Set<app.tend.core.Outfit> get() = enumSet("outfits_owned")
-    val worn: Set<app.tend.core.Outfit> get() = enumSet<app.tend.core.Outfit>("worn").filter { it in outfits }.toSet()
+    /** What Bo wears today: the season's, or a special time's ([app.tend.core.Outfit.of]). */
+    val worn: Set<app.tend.core.Outfit> get() = setOf(app.tend.core.Outfit.of(LocalDate.now()))
     val wornAccessories: Set<app.tend.core.Accessory> get() = worn.map { it.accessory }.toSet()
-
-    /** Buys [o] and puts it on. */
-    fun buyOutfit(o: app.tend.core.Outfit, today: LocalDate = LocalDate.now()): Boolean {
-        if (o in outfits || !pay(o.price, o.forSale(today), "outfit")) return false
-        edit { putStringSet("outfits_owned", outfits.map { it.name }.toSet() + o.name) }
-        toggleWear(o)
-        Stats.log(context, "outfit_bought", mapOf("which" to o.name.lowercase()))
-        return true
-    }
-
-    /** Puts [o] on (whatever was in its place comes off), or takes it off. */
-    fun toggleWear(o: app.tend.core.Outfit) {
-        if (o !in outfits) return
-        val now = worn
-        val next = if (o in now) now - o else now.filter { it.accessory.slot != o.accessory.slot }.toSet() + o
-        edit { putStringSet("worn", next.map { it.name }.toSet()) }
-    }
 
     // ---- The garden ----
 
@@ -496,9 +478,9 @@ class TendStore(private val context: Context) {
         app.tend.widget.Widgets.refresh(context)
     }
 
-    /** Seeds that can be planted: the daisy, and every one bought. */
+    /** Seeds that can be planted: the free ones, and every one bought. */
     val seeds: Set<app.tend.core.Species>
-        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.DAISY
+        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 }
 
     /** Buys [s] (when it's for sale now and there are coins for it); false when it can't be bought. */
     fun buySeed(s: app.tend.core.Species, today: LocalDate = LocalDate.now()): Boolean {

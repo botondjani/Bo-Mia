@@ -23,12 +23,15 @@ class GardenFlowTest {
         assertEquals(start + 90, s.coins)
         assertEquals(2, s.garden().size)
         // The daisy is everyone's; lavender is bought once, then it can be planted.
-        assertEquals(setOf(Species.DAISY), s.seeds)
-        assertTrue(s.buySeed(Species.LAVENDER))
-        assertEquals(start + 90 - Species.LAVENDER.price, s.coins)
-        assertFalse(s.buySeed(Species.LAVENDER))
-        s.focusSpecies = Species.LAVENDER
-        assertEquals(Species.LAVENDER, s.focusSpecies)
+        // Three are everyone's; the cactus is bought once, then it can be planted.
+        assertEquals(setOf(Species.DAISY, Species.LAVENDER, Species.POPPY), s.seeds)
+        assertFalse(s.buySeed(Species.CACTUS)) // 110 coins, it's 180
+        s.addCoins(100, "test")
+        assertTrue(s.buySeed(Species.CACTUS))
+        assertEquals(start + 190 - Species.CACTUS.price, s.coins)
+        assertFalse(s.buySeed(Species.CACTUS))
+        s.focusSpecies = Species.CACTUS
+        assertEquals(Species.CACTUS, s.focusSpecies)
         // Not bought: the daisy grows instead.
         s.focusSpecies = Species.STRAWBERRY
         assertEquals(Species.DAISY, s.focusSpecies)
@@ -51,14 +54,11 @@ class GardenFlowTest {
         assertTrue(s.buyDecor(Decor.ADVENT_TREE, today))
         assertFalse(s.buyDecor(Decor.JACK_O_LANTERN, today)) // only at Halloween
         assertEquals(setOf(Decor.FENCE, Decor.ADVENT_TREE), s.decor)
-        // Bought outfits go on; one per place: the Santa hat takes the straw hat's place.
-        assertTrue(s.buyOutfit(Outfit.STRAW_HAT, today))
-        assertTrue(s.buyOutfit(Outfit.SANTA_HAT, today))
-        assertEquals(setOf(Outfit.SANTA_HAT), s.worn)
-        assertTrue(s.buyOutfit(Outfit.BOW_TIE, today))
-        assertEquals(setOf(Outfit.SANTA_HAT, Outfit.BOW_TIE), s.worn)
-        s.toggleWear(Outfit.SANTA_HAT)
-        assertEquals(setOf(Accessory.BOWTIE), s.wornAccessories)
-        assertFalse(s.buyOutfit(Outfit.SCARF, today)) // autumn's
+        // Bo dresses for the time of year by himself: Advent's hat now, the scarf in autumn, the crown in spring.
+        assertEquals(Outfit.SANTA_HAT, Outfit.of(today))
+        assertEquals(Outfit.SCARF, Outfit.of(java.time.LocalDate.of(2026, 10, 10)))
+        assertEquals(Outfit.WITCH_HAT, Outfit.of(java.time.LocalDate.of(2026, 10, 30)))
+        assertEquals(Outfit.FLOWER_CROWN, Outfit.of(java.time.LocalDate.of(2026, 4, 2)))
+        assertEquals(Outfit.BOBBLE_HAT, Outfit.of(java.time.LocalDate.of(2027, 1, 15)))
     }
 }

@@ -614,9 +614,8 @@ class MainActivity : ComponentActivity() {
             p == "SHOP" -> {
                 val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
                 app.tend.ui.ShopScreen(
-                    store.avatar, store.coins, store.seeds, store.decor, store.outfits, store.worn,
-                    onBuySeed = { bought(store.buySeed(it)) }, onBuyDecor = { bought(store.buyDecor(it)) }, onBuyOutfit = { bought(store.buyOutfit(it)) },
-                    onWear = { store.toggleWear(it); refresh++ },
+                    store.avatar, store.coins, store.seeds, store.decor,
+                    onBuySeed = { bought(store.buySeed(it)) }, onBuyDecor = { bought(store.buyDecor(it)) },
                 ) { screen = shopBack }
             }
 

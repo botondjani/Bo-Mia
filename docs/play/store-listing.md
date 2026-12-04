@@ -50,7 +50,7 @@ PUT THE PHONE DOWN, GROW A GARDEN
 SHOP, SEASONS, SPECIAL TIMES
 • Seeds: daisy, lavender, poppy, cactus, strawberry, and one for each season: tulip, sunflower, aster, snowdrop
 • Things for the garden: a fence, a bench, a lantern, a birdhouse, a gnome, a scarecrow
-• Outfits for Bo: hats, scarves, glasses, on and off as you like
+• Bo dresses for the season: a flower crown in spring, a bobble hat in winter, a Santa hat at Advent
 • Special times: at Advent a Christmas rose, a little fir with lights and a Santa hat; on pumpkin night a pumpkin and a witch's hat; at Midsummer fireflies
 • The garden changes with the season: snow in winter, leaves in autumn, a meadow in spring
 

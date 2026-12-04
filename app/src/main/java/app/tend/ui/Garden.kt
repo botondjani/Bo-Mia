@@ -74,103 +74,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** A decoration, standing on the ground at ([cx], [ground]); [u] is a garden cell's width. */
-fun DrawScope.drawDecor(d: app.tend.core.Decor, cx: Float, ground: Float, u: Float) {
-    val wood = Color(0xFFB98552); val woodDark = Color(0xFF8E6237); val stone = Color(0xFFB9BDB8); val stoneDark = Color(0xFF8F948E)
-    when (d) {
-        app.tend.core.Decor.FENCE -> {
-            drawRect(woodDark, Offset(cx - u * 0.45f, ground - u * 0.22f), Size(u * 0.9f, u * 0.04f))
-            drawRect(woodDark, Offset(cx - u * 0.45f, ground - u * 0.12f), Size(u * 0.9f, u * 0.04f))
-            for (k in 0..4) {
-                val x = cx - u * 0.42f + k * u * 0.2f
-                drawPath(Path().apply { moveTo(x, ground); lineTo(x, ground - u * 0.3f); lineTo(x + u * 0.04f, ground - u * 0.35f); lineTo(x + u * 0.08f, ground - u * 0.3f); lineTo(x + u * 0.08f, ground); close() }, Color(0xFFF3EEE2))
-            }
-        }
-        app.tend.core.Decor.WATERING_CAN -> {
-            val c = Color(0xFF6FA3C8)
-            drawRoundRect(c, Offset(cx - u * 0.13f, ground - u * 0.2f), Size(u * 0.26f, u * 0.2f), CornerRadius(u * 0.04f))
-            drawLine(c, Offset(cx + u * 0.12f, ground - u * 0.08f), Offset(cx + u * 0.27f, ground - u * 0.24f), u * 0.035f, StrokeCap.Round)
-            drawArc(c, 180f, 180f, false, Offset(cx - u * 0.1f, ground - u * 0.3f), Size(u * 0.2f, u * 0.2f), style = Stroke(u * 0.025f))
-        }
-        app.tend.core.Decor.BENCH -> {
-            drawRect(wood, Offset(cx - u * 0.38f, ground - u * 0.2f), Size(u * 0.76f, u * 0.05f))
-            drawRect(wood, Offset(cx - u * 0.38f, ground - u * 0.34f), Size(u * 0.76f, u * 0.05f))
-            for (x in listOf(-0.34f, 0.3f)) drawRect(woodDark, Offset(cx + u * x, ground - u * 0.34f), Size(u * 0.04f, u * 0.34f))
-        }
-        app.tend.core.Decor.LANTERN -> {
-            drawLine(Color(0xFF3E4A42), Offset(cx, ground), Offset(cx, ground - u * 0.5f), u * 0.025f)
-            drawCircle(Color(0xFFFFE08A).copy(alpha = 0.35f), u * 0.12f, Offset(cx, ground - u * 0.56f))
-            drawRoundRect(Color(0xFFFFE08A), Offset(cx - u * 0.06f, ground - u * 0.64f), Size(u * 0.12f, u * 0.14f), CornerRadius(u * 0.02f))
-            drawRect(Color(0xFF3E4A42), Offset(cx - u * 0.08f, ground - u * 0.67f), Size(u * 0.16f, u * 0.03f))
-        }
-        app.tend.core.Decor.BIRDHOUSE -> {
-            drawLine(woodDark, Offset(cx, ground), Offset(cx, ground - u * 0.35f), u * 0.04f)
-            drawRect(wood, Offset(cx - u * 0.1f, ground - u * 0.52f), Size(u * 0.2f, u * 0.18f))
-            drawPath(Path().apply { moveTo(cx - u * 0.14f, ground - u * 0.5f); lineTo(cx, ground - u * 0.64f); lineTo(cx + u * 0.14f, ground - u * 0.5f); close() }, Color(0xFFC0532E))
-            drawCircle(Color(0xFF4A3424), u * 0.035f, Offset(cx, ground - u * 0.44f))
-        }
-        app.tend.core.Decor.BIRDBATH -> {
-            drawRect(stoneDark, Offset(cx - u * 0.04f, ground - u * 0.25f), Size(u * 0.08f, u * 0.25f))
-            drawOval(stone, Offset(cx - u * 0.2f, ground - u * 0.32f), Size(u * 0.4f, u * 0.1f))
-            drawOval(Color(0xFF9CCBE3), Offset(cx - u * 0.15f, ground - u * 0.31f), Size(u * 0.3f, u * 0.06f))
-            drawCircle(Color(0xFF6E8C9E), u * 0.035f, Offset(cx + u * 0.1f, ground - u * 0.37f))
-        }
-        app.tend.core.Decor.GNOME -> {
-            drawOval(Color(0xFF4F7FBF), Offset(cx - u * 0.1f, ground - u * 0.2f), Size(u * 0.2f, u * 0.2f))
-            drawOval(Color.White, Offset(cx - u * 0.08f, ground - u * 0.25f), Size(u * 0.16f, u * 0.12f))
-            drawCircle(Color(0xFFF2C9A5), u * 0.05f, Offset(cx, ground - u * 0.27f))
-            drawPath(Path().apply { moveTo(cx - u * 0.08f, ground - u * 0.29f); lineTo(cx, ground - u * 0.5f); lineTo(cx + u * 0.08f, ground - u * 0.29f); close() }, Color(0xFFD94A3D))
-        }
-        app.tend.core.Decor.SCARECROW -> {
-            drawLine(woodDark, Offset(cx, ground), Offset(cx, ground - u * 0.62f), u * 0.04f)
-            drawLine(woodDark, Offset(cx - u * 0.22f, ground - u * 0.42f), Offset(cx + u * 0.22f, ground - u * 0.42f), u * 0.035f)
-            drawRect(Color(0xFF6C8DB5), Offset(cx - u * 0.12f, ground - u * 0.46f), Size(u * 0.24f, u * 0.2f))
-            drawCircle(Color(0xFFE8D29A), u * 0.07f, Offset(cx, ground - u * 0.55f))
-            drawRect(Color(0xFF8A6A3A), Offset(cx - u * 0.11f, ground - u * 0.64f), Size(u * 0.22f, u * 0.03f))
-            drawRect(Color(0xFF8A6A3A), Offset(cx - u * 0.06f, ground - u * 0.7f), Size(u * 0.12f, u * 0.07f))
-        }
-        app.tend.core.Decor.SNOWMAN -> {
-            drawCircle(Color.White, u * 0.13f, Offset(cx, ground - u * 0.13f)); drawCircle(Color(0xFFDCE4E8), u * 0.13f, Offset(cx, ground - u * 0.13f), style = Stroke(u * 0.008f))
-            drawCircle(Color.White, u * 0.09f, Offset(cx, ground - u * 0.33f)); drawCircle(Color(0xFFDCE4E8), u * 0.09f, Offset(cx, ground - u * 0.33f), style = Stroke(u * 0.008f))
-            drawCircle(Color(0xFF2B2522), u * 0.012f, Offset(cx - u * 0.03f, ground - u * 0.35f)); drawCircle(Color(0xFF2B2522), u * 0.012f, Offset(cx + u * 0.03f, ground - u * 0.35f))
-            drawPath(Path().apply { moveTo(cx, ground - u * 0.32f); lineTo(cx + u * 0.08f, ground - u * 0.31f); lineTo(cx, ground - u * 0.3f); close() }, Color(0xFFE9822E))
-            drawRect(Color(0xFFD94A3D), Offset(cx - u * 0.09f, ground - u * 0.26f), Size(u * 0.18f, u * 0.03f))
-        }
-        app.tend.core.Decor.JACK_O_LANTERN -> {
-            drawCircle(Color(0xFFFFB347).copy(alpha = 0.3f), u * 0.2f, Offset(cx, ground - u * 0.1f))
-            for (k in -1..1) drawOval(Color(0xFFE9822E), Offset(cx - u * 0.12f + k * u * 0.05f, ground - u * 0.2f), Size(u * 0.24f, u * 0.2f))
-            val face = Color(0xFFFFE27A)
-            drawPath(Path().apply { moveTo(cx - u * 0.08f, ground - u * 0.14f); lineTo(cx - u * 0.04f, ground - u * 0.16f); lineTo(cx - u * 0.05f, ground - u * 0.11f); close() }, face)
-            drawPath(Path().apply { moveTo(cx + u * 0.08f, ground - u * 0.14f); lineTo(cx + u * 0.04f, ground - u * 0.16f); lineTo(cx + u * 0.05f, ground - u * 0.11f); close() }, face)
-            drawArc(face, 10f, 160f, false, Offset(cx - u * 0.07f, ground - u * 0.11f), Size(u * 0.14f, u * 0.07f), style = Stroke(u * 0.02f))
-            drawLine(Color(0xFF4E8A4A), Offset(cx, ground - u * 0.2f), Offset(cx + u * 0.02f, ground - u * 0.25f), u * 0.025f, StrokeCap.Round)
-        }
-        app.tend.core.Decor.ADVENT_TREE -> {
-            drawRect(woodDark, Offset(cx - u * 0.03f, ground - u * 0.08f), Size(u * 0.06f, u * 0.08f))
-            for (k in 0..2) {
-                val w = u * (0.34f - k * 0.08f); val y = ground - u * (0.08f + k * 0.15f)
-                drawPath(Path().apply { moveTo(cx - w / 2, y); lineTo(cx, y - u * 0.22f); lineTo(cx + w / 2, y); close() }, Color(0xFF2F6B45))
-            }
-            listOf(-0.1f to 0.14f, 0.08f to 0.2f, -0.05f to 0.32f, 0.06f to 0.4f, 0.12f to 0.1f).forEachIndexed { i, (dx, dy) ->
-                val col = listOf(Color(0xFFFFD36B), Color(0xFFE85A4F), Color(0xFF8FD3AE))[i % 3]
-                drawCircle(col, u * 0.022f, Offset(cx + u * dx, ground - u * dy))
-            }
-            drawCircle(Color(0xFFFFD36B), u * 0.035f, Offset(cx, ground - u * 0.53f))
-        }
-        app.tend.core.Decor.FIREFLY_JAR -> {
-            drawRoundRect(Color(0xFFDDEFF0).copy(alpha = 0.8f), Offset(cx - u * 0.09f, ground - u * 0.26f), Size(u * 0.18f, u * 0.26f), CornerRadius(u * 0.04f))
-            drawRect(Color(0xFF8E6237), Offset(cx - u * 0.08f, ground - u * 0.3f), Size(u * 0.16f, u * 0.04f))
-            for ((dx, dy) in listOf(-0.03f to 0.08f, 0.04f to 0.14f, -0.02f to 0.19f)) {
-                drawCircle(Color(0xFFFFF0A0).copy(alpha = 0.5f), u * 0.03f, Offset(cx + u * dx, ground - u * dy)); drawCircle(Color(0xFFFFF6C8), u * 0.012f, Offset(cx + u * dx, ground - u * dy))
-            }
-        }
-    }
-}
-
 /** A decoration on its own, for the shop. */
 @Composable
 fun DecorIcon(d: app.tend.core.Decor, size: androidx.compose.ui.unit.Dp) = Canvas(Modifier.size(size).clip(CircleShape).background(Brand.Leaf)) {
-    drawDecor(d, this.size.width / 2, this.size.height * 0.84f, this.size.width * 1.1f)
+    drawDecor(d, this.size.width / 2, this.size.height * 0.84f, this.size.width * 1.12f)
 }
 
 /** A seed's look on its own (in the shop and the picker): grown, of a good size, on a little mound. */
@@ -179,7 +86,7 @@ fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: M
     val unit = this.size.width
     val ground = this.size.height * 0.86f
     drawOval(Soil, Offset(unit * 0.22f, ground - unit * 0.05f), Size(unit * 0.56f, unit * 0.12f))
-    drawPlant(species, 3, true, unit / 2, ground, unit * 1.05f)
+    drawPlant(species, 3, true, unit / 2, ground, unit * (if (species == Species.SUNFLOWER) 0.72f else 0.95f))
 }
 
 // ---- The garden ----
@@ -460,41 +367,31 @@ private fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Unit
 }
 
 /**
- * The shop, in four parts: seeds, things for the garden, things for the companion, and what's
- * special right now (the season's, and a special time's, with how long it lasts).
+ * The shop, for the garden, in three parts: seeds, things for the garden, and what's special right
+ * now (the season's, and a special time's, with how long it lasts).
  */
 @Composable
 fun ShopScreen(
     avatar: app.tend.core.Avatar, coins: Int,
-    seeds: Set<Species>, decor: Set<app.tend.core.Decor>, outfits: Set<app.tend.core.Outfit>, worn: Set<app.tend.core.Outfit>,
-    onBuySeed: (Species) -> Boolean, onBuyDecor: (app.tend.core.Decor) -> Boolean, onBuyOutfit: (app.tend.core.Outfit) -> Boolean, onWear: (app.tend.core.Outfit) -> Unit,
+    seeds: Set<Species>, decor: Set<app.tend.core.Decor>,
+    onBuySeed: (Species) -> Boolean, onBuyDecor: (app.tend.core.Decor) -> Boolean,
     onBack: () -> Unit,
 ) {
     val today = LocalDate.now()
-    var tab by rememberSaveable { mutableStateOf(if (SpecialTime.on(today) != null) 3 else 0) }
+    var tab by rememberSaveable { mutableStateOf(if (SpecialTime.on(today) != null) 2 else 0) }
     var note by remember { mutableStateOf<String?>(null) }
     fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)
-    @Composable fun OutfitTile(o: app.tend.core.Outfit, m: Modifier) =
-        ShopTile(
-            o.title, o.whenSold, o.price, coins, o in outfits, o.forSale(today), m,
-            ownedLabel = if (o in worn) tr("Wearing", "Rajta van") else tr("Put on", "Felveszi"), onOwned = { onWear(o) },
-            onBuy = { buy(o.price, onBuyOutfit(o)) },
-        ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalAccessories provides setOf(o.accessory)) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 52.dp, lightweight = true) }
-        }
-    // Any mix of seeds, decorations and outfits, as tiles in one grid.
+    // Any mix of seeds and decorations, as tiles in one grid.
     @Composable fun Tile(item: Any, m: Modifier) = when (item) {
         is Species -> ShopTile(item.title, item.whenSold, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }) { SpeciesIcon(item, 52.dp) }
         is app.tend.core.Decor -> ShopTile(item.title, item.whenSold, item.price, coins, item in decor, item.forSale(today), m, ownedLabel = tr("In the garden", "Kertben"), onBuy = { buy(item.price, onBuyDecor(item)) }) { DecorIcon(item, 52.dp) }
-        is app.tend.core.Outfit -> OutfitTile(item, m)
         else -> Unit
     }
     @Composable fun Items(list: List<Any>) = TileGrid(list) { item, m -> Tile(item, m) }
     @Composable fun Seeds(list: List<Species>) = Items(list)
     @Composable fun Decors(list: List<app.tend.core.Decor>) = Items(list)
-    @Composable fun Outfits(list: List<app.tend.core.Outfit>) = Items(list)
     // Not owned and on sale now first; then the rest of the year's; owned last.
     fun <T> sorted(list: List<T>, owned: (T) -> Boolean, sale: (T) -> Boolean) = list.sortedBy { if (owned(it)) 2 else if (sale(it)) 0 else 1 }
     Column(
@@ -509,7 +406,7 @@ fun ShopScreen(
         }
         Text(tr("The longer a plant grows, the more coins. What you buy stays yours.", "Minél tovább nő egy növény, annál több érme. Amit veszel, megmarad."), style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(tr("Seeds", "Magok"), tr("Garden", "Kert"), avatar.displayName, tr("Special", "Különleges")).forEachIndexed { i, label ->
+            listOf(tr("Seeds", "Magok"), tr("Garden", "Kert"), tr("Special", "Különleges")).forEachIndexed { i, label ->
                 Text(
                     label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
                     color = if (tab == i) Brand.OnMoss else Brand.Moss,
@@ -522,13 +419,6 @@ fun ShopScreen(
         when (tab) {
             0 -> Seeds(sorted(Species.entries, { it in seeds }, { it.forSale(today) }))
             1 -> Decors(sorted(app.tend.core.Decor.entries, { it in decor }, { it.forSale(today) }))
-            2 -> {
-                // The companion as they are now, then what they can wear: tap one you have to put it on or take it off.
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    androidx.compose.runtime.CompositionLocalProvider(LocalAccessories provides worn.map { it.accessory }.toSet()) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 88.dp) }
-                }
-                Outfits(sorted(app.tend.core.Outfit.entries, { it in outfits }, { it.forSale(today) }))
-            }
             else -> {
                 // What's only now: the special time (and how long it lasts), then the season's.
                 if (special != null) {
@@ -539,7 +429,7 @@ fun ShopScreen(
                         }
                         Text(tr("${special.daysLeft(today)} days left", "még ${special.daysLeft(today)} nap"), style = MaterialTheme.typography.labelMedium, color = Brand.Warn)
                     }
-                    Items(Species.entries.filter { it.special == special } + app.tend.core.Decor.entries.filter { it.special == special } + app.tend.core.Outfit.entries.filter { it.special == special })
+                    Items(Species.entries.filter { it.special == special } + app.tend.core.Decor.entries.filter { it.special == special })
                 } else {
                     val next = SpecialTime.entries.minByOrNull { st -> (1..366).first { st.on(today.plusDays(it.toLong())) } }
                     next?.let { st ->
@@ -548,7 +438,7 @@ fun ShopScreen(
                     }
                 }
                 Text(tr("THIS SEASON: ${season.title.uppercase()}", "EZ AZ ÉVSZAK: ${season.title.uppercase()}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
-                Items(Species.entries.filter { it.season == season } + app.tend.core.Decor.entries.filter { it.season == season } + app.tend.core.Outfit.entries.filter { it.season == season })
+                Items(Species.entries.filter { it.season == season } + app.tend.core.Decor.entries.filter { it.season == season })
             }
         }
     }
@@ -574,12 +464,22 @@ private fun lengthText(m: Int) = when {
 
 /** A plant on a little round of grass, the garden's island in small: the preview and the seed tiles. */
 private fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float, seed: Int) {
-    val cx = w / 2; val gy = h * 0.8f
-    val rx = w * 0.36f; val ry = w * 0.1f
-    drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.12f), Color.Transparent), Offset(cx, gy + ry * 2.2f), rx), Offset(cx - rx * 0.8f, gy + ry * 1.6f), Size(rx * 1.6f, ry * 1.1f))
-    drawArc(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFA47A52), Color(0xFF5A3E28)), cx - rx, cx + rx), 0f, 180f, true, Offset(cx - rx, gy - ry + ry * 0.9f), Size(rx * 2, ry * 2))
+    val cx = w / 2; val gy = h * 0.72f
+    val rx = w * 0.36f; val ry = w * 0.095f; val depth = w * 0.07f
+    // Its shadow, then the soil body (the grass round's lower half, deepened), then the grass on top.
+    drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.14f), Color.Transparent), Offset(cx, gy + ry + depth * 2.1f), rx * 0.7f), Offset(cx - rx * 0.7f, gy + ry + depth * 1.7f), Size(rx * 1.4f, ry * 0.9f))
+    val body = Path().apply {
+        moveTo(cx - rx, gy)
+        cubicTo(cx - rx, gy + ry * 1.3f, cx - rx * 0.45f, gy + ry + depth * 1.3f, cx, gy + ry + depth * 1.35f)
+        cubicTo(cx + rx * 0.45f, gy + ry + depth * 1.3f, cx + rx, gy + ry * 1.3f, cx + rx, gy)
+        close()
+    }
+    drawPath(body, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFA47A52), Color(0xFF7E5A3C), Color(0xFF5A3E28)), cx - rx, cx + rx))
+    drawArc(Color(0xFF5E9E45), 0f, 180f, true, Offset(cx - rx, gy - ry + ry * 0.35f), Size(rx * 2, ry * 2))
     drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB4E08A), Color(0xFF6FB050)), Offset(cx - rx * 0.3f, gy - ry * 0.5f), rx * 1.2f), Offset(cx - rx, gy - ry), Size(rx * 2, ry * 2))
-    drawPlant(sp, size, true, cx, gy, w * 0.74f, seed = seed)
+    // Tall ones a little smaller, so the finest still fits.
+    val unit = w * (if (sp == Species.SUNFLOWER) 0.5f else 0.62f) * (if (size >= 5) 0.88f else 1f)
+    drawPlant(sp, size, true, cx, gy, unit, seed = seed)
 }
 
 /**
@@ -610,15 +510,7 @@ fun PlantCard(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.bodySmall)
             Text(lengthText(minutes), style = MaterialTheme.typography.headlineMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            // The seed, as a small button: it opens the others.
-            Row(
-                Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(50)).background(Brand.Sage)
-                    .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }.padding(start = 12.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${chosen.title} · ${bloom.title.lowercase()}", style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.padding(start = 2.dp).size(16.dp).graphicsLayer { rotationZ = 90f })
-            }
+            Text("${chosen.title} · ${bloom.title.lowercase()}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
                 Text(tr("+${bloom.coins} coins if it grows", "+${bloom.coins} érme, ha kinő"), style = MaterialTheme.typography.bodySmall)
@@ -654,7 +546,22 @@ fun PlantCard(
             Text(lengthText(app.tend.core.Tasks.TIMER_MAX), style = MaterialTheme.typography.bodySmall)
         }
     }
-    PrimaryButton(tr("Start", "Indítás"), onStart)
+    // The seed, round, beside Start: the same height, Start takes the rest.
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(Brand.Sage).border(1.5.dp, Brand.Mint.copy(alpha = 0.6f), CircleShape)
+                .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
+                .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(52.dp).clip(CircleShape)) {
+                val gy = size.height * 0.84f
+                drawOval(Soil, Offset(size.width * 0.25f, gy - size.width * 0.045f), Size(size.width * 0.5f, size.width * 0.1f))
+                drawPlant(chosen, 3, true, size.width / 2, gy, size.width * (if (chosen == Species.SUNFLOWER) 0.7f else 0.95f), seed = 1)
+            }
+        }
+        PrimaryButton(tr("Start", "Indítás"), onStart, modifier = Modifier.weight(1f))
+    }
     if (choosing) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { choosing = false }, containerColor = Brand.Sage) {
         SeedSheet(seeds, chosen, bloom, { onPick(it); choosing = false }, onMore?.let { more -> { choosing = false; more() } })
     }

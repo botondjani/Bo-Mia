@@ -30,22 +30,23 @@ enum class SpecialTime(val title: String, private val from: MonthDay, private va
 }
 
 /**
- * What can grow: the daisy is everyone's from the start; the rest are bought with coins. A season's
+ * What can grow: three are everyone's from the start (price 0); the rest are bought with coins. A season's
  * seed is sold only in its season, a special time's only then; once bought, it can be planted any time.
  */
 enum class Species(val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null) {
+    // Three to start with; then prices for a buy every few days of use (a 45-minute plant pays 50).
     DAISY(tr("Daisy", "Százszorszép"), 0),
-    LAVENDER(tr("Lavender", "Levendula"), 80),
-    POPPY(tr("Poppy", "Pipacs"), 100),
-    CACTUS(tr("Cactus", "Kaktusz"), 120),
-    STRAWBERRY(tr("Strawberry", "Eper"), 150),
-    TULIP(tr("Tulip", "Tulipán"), 120, season = Season.SPRING),
-    SUNFLOWER(tr("Sunflower", "Napraforgó"), 120, season = Season.SUMMER),
-    ASTER(tr("Aster", "Őszirózsa"), 120, season = Season.AUTUMN),
-    SNOWDROP(tr("Snowdrop", "Hóvirág"), 120, season = Season.WINTER),
-    PUMPKIN(tr("Pumpkin", "Tök"), 200, special = SpecialTime.HALLOWEEN),
-    HELLEBORE(tr("Christmas rose", "Karácsonyi rózsa"), 200, special = SpecialTime.ADVENT),
-    ST_JOHNS_WORT(tr("St John's wort", "Orbáncfű"), 200, special = SpecialTime.MIDSUMMER),
+    LAVENDER(tr("Lavender", "Levendula"), 0),
+    POPPY(tr("Poppy", "Pipacs"), 0),
+    CACTUS(tr("Cactus", "Kaktusz"), 180),
+    STRAWBERRY(tr("Strawberry", "Eper"), 260),
+    TULIP(tr("Tulip", "Tulipán"), 220, season = Season.SPRING),
+    SUNFLOWER(tr("Sunflower", "Napraforgó"), 220, season = Season.SUMMER),
+    ASTER(tr("Aster", "Őszirózsa"), 220, season = Season.AUTUMN),
+    SNOWDROP(tr("Snowdrop", "Hóvirág"), 220, season = Season.WINTER),
+    PUMPKIN(tr("Pumpkin", "Tök"), 380, special = SpecialTime.HALLOWEEN),
+    HELLEBORE(tr("Christmas rose", "Karácsonyi rózsa"), 380, special = SpecialTime.ADVENT),
+    ST_JOHNS_WORT(tr("St John's wort", "Orbáncfű"), 380, special = SpecialTime.MIDSUMMER),
     ;
 
     /** Can be bought on [date]: always, in its season, or during its special time. */

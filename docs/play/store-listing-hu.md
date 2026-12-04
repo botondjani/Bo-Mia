@@ -31,7 +31,7 @@ TEDD LE A TELEFONT, NŐJÖN A KERT
 BOLT, ÉVSZAKOK, KÜLÖNLEGES IDŐK
 • Magok: százszorszép, levendula, pipacs, kaktusz, eper, és évszakonként a sajátja: tulipán, napraforgó, őszirózsa, hóvirág
 • Díszek a kertbe: kerítés, pad, lámpás, madárodú, kerti törpe, madárijesztő
-• Ruhák Bónak: sapkák, sálak, szemüvegek, amiket fel- és levehetsz
+• Bo az évszakhoz öltözik: tavasszal virágkoszorú, télen bojtos sapka, adventkor mikulássapka
 • Különleges idők: adventkor karácsonyi rózsa, kis fenyő fényekkel és mikulássapka; töklámpás-estén tök és boszorkánykalap; Szent Iván-éjkor szentjánosbogarak
 • A kert az évszakkal változik: télen hó, ősszel avar, tavasszal virágos rét
 
