@@ -12,6 +12,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -148,6 +150,8 @@ fun CharacterView(
     val rig = if (lightweight) null else RiveRig.bytes(LocalContext.current)
     var failed by remember { mutableStateOf(false) }
     val accessories = LocalAccessories.current
+    // Read out as the companion's name; tapping them is a little play, not an action to announce.
+    val modifier = modifier.clearAndSetSemantics { contentDescription = avatar.displayName }
     if (rig != null && !failed) RiveCharacter(rig, avatar, when { reading -> RiveRig.READING; mood == Mood.SLEEPING -> RiveRig.SLEEPING; mood == Mood.SLEEPY -> RiveRig.SLEEPY; else -> mood.ordinal.toFloat() }, accessories, scientist, prop, size, modifier) { failed = true }
     else DrawnCharacter(avatar, mood, size, modifier, reading, accessories, scientist, prop)
 }

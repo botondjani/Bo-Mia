@@ -59,7 +59,7 @@ fun WeekCard(view: WeekView, onOpen: (() -> Unit)? = null, total: List<Int?> = e
     // Hour lines with their labels in a narrow gutter on the left, so the bars can be read.
     val gutter = 30.dp
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 9.sp, color = Brand.Muted)
+    val labelStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
     val step = when { top <= 150 -> 30; top <= 330 -> 60; top <= 660 -> 120; else -> 240 }
     Canvas(Modifier.fillMaxWidth().height(110.dp).pointerInput(Unit) {
         detectTapGestures { o -> val g = gutter.toPx(); val i = ((o.x - g) / ((size.width - g) / 7f)).toInt().coerceIn(0, 6); picked = if (picked == i) null else i }
@@ -110,7 +110,7 @@ fun WeekCard(view: WeekView, onOpen: (() -> Unit)? = null, total: List<Int?> = e
             val date = java.time.LocalDate.now().minusDays((6 - i).toLong())
             Text(
                 if (i == 6) tr("Today", "Ma") else date.dayOfWeek.getDisplayName(TextStyle.SHORT, app.tend.core.Lang.locale),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 10.sp), color = Brand.Muted,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = Brand.Muted,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
         }
@@ -124,7 +124,7 @@ fun WeekCard(view: WeekView, onOpen: (() -> Unit)? = null, total: List<Int?> = e
             a < b -> tr("${b - a} min a day less than the week before.", "Napi ${b - a} perccel kevesebb, mint az előző héten.")
             else -> tr("${a - b} min a day more than the week before.", "Napi ${a - b} perccel több, mint az előző héten.")
         },
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted,
+        style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
     )
     // The key: a swatch for each colour, and the dashes.
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -132,7 +132,7 @@ fun WeekCard(view: WeekView, onOpen: (() -> Unit)? = null, total: List<Int?> = e
         fun Key(label: String, draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) = Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Canvas(Modifier.size(12.dp), onDraw = draw)
             Spacer(Modifier.width(4.dp))
-            Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp), color = Brand.Muted)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
         }
         if (total.isNotEmpty()) Key(tr("All screen time", "Teljes képernyőidő")) { drawRoundRect(Brand.Mint.copy(alpha = 0.45f), cornerRadius = CornerRadius(3.dp.toPx())) }
         Key(tr("Picked apps", "Kiválasztott appok")) { drawRoundRect(Brand.Moss.copy(alpha = 0.8f), cornerRadius = CornerRadius(3.dp.toPx())) }

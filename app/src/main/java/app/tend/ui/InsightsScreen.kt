@@ -113,7 +113,7 @@ fun InsightsScreen(
         val now = app.tend.core.Garden.summary(week)
         WeekRow(tr("Phone down", "Telefon le"), InsightsOf.hours(now.minutes), tr("last week ${InsightsOf.hours(before.minutes)}", "múlt héten ${InsightsOf.hours(before.minutes)}")) {
             if (now.minutes > before.minutes) Text(
-                "+${InsightsOf.hours(now.minutes - before.minutes)}", style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), color = Brand.Moss,
+                "+${InsightsOf.hours(now.minutes - before.minutes)}", style = MaterialTheme.typography.labelMedium, color = Brand.Moss,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Sage).padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
@@ -162,14 +162,14 @@ fun InsightsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(false to tr("Weeks", "Hetek"), true to tr("Months", "Hónapok")).forEach { (m, label) ->
                 Text(
-                    label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = if (months == m) androidx.compose.ui.graphics.Color.White else Brand.Moss,
+                    label, style = MaterialTheme.typography.labelMedium, color = if (months == m) Brand.OnMoss else Brand.Moss,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (months == m) Brand.Moss else Brand.Sage).tappable { months = m }.padding(horizontal = 14.dp, vertical = 6.dp),
                 )
             }
         }
         if (months) BarsChart(insights.months.map { (m, v) -> m.atDay(1).format(DateTimeFormatter.ofPattern("MMM", app.tend.core.Lang.locale)) to v }, insights.normal)
         else BarsChart(insights.weeks.map { (d, v) -> d.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) to v }, insights.normal)
-        Text(tr("Tap a bar to see it. The dashed line is your normal before tend.", "Koppints egy oszlopra a részletekért. A szaggatott vonal a tend előtti megszokott időd."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+        Text(tr("Tap a bar to see it. The dashed line is your normal before tend.", "Koppints egy oszlopra a részletekért. A szaggatott vonal a tend előtti megszokott időd."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
     }
 
     // Each app, before and now.
@@ -222,7 +222,7 @@ fun InsightsScreen(
 private fun WeekRow(what: String, value: String, under: String?, badge: @Composable () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
     Column(Modifier.weight(1f)) {
         Text(what, style = MaterialTheme.typography.bodyMedium)
-        if (under != null) Text(under, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+        if (under != null) Text(under, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
     }
     Spacer(Modifier.width(8.dp))
     Text(value, style = MaterialTheme.typography.titleMedium, color = Brand.Moss, maxLines = 1)
@@ -236,7 +236,7 @@ private fun Change(before: Int, now: Int, small: Boolean = false) {
     val pct = ((now - before) * 100f / before).roundToInt()
     Text(
         if (pct <= 0) "−${-pct}%" else "+$pct%",
-        style = if (small) MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp) else MaterialTheme.typography.titleMedium,
+        style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
         color = if (pct <= 0) Brand.Moss else Brand.Muted,
         maxLines = 1, softWrap = false,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (pct <= 0) Brand.Sage else Brand.Card).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -249,7 +249,7 @@ private fun Tile(value: String, label: String, modifier: Modifier) = Column(
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Text(value, style = MaterialTheme.typography.headlineMedium, color = Brand.Moss)
-    Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, textAlign = TextAlign.Center)
+    Text(label, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center)
 }
 
 /**

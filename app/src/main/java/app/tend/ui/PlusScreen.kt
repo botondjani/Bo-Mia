@@ -80,7 +80,7 @@ fun PlusScreen(
     }
     Text(
         tr("Free stays free: the pause, your minutes, the garden and friends.", "Ami ingyenes, az is marad: a Megállító, a perceid, a kert és a barátok."),
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), textAlign = TextAlign.Center, color = Brand.Muted,
+        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = Brand.Muted,
     )
     if (!paid && !included) {
         if (canBuy) PrimaryButton(tr("Get Plus", "Kérem a Plust"), onBuy, modifier = Modifier.fillMaxWidth())
@@ -98,7 +98,7 @@ private fun Feature(icon: String, title: String, body: String) = Row(verticalAli
     Spacer(Modifier.width(12.dp))
     Column {
         Text(title, style = MaterialTheme.typography.titleSmall)
-        Text(body, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = Brand.Muted)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
     }
 }
 
@@ -108,7 +108,10 @@ fun PlusMark(modifier: Modifier = Modifier) = Row(
     modifier.clip(RoundedCornerShape(50)).background(Brand.Plus).padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    TendIcons.Glyph("star", 10.dp, tint = androidx.compose.ui.graphics.Color.White)
+    TendIcons.Glyph("star", 10.dp, tint = PlusInk)
     Spacer(Modifier.width(3.dp))
-    Text("PLUS", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = androidx.compose.ui.graphics.Color.White)
+    Text("PLUS", style = MaterialTheme.typography.labelSmall, color = PlusInk)
 }
+
+/** Text on the amber Plus mark: deep brown (white on amber fails contrast). */
+private val PlusInk = androidx.compose.ui.graphics.Color(0xFF3A2806)

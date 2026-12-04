@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +52,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.material3.minimumInteractiveComponentSize
 import app.tend.core.Avatar
 import app.tend.core.Budget
 import app.tend.core.BudgetConfig
@@ -81,6 +88,8 @@ fun HomeScreen(
     todayPlants: List<app.tend.core.Plant> = emptyList(),
     coins: Int = 0,
     onOpenGarden: () -> Unit = {},
+    /** The shop, for more seeds (from the seed picker). */
+    onOpenShop: (() -> Unit)? = null,
     /** Logged days, for the week's chart (today is drawn live from [day]). */
     history: List<app.tend.core.DaySummary> = emptyList(),
     /** On a break until then (epoch ms); in the past = none. */
@@ -195,30 +204,17 @@ fun HomeScreen(
             if (focusSecondsLeft == null) {
                 var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(app.tend.core.Tasks.clampTimer(timerMinutes)) }
                 fun nudge(d: Int) { minutes = app.tend.core.Tasks.clampTimer(minutes + d); onTimerMinutes(minutes) }
-                // Minus and plus drawn, not typed: a font's glyphs sit off-centre in a circle.
-                @Composable
-                fun Nudge(plus: Boolean, on: Boolean, onTap: () -> Unit) = Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Brand.Mint.copy(alpha = if (on) 0.25f else 0.1f)).then(if (on) Modifier.tappable(onClick = onTap) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    androidx.compose.foundation.Canvas(Modifier.size(13.dp)) {
-                        val col = if (on) Brand.Moss else Brand.Muted.copy(alpha = 0.4f)
-                        val w = 2.2.dp.toPx()
-                        drawLine(col, androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), w, androidx.compose.ui.graphics.StrokeCap.Round)
-                        if (plus) drawLine(col, androidx.compose.ui.geometry.Offset(size.width / 2, 0f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round)
-                    }
-                }
                 Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(tr("Phone down, plant something", "Tedd le a telefont, ültess valamit"), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Text(
                         tr("It grows while every app waits. Pick up the phone, and it wilts.", "Addig nő, amíg minden app vár. Ha felveszed a telefont, elhervad."),
                         style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
-                    SeedPicker(seeds, seed, onSeed)
+                    SeedPicker(seeds, seed, onSeed, onOpenShop)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Nudge(false, minutes > app.tend.core.Tasks.TIMER_MIN) { nudge(-app.tend.core.Tasks.TIMER_STEP) }
-                        Text(tr("$minutes min", "$minutes perc"), style = MaterialTheme.typography.headlineSmall, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, modifier = Modifier.width(104.dp))
-                        Nudge(true, minutes < app.tend.core.Tasks.TIMER_MAX) { nudge(app.tend.core.Tasks.TIMER_STEP) }
+                        StepButton(false, tr("5 minutes less", "5 perccel kevesebb"), minutes > app.tend.core.Tasks.TIMER_MIN) { nudge(-app.tend.core.Tasks.TIMER_STEP) }
+                        Text(tr("$minutes min", "$minutes perc"), style = MaterialTheme.typography.headlineSmall, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, modifier = Modifier.widthIn(min = 112.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                        StepButton(true, tr("5 minutes more", "5 perccel több"), minutes < app.tend.core.Tasks.TIMER_MAX) { nudge(app.tend.core.Tasks.TIMER_STEP) }
                     }
                     PrimaryButton(tr("Start", "Indítás"), { onStartFocus(app.tend.core.Tasks.timer(minutes)) }, modifier = Modifier.fillMaxWidth())
                 }
@@ -379,12 +375,12 @@ private fun StatsAsk(onStats: (Boolean) -> Unit) = Column(
     Text(tr("Share anonymous counts, like which screens get used. Never your apps or name.", "Névtelen számok megosztása, például hogy mely képernyőket használják. Az appjaid és a neved soha."), style = MaterialTheme.typography.bodyMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
         Text(
-            tr("Sure", "Persze"), style = MaterialTheme.typography.labelLarge, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Brand.Moss).tappable { onStats(true) }.padding(vertical = 10.dp),
+            tr("Sure", "Persze"), style = MaterialTheme.typography.labelLarge, color = Brand.OnMoss, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Brand.Moss).tappable { onStats(true) }.padding(vertical = 14.dp),
         )
         Text(
             tr("No thanks", "Köszi, nem"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Brand.Sage).tappable { onStats(false) }.padding(vertical = 10.dp),
+            modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Brand.Sage).tappable { onStats(false) }.padding(vertical = 14.dp),
         )
     }
 }
@@ -423,7 +419,7 @@ private fun NextSteps(
         )
         Text(
             tr("Not now", "Most nem"), style = MaterialTheme.typography.labelLarge, color = Brand.Muted,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).tappable(onClick = onDismiss).padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(10.dp)).tappable(onClick = onDismiss).padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
     // The next card peeks in from the right, so it's clear there's more to swipe.
@@ -448,13 +444,13 @@ private fun NextSteps(
             Column(Modifier.weight(1f)) {
                 Text(step.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(
-                    step.body, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Brand.Muted,
+                    step.body, style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
                     minLines = 2, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                step.cta, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = Color.White, maxLines = 1,
+                step.cta, style = MaterialTheme.typography.labelMedium, color = Brand.OnMoss, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Moss).padding(horizontal = 12.dp, vertical = 7.dp),
             )
         }
@@ -505,7 +501,7 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
         onDismissRequest = { asking = false },
         title = { Text(tr("Let it wilt?", "Elengeded?")) },
         text = { Text(tr("If you stop now, ${species.the} wilts. It stays in your garden, dry.", "Ha most abbahagyod, ${species.the} elhervad. Szárazon a kertedben marad.")) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; onCancel() }) { Text(tr("Stop", "Abbahagyom"), color = Brand.Coral) } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; onCancel() }) { Text(tr("Stop", "Abbahagyom"), color = Brand.Warn) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text(tr("Keep growing", "Hadd nőjön"), color = Brand.Moss) } },
         containerColor = Brand.Card,
     )
@@ -546,7 +542,12 @@ private fun FocusTimerContent(
                 Box(Modifier.align(Alignment.BottomStart).offset(x = (-62).dp)) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 72.dp) }
                 FaceDownPhone(Modifier.align(Alignment.BottomEnd).offset(x = 74.dp, y = 2.dp))
             }
-            Text("%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.headlineLarge, color = Brand.Moss)
+            // Said in whole minutes: a screen reader doesn't need every second.
+            val minutesLeft = ((secondsLeft + 59) / 60).toInt()
+            Text(
+                "%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.headlineLarge, color = Brand.Moss,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = tr("$minutesLeft min left", "még $minutesLeft perc") },
+            )
         }
     }
     Text(
@@ -650,10 +651,10 @@ private fun GoodNightCard(avatar: Avatar, strict: Boolean, onWake: () -> Unit) =
         Column(Modifier.weight(1f).padding(end = 34.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(tr("Good night", "Jó éjt"), style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text(tr("Your apps rest until 7:00.", "Az appjaid reggel 7:00-ig pihennek."), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
-            if (strict) Text(tr("Strict mode: they wake at 7:00", "Szigorú fokozat: 7:00-kor ébrednek"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Color.White.copy(alpha = 0.6f))
+            if (strict) Text(tr("Strict mode: they wake at 7:00", "Szigorú fokozat: 7:00-kor ébrednek"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
             else Text(
                 tr("Need them?", "Kellenek?"), style = MaterialTheme.typography.labelLarge, color = Color.White,
-                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).tappable(onClick = onWake).padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).tappable(onClick = onWake).padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
     }
@@ -669,11 +670,11 @@ private fun ScreenTimeRow(today: Int, yesterday: Int?, onOpen: () -> Unit) = Row
     fun hm(m: Int) = if (m >= 60) tr("${m / 60} h ${m % 60} min", "${m / 60} ó ${m % 60} p") else tr("$m min", "$m perc")
     Column(Modifier.weight(1f)) {
         Text(tr("Screen time today", "Képernyőidő ma"), style = MaterialTheme.typography.bodyMedium)
-        Text(tr("All apps", "Az összes app"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp), color = Brand.Muted)
+        Text(tr("All apps", "Az összes app"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
     }
     Column(horizontalAlignment = Alignment.End) {
         Text(hm(today), style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
-        if (yesterday != null) Text(tr("yesterday ${hm(yesterday)}", "tegnap ${hm(yesterday)}"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp), color = Brand.Muted)
+        if (yesterday != null) Text(tr("yesterday ${hm(yesterday)}", "tegnap ${hm(yesterday)}"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
     }
     Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.padding(start = 6.dp).size(20.dp))
 }
@@ -682,11 +683,14 @@ private fun ScreenTimeRow(today: Int, yesterday: Int?, onOpen: () -> Unit) = Row
 @Composable
 fun MinutesSummary(remaining: Int, available: Int, modifier: Modifier = Modifier, onClick: () -> Unit = {}) =
     // A little wider in Hungarian: "perc maradt" is longer than "min left".
-    Column(modifier.width(if (app.tend.core.Lang.hu) 118.dp else 96.dp).tappable(onClick = onClick), horizontalAlignment = Alignment.End) {
+    Column(
+        modifier.widthIn(min = if (app.tend.core.Lang.hu) 118.dp else 96.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).heightIn(min = 48.dp).tappable(label = tr("How the minutes work", "Hogyan működnek a percek"), onClick = onClick),
+        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center,
+    ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(if (remaining > 0) "$remaining" else "0", style = MaterialTheme.typography.headlineMedium, color = if (remaining > 0) Brand.Moss else Brand.Coral)
             Spacer(Modifier.width(4.dp))
-            Text(tr("min left", "perc maradt"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Ink, modifier = Modifier.padding(bottom = 4.dp))
+            Text(tr("min left", "perc maradt"), style = MaterialTheme.typography.bodySmall, color = Brand.Ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 4.dp))
         }
         val left by animateFloatAsState((remaining.toFloat() / available.coerceAtLeast(1)).coerceIn(0f, 1f), tween(700), label = "left")
         Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Brand.Card)) {

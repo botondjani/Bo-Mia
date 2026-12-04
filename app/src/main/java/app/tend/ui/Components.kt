@@ -44,6 +44,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.minimumInteractiveComponentSize
 
 /** Spacing scale: every gap in the app is one of these. */
 object Space {
@@ -61,16 +68,19 @@ fun Modifier.surface(radius: Dp = 24.dp, color: Color = Brand.Card): Modifier = 
     .clip(RoundedCornerShape(radius))
     .background(color)
 
-/** Tap with a gentle press-in and a light haptic tick. */
+/**
+ * Tap with a gentle press-in and a light haptic tick. Read out as a button ([role]); [label] says what
+ * a tap does when the text alone doesn't ("Open the garden").
+ */
 @Composable
-fun Modifier.tappable(haptic: Boolean = true, onClick: () -> Unit): Modifier {
+fun Modifier.tappable(haptic: Boolean = true, role: Role? = Role.Button, label: String? = null, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = 600f), label = "press")
     val haptics = LocalHapticFeedback.current
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(source, indication = null) {
+        .clickable(source, indication = null, onClickLabel = label, role = role) {
             if (haptic) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         }
@@ -84,35 +94,35 @@ fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Colum
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) = Box(
-    modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(18.dp))
+    modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp))
         .background(if (enabled) Brand.Moss else Brand.Moss.copy(alpha = 0.25f))
         .then(if (enabled) Modifier.tappable(onClick = onClick) else Modifier),
     contentAlignment = Alignment.Center,
-) { Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White) }
+) { Text(text, style = MaterialTheme.typography.titleMedium, color = Brand.OnMoss, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
 
 /** Quiet alternative to the primary action: tonal, never grey outlines. */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) = Box(
-    modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp))
+    modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp))
         .background(Brand.Mint.copy(alpha = if (enabled) 0.22f else 0.1f))
         .then(if (enabled) Modifier.tappable(onClick = onClick) else Modifier),
     contentAlignment = Alignment.Center,
-) { Text(text, style = MaterialTheme.typography.titleMedium, color = if (enabled) Brand.Moss else Brand.Muted) }
+) { Text(text, style = MaterialTheme.typography.titleMedium, color = if (enabled) Brand.Moss else Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
 
 /** Small pill-shaped action at the end of a row ("Done", "Start"). */
 @Composable
 fun ChipButton(text: String, onClick: () -> Unit, filled: Boolean = true) = Text(
     text,
     style = MaterialTheme.typography.labelLarge,
-    color = if (filled) Color.White else Brand.Moss,
+    color = if (filled) Brand.OnMoss else Brand.Moss,
     textAlign = TextAlign.Center,
-    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (filled) Brand.Moss else Brand.Mint.copy(alpha = 0.22f))
+    modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(if (filled) Brand.Moss else Brand.Mint.copy(alpha = 0.22f))
         .tappable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
 )
 
 @Composable
 fun IconButtonSoft(icon: ImageVector, description: String, onClick: () -> Unit) = Box(
-    Modifier.size(44.dp).surface(radius = 22.dp).tappable(onClick = onClick),
+    Modifier.size(48.dp).surface(radius = 24.dp).tappable(onClick = onClick),
     contentAlignment = Alignment.Center,
 ) { Icon(icon, description, tint = Brand.Ink, modifier = Modifier.size(22.dp)) }
 
@@ -169,6 +179,8 @@ fun HoldToConfirm(label: String, modifier: Modifier = Modifier, seconds: Float =
                     if (progress.value < 1f) { fill.cancel(); scope.launch { progress.animateTo(0f, androidx.compose.animation.core.tween(250)) } }
                 })
             }
+            // TalkBack: double-tap and hold does it (a long press, still not a plain tap).
+            .semantics { onLongClick(label) { onDone(); true } }
             .drawBehind { drawRect(Brand.Mint, size = size.copy(width = size.width * progress.value)) }
             .padding(vertical = 13.dp),
         contentAlignment = Alignment.Center,
@@ -184,3 +196,23 @@ fun HoldToConfirm(label: String, modifier: Modifier = Modifier, seconds: Float =
 @Composable
 fun Modifier.sheetBody(height: Float = 0.82f): Modifier = this.fillMaxHeight(height).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = Space.xl)
 
+
+/**
+ * A round minus or plus, drawn (a font's glyphs sit off-centre in a circle): 48dp to tap, said as
+ * [description] ("5 minutes more"), greyed and inert when not [enabled]. [diameter] is the visible circle.
+ */
+@Composable
+fun StepButton(plus: Boolean, description: String, enabled: Boolean = true, diameter: Dp = 48.dp, onClick: () -> Unit) = Box(
+    Modifier.minimumInteractiveComponentSize().size(diameter).clip(androidx.compose.foundation.shape.CircleShape)
+        .background(Brand.Mint.copy(alpha = if (enabled) 0.25f else 0.1f))
+        .then(if (enabled) Modifier.tappable(onClick = onClick) else Modifier)
+        .semantics { contentDescription = description; if (!enabled) disabled() },
+    contentAlignment = Alignment.Center,
+) {
+    androidx.compose.foundation.Canvas(Modifier.size(diameter * 0.28f)) {
+        val col = if (enabled) Brand.Moss else Brand.Muted.copy(alpha = 0.4f)
+        val w = 2.2.dp.toPx()
+        drawLine(col, androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2), w, androidx.compose.ui.graphics.StrokeCap.Round)
+        if (plus) drawLine(col, androidx.compose.ui.geometry.Offset(size.width / 2, 0f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}

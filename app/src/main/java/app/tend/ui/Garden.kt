@@ -1,5 +1,17 @@
 package app.tend.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import app.tend.core.tr
 
 import androidx.compose.foundation.Canvas
@@ -9,6 +21,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -308,13 +321,13 @@ fun DrawScope.drawDecor(d: app.tend.core.Decor, cx: Float, ground: Float, u: Flo
 
 /** A decoration on its own, for the shop. */
 @Composable
-fun DecorIcon(d: app.tend.core.Decor, size: androidx.compose.ui.unit.Dp) = Canvas(Modifier.size(size).clip(CircleShape).background(Color(0xFFE3EFDC))) {
+fun DecorIcon(d: app.tend.core.Decor, size: androidx.compose.ui.unit.Dp) = Canvas(Modifier.size(size).clip(CircleShape).background(Brand.Leaf)) {
     drawDecor(d, this.size.width / 2, this.size.height * 0.84f, this.size.width * 1.1f)
 }
 
 /** A seed's look on its own (in the shop and the picker): grown, of a good size, on a little mound. */
 @Composable
-fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size).clip(CircleShape).background(Color(0xFFE3EFDC))) {
+fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size).clip(CircleShape).background(Brand.Leaf)) {
     val unit = this.size.width
     val ground = this.size.height * 0.86f
     drawOval(Soil, Offset(unit * 0.22f, ground - unit * 0.05f), Size(unit * 0.56f, unit * 0.12f))
@@ -364,7 +377,8 @@ fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDat
                     val r = ((at.y - top) / (cell * ROW)).toInt()
                     plants.getOrNull(r * GARDEN_COLUMNS + c)?.let(onTap)
                 }
-            } else Modifier),
+            } else Modifier)
+            .semantics { contentDescription = gardenDescription(plants, decor, season, special) },
     ) {
         drawRect(ground)
         val cell = size.width / GARDEN_COLUMNS
@@ -420,7 +434,18 @@ fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDat
             }
             null -> Unit
         }
+        // In the dark theme, dusk: the same garden, a little dimmer, so it doesn't glare.
+        if (Brand.dark) drawRect(Color(0xFF0A0F0C).copy(alpha = 0.18f))
     }
+}
+
+/** The garden in words, for screen readers: "Winter garden, Advent. 2 plants · 1 h 10 min · 1 wilted. Daisy, daisy. Decorations: fence." */
+private fun gardenDescription(plants: List<Plant>, decor: Collection<app.tend.core.Decor>, season: Season, special: SpecialTime?): String {
+    val head = tr("${season.title} garden", "Kert, ${season.title.lowercase()}") + (special?.let { ", ${it.title}" } ?: "") + ". "
+    val body = if (plants.isEmpty()) tr("Nothing planted yet.", "Még nincs ültetve semmi.") else gardenLine(plants) + ". " +
+        plants.groupBy { it.species }.entries.joinToString(", ") { (sp, l) -> "${sp.title} ${l.size}" } + "."
+    val things = if (decor.isEmpty()) "" else tr(" Decorations: ", " Díszek: ") + decor.sortedBy { it.ordinal }.joinToString(", ") { it.title.lowercase() } + "."
+    return head + body + things
 }
 
 /** A few words for a stretch of the garden: "4 plants · 95 min · 1 wilted". */
@@ -435,7 +460,8 @@ private fun hours(m: Int) = if (m >= 60) tr("${m / 60} h ${m % 60} min", "${m / 
 /** The coins, as a small pill. */
 @Composable
 fun CoinPill(coins: Int, modifier: Modifier = Modifier) = Row(
-    modifier.clip(RoundedCornerShape(50)).background(Brand.Card).padding(horizontal = 10.dp, vertical = 5.dp),
+    modifier.clip(RoundedCornerShape(50)).background(Brand.Card).padding(horizontal = 10.dp, vertical = 5.dp)
+        .clearAndSetSemantics { contentDescription = tr("$coins coins", "$coins érme") },
     verticalAlignment = Alignment.CenterVertically,
 ) {
     CoinIcon(16.dp)
@@ -481,8 +507,9 @@ fun GardenScreen(plants: List<Plant>, coins: Int, onShop: () -> Unit, onBack: ()
             listOf(tr("Today", "Ma"), tr("Week", "Hét"), tr("Month", "Hónap"), tr("All", "Mind")).forEachIndexed { i, label ->
                 Text(
                     label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-                    color = if (span == i) Color.White else Brand.Moss,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (span == i) Brand.Moss else Color.Transparent).tappable { span = i; picked = null }.padding(vertical = 8.dp),
+                    color = if (span == i) Brand.OnMoss else Brand.Moss,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (span == i) Brand.Moss else Color.Transparent)
+                        .semantics { selected = span == i }.tappable(role = Role.Tab) { span = i; picked = null }.heightIn(min = 48.dp).wrapContentHeight(),
                 )
             }
         }
@@ -526,23 +553,26 @@ private fun ShopTile(
     title: String, whenSold: String?, price: Int, coins: Int, owned: Boolean, forSale: Boolean, modifier: Modifier,
     ownedLabel: String = tr("Yours", "Megvan"), onOwned: (() -> Unit)? = null, onBuy: () -> Unit, picture: @Composable () -> Unit,
 ) = Column(
-    modifier.surface(radius = 20.dp).then(if (owned && onOwned != null) Modifier.tappable(onClick = onOwned) else Modifier).padding(12.dp),
+    modifier.surface(radius = 20.dp).then(if (owned && onOwned != null) Modifier.tappable(label = ownedLabel, onClick = onOwned) else Modifier).padding(12.dp),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     picture()
-    Text(title, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 1)
-    Text(whenSold ?: tr("All year", "Egész évben"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, maxLines = 1)
+    Text(title, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 2)
+    Text(whenSold ?: tr("All year", "Egész évben"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+    // Tiles side by side are the same height: the price sits at the bottom of both.
+    Spacer(Modifier.weight(1f))
     when {
         owned -> Text(ownedLabel, style = MaterialTheme.typography.labelLarge, color = Brand.Moss, modifier = Modifier.padding(vertical = 6.dp))
-        !forSale -> Text(tr("Not now", "Most nem kapható"), style = MaterialTheme.typography.labelLarge, color = Brand.Muted, modifier = Modifier.padding(vertical = 6.dp))
+        !forSale -> Text(tr("Not sold now", "Most nem kapható"), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, maxLines = 1, modifier = Modifier.padding(vertical = 6.dp))
         else -> Row(
-            Modifier.clip(RoundedCornerShape(50)).background(if (coins >= price) Brand.Moss else Brand.Mint.copy(alpha = 0.4f))
-                .tappable(onClick = onBuy).padding(horizontal = 14.dp, vertical = 7.dp),
+            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(if (coins >= price) Brand.Moss else Brand.Mint.copy(alpha = 0.3f))
+                .clearAndSetSemantics { contentDescription = tr("Buy $title, $price coins", "$title megvétele, $price érme") }
+                .tappable(onClick = onBuy).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CoinIcon(14.dp)
             Spacer(Modifier.width(5.dp))
-            Text("$price", style = MaterialTheme.typography.labelLarge, color = if (coins >= price) Color.White else Brand.Moss)
+            Text("$price", style = MaterialTheme.typography.labelLarge, color = if (coins >= price) Brand.OnMoss else Brand.Moss)
         }
     }
 }
@@ -551,8 +581,8 @@ private fun ShopTile(
 @Composable
 private fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     items.chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEach { tile(it, Modifier.weight(1f)) }
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
@@ -610,13 +640,14 @@ fun ShopScreen(
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(tr("Seeds", "Magok"), tr("Garden", "Kert"), avatar.displayName, tr("Special", "Különleges")).forEachIndexed { i, label ->
                 Text(
-                    label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), textAlign = TextAlign.Center, maxLines = 1,
-                    color = if (tab == i) Color.White else Brand.Moss,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Brand.Moss else Color.Transparent).tappable { tab = i; note = null }.padding(vertical = 8.dp),
+                    label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
+                    color = if (tab == i) Brand.OnMoss else Brand.Moss,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Brand.Moss else Color.Transparent)
+                        .semantics { selected = tab == i }.tappable(role = Role.Tab) { tab = i; note = null }.heightIn(min = 48.dp).wrapContentHeight(),
                 )
             }
         }
-        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Coral) }
+        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         when (tab) {
             0 -> Seeds(sorted(Species.entries, { it in seeds }, { it.forSale(today) }))
             1 -> Decors(sorted(app.tend.core.Decor.entries, { it in decor }, { it.forSale(today) }))
@@ -633,7 +664,7 @@ fun ShopScreen(
                     Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(special.title, style = MaterialTheme.typography.titleLarge, color = Brand.Moss)
                         Text(special.line, style = MaterialTheme.typography.bodyMedium)
-                        Text(tr("${special.daysLeft(today)} more days", "Még ${special.daysLeft(today)} napig"), style = MaterialTheme.typography.labelLarge, color = Brand.Coral)
+                        Text(tr("${special.daysLeft(today)} more days", "Még ${special.daysLeft(today)} napig"), style = MaterialTheme.typography.labelLarge, color = Brand.Warn)
                     }
                     Items(Species.entries.filter { it.special == special } + app.tend.core.Decor.entries.filter { it.special == special } + app.tend.core.Outfit.entries.filter { it.special == special })
                 } else {
@@ -652,19 +683,29 @@ fun ShopScreen(
 
 /** The seeds to plant, in a row: the chosen one ringed. */
 @Composable
-fun SeedPicker(seeds: List<Species>, chosen: Species, onPick: (Species) -> Unit) = Row(
-    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
+fun SeedPicker(seeds: List<Species>, chosen: Species, onPick: (Species) -> Unit, onMore: (() -> Unit)? = null) = Row(
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
 ) {
     seeds.forEach { s ->
         Column(
             Modifier.clip(RoundedCornerShape(16.dp)).background(if (s == chosen) Brand.Mint.copy(alpha = 0.35f) else Color.Transparent)
                 .border(2.dp, if (s == chosen) Brand.Moss else Color.Transparent, RoundedCornerShape(16.dp))
-                .tappable { onPick(s) }.padding(6.dp),
+                .semantics { selected = s == chosen }.tappable(role = Role.RadioButton) { onPick(s) }.padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SpeciesIcon(s, 44.dp)
-            Text(s.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 13.sp), maxLines = 2, minLines = 2, modifier = Modifier.width(76.dp), textAlign = TextAlign.Center)
+            Text(s.title, style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp), color = if (s == chosen) Brand.Ink else Brand.Muted, maxLines = 2, minLines = 2, modifier = Modifier.widthIn(min = 76.dp), textAlign = TextAlign.Center)
         }
+    }
+    // More seeds: to the shop.
+    if (onMore != null) Column(
+        Modifier.clip(RoundedCornerShape(16.dp)).tappable(label = tr("Open the shop", "A bolt megnyitása"), onClick = onMore).padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).border(1.5.dp, Brand.Mint, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(TendIcons.vector("plus"), null, tint = Brand.Moss, modifier = Modifier.size(20.dp))
+        }
+        Text(tr("More seeds", "Több mag"), style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp), color = Brand.Moss, maxLines = 2, minLines = 2, modifier = Modifier.widthIn(min = 76.dp), textAlign = TextAlign.Center)
     }
 }
 
@@ -681,7 +722,7 @@ fun GrowingPlant(species: Species, minutes: Int, progress: Float, modifier: Modi
 /** Home's garden card: today's plants (or a word on what to do), the coins, and the way in. */
 @Composable
 fun TodayGardenCard(today: List<Plant>, coins: Int, onOpen: () -> Unit) = Column(
-    Modifier.fillMaxWidth().surface(radius = 24.dp).tappable(onClick = onOpen).padding(16.dp),
+    Modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Open the garden", "A kert megnyitása"), onClick = onOpen).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {

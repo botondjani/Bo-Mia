@@ -294,7 +294,7 @@ class InterstitialActivity : ComponentActivity() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = if (enabled) Brand.Moss else Brand.Muted, maxLines = 1)
-        Text(caption, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp), color = Brand.Muted, maxLines = 1)
+        Text(caption, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
     }
 
     /** A scheduled lock: no way in until it ends, only something better or "Not now". */

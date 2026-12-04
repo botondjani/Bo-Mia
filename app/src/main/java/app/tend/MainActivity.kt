@@ -353,6 +353,8 @@ class MainActivity : ComponentActivity() {
         // Settings go back where they were opened from.
         var settingsBack by rememberSaveable { mutableStateOf(Screen.HOME) }
         var lastScreen by rememberSaveable { mutableStateOf(Screen.HOME) }
+        // The shop goes back where it was opened from: the garden or home.
+        var shopBack by rememberSaveable { mutableStateOf(Screen.GARDEN) }
         LaunchedEffect(screen) {
             if (screen == Screen.SETTINGS && lastScreen != Screen.SETTINGS && lastScreen != Screen.PLUS) settingsBack = lastScreen
             lastScreen = screen
@@ -397,7 +399,7 @@ class MainActivity : ComponentActivity() {
         }
         // System back always leads home from inner pages.
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
-            screen = when (screen) { Screen.PLUS -> plusBack; Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> Screen.GARDEN; else -> Screen.HOME }
+            screen = when (screen) { Screen.PLUS -> plusBack; Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; else -> Screen.HOME }
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.RECAP; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
@@ -613,7 +615,7 @@ class MainActivity : ComponentActivity() {
                 onCancel = { TaskSync.giveUp(this@MainActivity); refresh++ },
             )
 
-            p == "GARDEN" -> app.tend.ui.GardenScreen(remember(refresh) { store.garden() }, store.coins, onShop = { screen = Screen.SHOP }) { screen = Screen.HOME }
+            p == "GARDEN" -> app.tend.ui.GardenScreen(remember(refresh) { store.garden() }, store.coins, onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP }) { screen = Screen.HOME }
 
             p == "SHOP" -> {
                 val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
@@ -621,7 +623,7 @@ class MainActivity : ComponentActivity() {
                     store.avatar, store.coins, store.seeds, store.decor, store.outfits, store.worn,
                     onBuySeed = { bought(store.buySeed(it)) }, onBuyDecor = { bought(store.buyDecor(it)) }, onBuyOutfit = { bought(store.buyOutfit(it)) },
                     onWear = { store.toggleWear(it); refresh++ },
-                ) { screen = Screen.GARDEN }
+                ) { screen = shopBack }
             }
 
             else -> HomeScreen(
@@ -655,6 +657,7 @@ class MainActivity : ComponentActivity() {
                 todayPlants = remember(refresh) { store.garden().filter { it.date() == LocalDate.now() } },
                 coins = store.coins,
                 onOpenGarden = { screen = Screen.GARDEN },
+                onOpenShop = { shopBack = Screen.HOME; screen = Screen.SHOP },
                 history = remember(refresh) { store.daySummaries() },
                 pausedUntil = store.pausedUntil,
                 onResume = { store.resume(); refresh++ },

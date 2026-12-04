@@ -93,7 +93,7 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
             Text(
                 if (lastBackup > 0) tr("Backed up ${android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)}; it saves itself twice a day.", "Mentve: ${android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)}; naponta kétszer magától is ment.")
                 else tr("Not backed up yet.", "Még nincs mentés."),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted,
+                style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 ChipButton(if (busy) tr("Saving…", "Mentés…") else tr("Back up now", "Mentés most"), {
@@ -143,7 +143,7 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (it == tr("Check your inbox for the code.", "Nézd meg a postaládád: küldtünk egy kódot.")) Brand.Moss else Brand.Coral) }
         onStartOver?.let { start ->
             Text(
-                tr("Start over from scratch", "Előről kezdem"), style = MaterialTheme.typography.labelLarge, color = Brand.Coral, textAlign = TextAlign.Center,
+                tr("Start over from scratch", "Előről kezdem"), style = MaterialTheme.typography.labelLarge, color = Brand.Warn, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(12.dp)).tappable(onClick = start).padding(vertical = 8.dp),
             )
         }
@@ -192,7 +192,7 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
         text = { Text(tr("This deletes your account and its backup on our server. What's on this phone stays.", "Ez törli a fiókod és a mentését a szerverünkről. Ami ezen a telefonon van, megmarad.")) },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = { confirmDelete = false; run { Account.deleteAccount(context).also { if (it == Account.Result.Ok) user = null } } }) {
-                Text(tr("Delete", "Törlés"), color = Brand.Coral)
+                Text(tr("Delete", "Törlés"), color = Brand.Warn)
             }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(tr("Keep", "Mégsem")) } },

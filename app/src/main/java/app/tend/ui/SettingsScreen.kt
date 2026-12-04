@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
 import app.tend.core.BudgetConfig
@@ -159,7 +160,7 @@ fun SettingsScreen(
                         Text(
                             label,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (on) Color.White else Brand.Moss,
+                            color = if (on) Brand.OnMoss else Brand.Moss,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                                 .background(if (on) Brand.Moss else Brand.Sage)
@@ -201,7 +202,7 @@ fun SettingsScreen(
                 onDismissRequest = { confirmReset = false },
                 title = { Text(tr("Start over?", "Újrakezded?")) },
                 text = { Text(tr("This deletes your minutes, history and settings on this phone, and signs you out; you start again with setup. Your account and its backup stay: log in again any time to bring it all back.", "Ez törli a perceidet, az előzményeidet és a beállításaidat erről a telefonról, és kijelentkeztet; újra a beállítással kezdesz. A fiókod és a mentésed megmarad: ha újra belépsz, bármikor visszahozhatod.")) },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmReset = false; onStartOver() }) { Text(tr("Delete everything", "Mindent törlök"), color = Brand.Coral) } },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmReset = false; onStartOver() }) { Text(tr("Delete everything", "Mindent törlök"), color = Brand.Warn) } },
                 dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmReset = false }) { Text(tr("Keep", "Mégsem")) } },
                 containerColor = Brand.Card,
             )
@@ -265,7 +266,7 @@ fun SettingsScreen(
         }
         // Testers only: the Play build doesn't show it.
         val diagnostics = if (app.tend.BuildConfig.PLAY) "" else if (missCount == 0) tr(" · no blocking misses", " · nem maradt el Megállító") else tr(" · $missCount blocking misses", " · $missCount elmaradt Megállító")
-        Text("tend $version$diagnostics", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("tend $version$diagnostics", style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.padding(bottom = 24.dp))
     }
 }
@@ -288,8 +289,8 @@ private fun MenuRow(icon: String, title: String, summary: String, open: Boolean,
     }
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(summary, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = Brand.Muted, maxLines = 1)
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(summary, style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
     // Pointing down while open.
     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 90f else 0f, androidx.compose.animation.core.spring(stiffness = 500f), label = "chevron")
@@ -302,24 +303,20 @@ private fun EveningStepper(hour: Int, onChange: (Int) -> Unit) {
     val hours = app.tend.core.Budget.EVENING_HOURS
     val i = hours.indexOf(hour).let { if (it < 0) hours.indexOf(22) else it }
     Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Brand.Sage).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("−", style = MaterialTheme.typography.titleLarge, color = if (i > 0) Brand.Moss else Brand.Muted.copy(alpha = 0.4f),
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = i > 0) { onChange(hours[i - 1]) }.padding(horizontal = 10.dp, vertical = 2.dp))
+        StepButton(false, tr("An hour earlier", "Egy órával korábban"), i > 0, diameter = 36.dp) { onChange(hours[i - 1]) }
         Text("%d:00".format(hours[i]), style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-        Text("+", style = MaterialTheme.typography.titleLarge, color = if (i < hours.lastIndex) Brand.Moss else Brand.Muted.copy(alpha = 0.4f),
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = i < hours.lastIndex) { onChange(hours[i + 1]) }.padding(horizontal = 10.dp, vertical = 2.dp))
+        StepButton(true, tr("An hour later", "Egy órával később"), i < hours.lastIndex, diameter = 36.dp) { onChange(hours[i + 1]) }
     }
 }
 
 @Composable
 private fun HourStepper(label: String, hour: Int, modifier: Modifier, onChange: (Int) -> Unit) =
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(Brand.Sage).padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), maxLines = 1)
+      Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("−", style = MaterialTheme.typography.titleLarge, color = Brand.Moss,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onChange((hour + 23) % 24) }.padding(horizontal = 10.dp, vertical = 2.dp))
+        StepButton(false, tr("$label: an hour earlier", "$label: egy órával korábban"), diameter = 36.dp) { onChange((hour + 23) % 24) }
         Text("%d:00".format(hour), style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-        Text("+", style = MaterialTheme.typography.titleLarge, color = Brand.Moss,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onChange((hour + 1) % 24) }.padding(horizontal = 10.dp, vertical = 2.dp))
+        StepButton(true, tr("$label: an hour later", "$label: egy órával később"), diameter = 36.dp) { onChange((hour + 1) % 24) }
       }
     }
 
@@ -356,7 +353,7 @@ internal fun BreakRows(pausedUntil: Long, strict: Boolean, onPause: (Int) -> Uni
                 Text(tr("No pauses, locks or counting", "Nincs Megállító, zárás, számolás"), style = MaterialTheme.typography.bodyMedium)
             }
             Text(
-                tr("Come back", "Visszajövök"), style = MaterialTheme.typography.labelLarge, color = Color.White,
+                tr("Come back", "Visszajövök"), style = MaterialTheme.typography.labelLarge, color = Brand.OnMoss,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Moss).tappable { onPause(0) }.padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
@@ -400,7 +397,7 @@ private fun AppsCard(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (St
         app.tend.core.AppMode.SHORTS -> tr("Only Reels and Shorts closed", "Csak a Reels és a Shorts zárva")
         else -> tr("Opens with the pause", "Megállítóval nyílik")
     }
-    if (blocked.isNotEmpty()) Text(tr("Their time comes off your daily minutes. Tap one to choose what opening it does.", "Az idejük a napi keretedből fogy. Koppints egyre: kiválaszthatod, mi történjen megnyitáskor."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+    if (blocked.isNotEmpty()) Text(tr("Their time comes off your daily minutes. Tap one to choose what opening it does.", "Az idejük a napi keretedből fogy. Koppints egyre: kiválaszthatod, mi történjen megnyitáskor."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
     blocked.sortedBy { catalog.label(it).lowercase() }.forEach { pkg ->
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable { editing = pkg }.padding(vertical = 4.dp),
@@ -414,7 +411,7 @@ private fun AppsCard(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (St
                 Text(catalog.label(pkg), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val mode = if (strict) null else modes[pkg]
                 Text(
-                    modeLabel(mode), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = if (mode == null) Brand.Moss else Brand.Muted,
+                    modeLabel(mode), style = MaterialTheme.typography.bodySmall, color = if (mode == null) Brand.Moss else Brand.Muted,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
@@ -469,7 +466,7 @@ private fun AppsCard(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (St
                             if (m == app.tend.core.AppMode.SHORTS && !app.tend.monitor.ShortsGuard.enabled(ctx)) askShorts = pkg
                         }
                     }
-                    if (strict) Text(tr("Strict: every picked app opens with the pause.", "Szigorú fokozatban minden kiválasztott app Megállítóval nyílik."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+                    if (strict) Text(tr("Strict: every picked app opens with the pause.", "Szigorú fokozatban minden kiválasztott app Megállítóval nyílik."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                 }
             },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { editing = null }) { Text(tr("Done", "Kész"), color = Brand.Moss) } },
@@ -511,9 +508,9 @@ private fun PlusCard(plus: Boolean, daysLeft: Int?, paid: Boolean, onTestTrial: 
         PlusMark()
     }
     if (onTestTrial != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Test:", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+        Text("Test:", style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
         listOf(0 to "restart trial", 11 to "3 days left", 14 to "end trial").forEach { (d, label) ->
-            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), color = Brand.Moss, modifier = Modifier.clickable { onTestTrial(d) })
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Brand.Moss, modifier = Modifier.clickable { onTestTrial(d) })
         }
     }
 }
@@ -529,8 +526,8 @@ private fun Choice(options: List<String>, picked: Int, modifier: Modifier = Modi
         options.forEachIndexed { i, label ->
             val on = i == picked
             Text(
-                label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), textAlign = TextAlign.Center, maxLines = 1,
-                color = if (on) Color.White else Brand.Moss,
+                label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
+                color = if (on) Brand.OnMoss else Brand.Moss,
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Brand.Moss else Brand.Sage).tappable { onPick(i) }.padding(vertical = 9.dp),
             )
         }
@@ -549,7 +546,7 @@ private fun OptionCard(title: String, body: String, picked: Boolean, plusMark: B
             Text(title, style = MaterialTheme.typography.titleSmall, color = if (picked) Brand.Moss else Brand.Ink)
             if (plusMark) { Spacer(Modifier.width(6.dp)); PlusMark() }
         }
-        Text(body, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Brand.Muted)
+        Text(body, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
     }
     // The tick's place is kept when it isn't picked, so the text doesn't reflow on a tap.
     Text("✓", style = MaterialTheme.typography.titleMedium, color = if (picked) Brand.Moss else Color.Transparent, modifier = Modifier.padding(start = 8.dp))
@@ -577,8 +574,8 @@ private fun NowLine(onDayOff: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 2, modifier = Modifier.weight(1f))
         Text(
-            tr("Day off", "Szabadnap"), style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), color = Brand.Moss, maxLines = 1,
-            modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(Brand.Sage).tappable(onClick = onDayOff).padding(horizontal = 10.dp, vertical = 6.dp),
+            tr("Day off", "Szabadnap"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1,
+            modifier = Modifier.padding(start = 4.dp).minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(Brand.Sage).tappable(onClick = onDayOff).padding(horizontal = 10.dp, vertical = 6.dp),
         )
     }
 }
@@ -604,7 +601,7 @@ private fun StrictCard(plus: Boolean, strict: Boolean, strictEndsAt: Long, onStr
         }
         if (strict && strictEndsAt > 0) Text(
             tr("Strict until midnight, then ${if (store.strictLevel == app.tend.core.StrictLevel.EASY) "Easy" else "Balanced"}.", "Éjfélig szigorú, utána ${if (store.strictLevel == app.tend.core.StrictLevel.EASY) "laza" else "kiegyensúlyozott"}."),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Coral,
+            style = MaterialTheme.typography.bodySmall, color = Brand.Warn,
         )
     }
 }
@@ -646,7 +643,7 @@ private fun NotesCard(
             app.tend.core.NotesLevel.NORMAL -> tr("The morning plan, a heads-up at 10 minutes left, the evening recap, the Sunday letter. At most 3 a day.", "Reggeli terv, jelzés 10 percnél, esti összefoglaló, vasárnapi levél. Naponta legfeljebb 3.")
             app.tend.core.NotesLevel.CHATTY -> tr("All of those, and $avatarName may say one more a day. At most 4 a day.", "Mindez, és $avatarName naponta egyszer többet szólhat. Naponta legfeljebb 4.")
         },
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, minLines = 2,
+        style = MaterialTheme.typography.bodySmall, color = Brand.Muted, minLines = 2,
     )
     var details by remember { androidx.compose.runtime.mutableStateOf(false) }
     Text(
@@ -688,8 +685,8 @@ private fun DayBar(eveningFrom: Int, evening: app.tend.core.EveningMode, locks: 
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(slow)); Text(tr("slower", "lassít"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(moss)); Text(tr("closed (today)", "zárva (ma)"), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(slow)); Text(tr("slower", "lassít"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(moss)); Text(tr("closed (today)", "zárva (ma)"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
     }
 }
 
@@ -701,8 +698,8 @@ private fun DayChips(days: Set<java.time.DayOfWeek>, onChange: (Set<java.time.Da
             val on = d in days
             Text(
                 d.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, app.tend.core.Lang.locale).replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), textAlign = TextAlign.Center,
-                color = if (on) Color.White else Brand.Moss,
+                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                color = if (on) Brand.OnMoss else Brand.Moss,
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Brand.Moss else Brand.Sage)
                     .tappable { val next = if (on) days - d else days + d; if (next.isNotEmpty()) onChange(next) }.padding(vertical = 8.dp),
             )
@@ -715,15 +712,15 @@ private fun LockApps(catalog: AppCatalog, blocked: Set<String>, apps: Set<String
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val all = apps.isEmpty()
         Text(
-            tr("All picked apps", "Minden kiválasztott app"), style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
-            color = if (all) Color.White else Brand.Moss,
+            tr("All picked apps", "Minden kiválasztott app"), style = MaterialTheme.typography.labelMedium,
+            color = if (all) Brand.OnMoss else Brand.Moss,
             modifier = Modifier.clip(RoundedCornerShape(50)).background(if (all) Brand.Moss else Brand.Sage).tappable { onChange(emptySet()) }.padding(horizontal = 12.dp, vertical = 6.dp),
         )
         blocked.sortedBy { catalog.label(it).lowercase() }.forEach { pkg ->
             val on = !all && pkg in apps
             Text(
-                catalog.label(pkg), style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), maxLines = 1,
-                color = if (on) Color.White else Brand.Moss,
+                catalog.label(pkg), style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                color = if (on) Brand.OnMoss else Brand.Moss,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Brand.Moss else Brand.Sage)
                     .tappable { val next = if (on) apps - pkg else apps + pkg; onChange(next) }.padding(horizontal = 12.dp, vertical = 6.dp),
             )
@@ -784,7 +781,7 @@ private fun PeriodsCard(
             app.tend.core.EveningMode.SLOW -> tr("The pause waits 5 s longer and ${store.avatar.displayName} gets sleepy.", "A Megállító 5 mp-cel tovább vár, és ${store.avatar.displayName} elálmosodik.")
             app.tend.core.EveningMode.LOCK -> tr("Slower from the evening, and closed at bedtime:", "Estétől lassít, lefekvéskor pedig zár:")
         },
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted,
+        style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
     )
     if (evening == app.tend.core.EveningMode.LOCK) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         HourStepper(tr("Bedtime", "Lefekvés"), bed.from, Modifier.weight(1f)) { onLockSchedule(bed.copy(from = it)) }
@@ -792,7 +789,7 @@ private fun PeriodsCard(
     }
     Text(tr("WORK", "MUNKA"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(top = 6.dp))
     LockEditor(catalog, blocked, work, tr("Work hours", "Munkaidő"), onLockSchedule)
-    Text(tr("A lock keeps the picked apps closed: only \"Not now\", something better, or once a day 5 minutes for ${app.tend.data.TendStore.LOCK_PASS_COINS} coins.", "A zár csukva tartja a kiválasztott appokat: csak „Most nem”, valami jobb, vagy naponta egyszer 5 perc ${app.tend.data.TendStore.LOCK_PASS_COINS} érméért."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+    Text(tr("A lock keeps the picked apps closed: only \"Not now\", something better, or once a day 5 minutes for ${app.tend.data.TendStore.LOCK_PASS_COINS} coins.", "A zár csukva tartja a kiválasztott appokat: csak „Most nem”, valami jobb, vagy naponta egyszer 5 perc ${app.tend.data.TendStore.LOCK_PASS_COINS} érméért."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }
 
 /** What friends see of you (never your screen time or apps). Kept here and sent to the server when there's an account. */
@@ -804,5 +801,5 @@ private fun FriendsPrivacy() = Card {
     fun save() { scope.launch { app.tend.data.Friends.saveSettings(ctx) } }
     var fire by remember { androidx.compose.runtime.mutableStateOf(store.shareFire) }
     SwitchRow(tr("You at the fire", "Te a tűznél"), tr("While you're phone-free", "Amíg telefon nélkül vagy"), fire) { fire = it; store.shareFire = it; save() }
-    Text(tr("Your minutes and apps are never shown.", "A perceid és az appjaid soha nem látszanak."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+    Text(tr("Your minutes and apps are never shown.", "A perceid és az appjaid soha nem látszanak."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }

@@ -46,7 +46,7 @@ class TimerPickActivity : ComponentActivity() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         lengths(last).forEach { m ->
                             val picked = m == last
-                            val ink = if (picked) androidx.compose.ui.graphics.Color.White else Brand.Moss
+                            val ink = if (picked) Brand.OnMoss else Brand.Moss
                             androidx.compose.foundation.layout.Column(
                                 Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                                     .background(if (picked) Brand.Moss else Brand.Moss.copy(alpha = 0.12f))

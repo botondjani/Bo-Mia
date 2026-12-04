@@ -189,7 +189,7 @@ fun Onboarding(
                         )
                         Text(
                             tr("Everything works without one. You can sign up later and keep everything.", "Minden működik nélküle is. Később is regisztrálhatsz, és minden megmarad."),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -239,7 +239,7 @@ fun Onboarding(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             tr("A tap opens Android's settings: switch tend on there, and you're brought straight back.", "Egy koppintás megnyitja az Android beállítását: ott kapcsold be a tendet, és utána magától visszahoz."),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = Brand.Muted,
+                            style = MaterialTheme.typography.bodyMedium, color = Brand.Muted,
                         )
                     }
                     if (offerPrecise) Column(
@@ -280,7 +280,7 @@ fun Onboarding(
                             ) {
                                 AppIcon(catalog, pkg, 24.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text(catalog.label(pkg), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), maxLines = 1)
+                                Text(catalog.label(pkg), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                                 Spacer(Modifier.width(6.dp))
                                 Text("\u00D7", style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
                             }
@@ -373,7 +373,7 @@ fun LanguagePicker(modifier: Modifier = Modifier, plain: Color = Brand.Card) {
         listOf("en" to "English", "hu" to "Magyar").forEach { (code, label) ->
             val on = code == app.tend.core.Lang.code
             Text(
-                label, style = MaterialTheme.typography.labelLarge, color = if (on) Color.White else Brand.Moss, textAlign = TextAlign.Center,
+                label, style = MaterialTheme.typography.labelLarge, color = if (on) Brand.OnMoss else Brand.Moss, textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Brand.Moss else plain)
                     .clickable { app.tend.TendApp.setLanguage(context, code) }.padding(vertical = 10.dp),
             )
@@ -440,7 +440,7 @@ fun AppPicker(catalog: AppCatalog, blocked: Set<String>, onToggle: (String) -> U
             Text(tr("Pick all I use a lot", "Mindet, amit sokat használok"), style = MaterialTheme.typography.titleSmall, color = Brand.Moss)
             Text(
                 tr("${toAdd.size} more app${if (toAdd.size == 1) "" else "s"} you use ${AppCatalog.HEAVY_MINUTES}+ minutes a day", "Még ${toAdd.size} app, amit napi ${AppCatalog.HEAVY_MINUTES}+ percet használsz"),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted,
+                style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
             )
         }
         androidx.compose.material3.Icon(TendIcons.vector("plus"), null, tint = Brand.Moss)
@@ -488,7 +488,7 @@ private fun AppTile(catalog: AppCatalog, app: InstalledApp, selected: Boolean, o
         if (selected) Box(
             Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(Brand.Moss),
             contentAlignment = Alignment.Center,
-        ) { androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Color.White, modifier = Modifier.size(12.dp)) }
+        ) { androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.OnMoss, modifier = Modifier.size(12.dp)) }
     }
     Spacer(Modifier.height(6.dp))
     Text(
@@ -498,7 +498,7 @@ private fun AppTile(catalog: AppCatalog, app: InstalledApp, selected: Boolean, o
     catalog.dailyMinutes[app.pkg]?.let { min ->
         Text(
             if (min >= 60) tr("${min / 60} h ${min % 60} min a day", "napi ${min / 60} ó ${min % 60} p") else tr("$min min a day", "napi $min perc"),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp), color = Brand.Muted, maxLines = 1, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1, textAlign = TextAlign.Center,
         )
     }
 }
@@ -520,7 +520,7 @@ private fun AppRow(catalog: AppCatalog, app: InstalledApp, selected: Boolean, on
     ) {
         androidx.compose.material3.Icon(
             if (selected) TendIcons.vector("check") else TendIcons.vector("plus"),
-            null, tint = if (selected) Color.White else Brand.Moss, modifier = Modifier.size(16.dp),
+            null, tint = if (selected) Brand.OnMoss else Brand.Moss, modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -539,7 +539,7 @@ fun BudgetSteppers(cfg: BudgetConfig, onConfig: (BudgetConfig) -> Unit) {
     Stepper(tr("Minutes a day", "Napi perc"), tr("For the picked apps, together", "A kiválasztott appokra, együtt"), listOf(15, 30, 45, 60, 90, 120), cfg.freeMinutes) {
         onConfig(cfg.copy(freeMinutes = it))
     }
-    Text(tr("At 0 the picked apps rest until tomorrow. Every day starts fresh.", "Nullánál a kiválasztott appok holnapig pihennek. Minden nap tiszta lappal indul."), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted)
+    Text(tr("At 0 the picked apps rest until tomorrow. Every day starts fresh.", "Nullánál a kiválasztott appok holnapig pihennek. Minden nap tiszta lappal indul."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }
 
 @Composable
@@ -628,7 +628,7 @@ private fun PermissionCard(
             Modifier.size(32.dp).clip(CircleShape).background(if (granted) Brand.Moss else Brand.Sage),
             contentAlignment = Alignment.Center,
         ) {
-            if (granted) androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Color.White, modifier = Modifier.size(18.dp))
+            if (granted) androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.OnMoss, modifier = Modifier.size(18.dp))
             else Text("$number", color = Brand.Moss, style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.width(12.dp))
@@ -685,7 +685,7 @@ fun WidgetButton(avatar: Avatar, onAddWidget: () -> Boolean) {
     }
     if (isPlaced) Text(
         tr("Tapping ${avatar.displayName} opens tend, so the tend icon can go: ${avatar.displayName} takes its place.", "Ha rákoppintasz, megnyílik a tend, úgyhogy a tend ikon mehet: ${avatar.displayName} átveszi a helyét."),
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
     ) else {
         SecondaryButton(tr("Put ${avatar.displayName} on your home screen", "Tedd ki a kezdőképernyődre: ${avatar.displayName}"), { if (!onAddWidget()) guide = true })
         // The bigger ones (with minutes, the camp) are in the phone's own widget list.
@@ -816,7 +816,7 @@ private fun OneSwitch(title: String, why: String, done: Boolean, next: Boolean, 
     Spacer(Modifier.width(12.dp))
     androidx.compose.animation.AnimatedContent(done, label = "switch") { on ->
         if (on) Box(Modifier.size(40.dp).clip(CircleShape).background(Brand.Moss), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Icon(TendIcons.vector("check"), tr("On", "Bekapcsolva"), tint = Color.White, modifier = Modifier.size(22.dp))
+            androidx.compose.material3.Icon(TendIcons.vector("check"), tr("On", "Bekapcsolva"), tint = Brand.OnMoss, modifier = Modifier.size(22.dp))
         }
         else ChipButton(if (blocked) tr("App info", "Alkalmazásinfó") else tr("Allow", "Engedélyezem"), if (blocked) onAppInfo else onAllow, filled = next)
     }

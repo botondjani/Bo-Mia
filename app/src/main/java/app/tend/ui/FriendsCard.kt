@@ -172,9 +172,9 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                                     .tappable(onClick = go).padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                TendIcons.Glyph(icon, 18.dp, tint = if (main) androidx.compose.ui.graphics.Color.White else Brand.Moss)
+                                TendIcons.Glyph(icon, 18.dp, tint = if (main) Brand.OnMoss else Brand.Moss)
                                 Spacer(Modifier.width(8.dp))
-                                Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = if (main) androidx.compose.ui.graphics.Color.White else Brand.Moss, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(label, style = MaterialTheme.typography.labelMedium, color = if (main) Brand.OnMoss else Brand.Moss, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -182,7 +182,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 }
             }
         }
-        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Coral) }
+        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn) }
     }
 
     if (inviting) InviteDialog { inviting = false }
@@ -210,7 +210,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             title = { Text(tr("Block ${f.name}?", "Letiltod: ${f.name}?")) },
             text = { Text(tr("You stop being friends, and neither of you can add the other again. They won't be told.", "Nem lesztek többé barátok, és egyikőtök sem veheti fel újra a másikat. Ő nem kap róla értesítést.")) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { blocking = null; scope.launch { Friends.block(context, f.id); reload() } }) { Text(tr("Block", "Tiltás"), color = Brand.Coral) }
+                androidx.compose.material3.TextButton(onClick = { blocking = null; scope.launch { Friends.block(context, f.id); reload() } }) { Text(tr("Block", "Tiltás"), color = Brand.Warn) }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { blocking = null }) { Text(tr("Keep", "Mégsem")) } },
             containerColor = Brand.Card,
@@ -239,7 +239,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 val pact = f.buddyOut != null || f.buddyIn != null
                 when {
                     pact -> androidx.compose.material3.TextButton(onClick = { buddyAbout = null; scope.launch { Friends.buddyLeave(context, f.id); reload() } }) {
-                        Text(if (f.buddyOut == "asked" && f.buddyIn == null) tr("Take it back", "Visszavonom") else tr("End it", "Kilépek"), color = Brand.Coral)
+                        Text(if (f.buddyOut == "asked" && f.buddyIn == null) tr("Take it back", "Visszavonom") else tr("End it", "Kilépek"), color = Brand.Warn)
                     }
                     mine < max -> androidx.compose.material3.TextButton(onClick = {
                         buddyAbout = null
@@ -258,7 +258,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             title = { Text(tr("Remove ${f.name}?", "Eltávolítod: ${f.name}?")) },
             text = { Text(tr("You'll stop being friends. They won't be told, and your invite code changes so an old link can't add you back.", "Nem lesztek többé barátok. Ő nem kap róla értesítést, a meghívókódod pedig megváltozik, hogy egy régi linkkel ne vehessen fel újra.")) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { removing = null; scope.launch { Friends.remove(context, f.id); reload() } }) { Text(tr("Remove", "Eltávolítás"), color = Brand.Coral) }
+                androidx.compose.material3.TextButton(onClick = { removing = null; scope.launch { Friends.remove(context, f.id); reload() } }) { Text(tr("Remove", "Eltávolítás"), color = Brand.Warn) }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { removing = null }) { Text(tr("Keep", "Mégsem")) } },
             containerColor = Brand.Card,
@@ -283,11 +283,11 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
             tr("At the fire", "A tűznél").takeIf { (f.focusUntil ?: 0) > now },
             tr("Buddy", "Pajtás").takeIf { f.buddyOut == "yes" || f.buddyIn == "yes" },
         ).joinToString(" · ")
-        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted, maxLines = 1)
+        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
     }
     // One action up front: a call to the fire.
     Text(
-        if (called) tr("Called", "Hívva") else tr("\uD83D\uDD25 Call", "🔥 Hívás"), style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+        if (called) tr("Called", "Hívva") else tr("\uD83D\uDD25 Call", "🔥 Hívás"), style = MaterialTheme.typography.labelMedium,
         color = if (called) Brand.Muted else Brand.Moss,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Sage)
             .then(if (called) Modifier else Modifier.tappable(onClick = onCall)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -299,8 +299,8 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).tappable { more = true }.semantics { contentDescription = tr("More", "Egyebek") }.padding(horizontal = 8.dp, vertical = 6.dp))
         androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = Brand.Card) {
             androidx.compose.material3.DropdownMenuItem(text = { Text(if (f.buddyOut != null || f.buddyIn == "yes") tr("Buddy", "Pajtás") else tr("Ask to be your buddy", "Pajtásnak kérem")) }, onClick = { more = false; onBuddy() })
-            androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Remove ${f.name}", "Eltávolítás: ${f.name}"), color = Brand.Coral) }, onClick = { more = false; onRemove() })
-            androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Block ${f.name}", "Tiltás: ${f.name}"), color = Brand.Coral) }, onClick = { more = false; onBlock() })
+            androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Remove ${f.name}", "Eltávolítás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onRemove() })
+            androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Block ${f.name}", "Tiltás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onBlock() })
         }
     }
 }
@@ -313,7 +313,7 @@ private fun NoteRow(n: Friends.Note) = Row(Modifier.fillMaxWidth().padding(verti
     Text(n.kind.received(n.name), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     Text(
         android.text.format.DateUtils.getRelativeTimeSpanString(n.at, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
-        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp), color = Brand.Muted,
+        style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
     )
 }
 
