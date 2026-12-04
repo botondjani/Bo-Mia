@@ -61,8 +61,8 @@ enum class Species(val title: String, val price: Int, val season: Season? = null
 
 /** One planted session: when it started, how long it ran, what grew, and whether it made it (or wilted). */
 data class Plant(val start: Long, val minutes: Int, val species: Species, val grown: Boolean) {
-    /** How big it grew: 1 (under 25 min) to 4 (90 min or more). */
-    val size: Int get() = when { minutes < 25 -> 1; minutes < 45 -> 2; minutes < 90 -> 3; else -> 4 }
+    /** How fine it grew, by the minutes: 1 (a small one) to 5 (a splendid one, at two hours). */
+    val size: Int get() = Bloom.of(minutes).size
 
     fun date(zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): LocalDate = java.time.Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
 
@@ -72,6 +72,28 @@ data class Plant(val start: Long, val minutes: Int, val species: Species, val gr
         fun parse(line: String): Plant? = line.split(',').takeIf { it.size == 4 }?.let { p ->
             runCatching { Plant(p[0].toLong(), p[1].toInt(), Species.valueOf(p[2]), p[3].toBoolean()) }.getOrNull()
         }
+    }
+}
+
+/**
+ * How fine a plant grows, by how long the phone was down: the longer, the more it flowers. Each step
+ * starts at [from] minutes.
+ */
+enum class Bloom(val from: Int, val title: String) {
+    SMALL(0, tr("Small", "Kicsi")),
+    BUDDING(25, tr("Budding", "Bimbós")),
+    BUNCH(45, tr("A bunch", "Csokor")),
+    BUSH(75, tr("A bush", "Bokor")),
+    SPLENDID(120, tr("Splendid", "Pompás")),
+    ;
+
+    val size: Int get() = ordinal + 1
+
+    /** The next step up, if any. */
+    val next: Bloom? get() = entries.getOrNull(ordinal + 1)
+
+    companion object {
+        fun of(minutes: Int): Bloom = entries.last { minutes >= it.from }
     }
 }
 

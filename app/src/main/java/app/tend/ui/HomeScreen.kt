@@ -203,21 +203,7 @@ fun HomeScreen(
             // Phone down for as long as you like (15 to 120 minutes), and every app waits.
             if (focusSecondsLeft == null) {
                 var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(app.tend.core.Tasks.clampTimer(timerMinutes)) }
-                fun nudge(d: Int) { minutes = app.tend.core.Tasks.clampTimer(minutes + d); onTimerMinutes(minutes) }
-                Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.titleLarge)
-                        Text(tr("Your plant grows while no app is open.", "A növényed addig nő, amíg nem nyitsz meg appot."), style = MaterialTheme.typography.bodySmall)
-                    }
-                    SeedPicker(seeds, seed, onSeed, onOpenShop)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StepButton(false, tr("5 minutes less", "5 perccel kevesebb"), minutes > app.tend.core.Tasks.TIMER_MIN) { nudge(-app.tend.core.Tasks.TIMER_STEP) }
-                        Text(tr("$minutes min", "$minutes perc"), style = MaterialTheme.typography.titleLarge, color = Brand.Moss, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, modifier = Modifier.widthIn(min = 76.dp).semantics { liveRegion = LiveRegionMode.Polite })
-                        StepButton(true, tr("5 minutes more", "5 perccel több"), minutes < app.tend.core.Tasks.TIMER_MAX) { nudge(app.tend.core.Tasks.TIMER_STEP) }
-                        Spacer(Modifier.width(6.dp))
-                        PrimaryButton(tr("Start", "Indítás"), { onStartFocus(app.tend.core.Tasks.timer(minutes)) }, modifier = Modifier.weight(1f))
-                    }
-                }
+                PlantCard(seeds, seed, onSeed, onOpenShop, minutes, { minutes = it; onTimerMinutes(it) }) { onStartFocus(app.tend.core.Tasks.timer(minutes)) }
             }
         }
         when (main) {

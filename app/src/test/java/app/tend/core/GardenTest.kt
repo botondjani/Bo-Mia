@@ -9,7 +9,8 @@ import java.time.LocalDate
 
 class GardenTest {
     @Test fun `plants grow bigger with longer sessions`() {
-        assertEquals(listOf(1, 2, 3, 4), listOf(15, 25, 45, 90).map { Plant(0, it, Species.DAISY, true).size })
+        assertEquals(listOf(1, 1, 2, 3, 4, 4, 5), listOf(15, 24, 25, 45, 75, 119, 120).map { Plant(0, it, Species.DAISY, true).size })
+        assertEquals(Bloom.BUSH, Bloom.BUNCH.next)
     }
 
     @Test fun `a grown plant gives a coin a minute, a wilted one nothing`() {

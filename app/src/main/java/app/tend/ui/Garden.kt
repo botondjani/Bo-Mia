@@ -590,3 +590,103 @@ fun GrowingPlant(species: Species, minutes: Int, progress: Float, modifier: Modi
     drawPlant(species, Plant(0, minutes, species, true).size, true, unit / 2, ground, unit, growth = 0.3f + 0.7f * progress)
 }
 
+
+/** "45 min", "1 h 30 min", "2 hours": a phone-down length in words. */
+private fun lengthText(m: Int) = when {
+    m < 60 -> tr("$m min", "$m perc")
+    m % 60 == 0 -> tr("${m / 60} h", "${m / 60} óra")
+    else -> tr("${m / 60} h ${m % 60} min", "${m / 60} ó ${m % 60} p")
+}
+
+/**
+ * Home's "phone down" card: what will grow, as it will look (the longer, the finer: a bud, a bunch, a
+ * bush, a splendid one), how long (a slider from 15 minutes to 2 hours, its steps marked), what it pays,
+ * the seed, and Start.
+ */
+@Composable
+fun PlantCard(
+    seeds: List<Species>, chosen: Species, onPick: (Species) -> Unit, onMore: (() -> Unit)?,
+    minutes: Int, onMinutes: (Int) -> Unit, onStart: () -> Unit,
+) = Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val bloom = app.tend.core.Bloom.of(minutes)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // What will grow, as it will look.
+        androidx.compose.animation.Crossfade(bloom to chosen, label = "preview") { (b, sp) ->
+            Canvas(
+                Modifier.size(104.dp).clip(RoundedCornerShape(22.dp))
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Brand.Leaf, Brand.Leaf.copy(alpha = 0.4f))))
+                    .clearAndSetSemantics { contentDescription = tr("${sp.title}, ${b.title.lowercase()}", "${sp.title}, ${b.title.lowercase()}") },
+            ) {
+                val ground = size.height * 0.88f
+                drawOval(Soil, Offset(size.width * 0.24f, ground - size.width * 0.04f), Size(size.width * 0.52f, size.width * 0.1f))
+                drawPlant(sp, b.size, true, size.width / 2, ground, size.width * 0.78f, seed = 3)
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.bodySmall)
+            Text(lengthText(minutes), style = MaterialTheme.typography.headlineMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text("${chosen.title} · ${bloom.title.lowercase()}", style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CoinIcon(13.dp); Spacer(Modifier.width(4.dp))
+                Text(tr("+$minutes coins", "+$minutes érme"), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+    // How long: the slider, its steps of bloom marked under it.
+    Column {
+        androidx.compose.material3.Slider(
+            value = minutes.toFloat(),
+            onValueChange = { onMinutes(app.tend.core.Tasks.clampTimer(it.toInt())) },
+            valueRange = app.tend.core.Tasks.TIMER_MIN.toFloat()..app.tend.core.Tasks.TIMER_MAX.toFloat(),
+            steps = (app.tend.core.Tasks.TIMER_MAX - app.tend.core.Tasks.TIMER_MIN) / app.tend.core.Tasks.TIMER_STEP - 1,
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = Brand.Moss, activeTrackColor = Brand.Moss, inactiveTrackColor = Brand.Mint.copy(alpha = 0.3f),
+                activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+            ),
+            modifier = Modifier.semantics { contentDescription = tr("How long", "Mennyi ideig") },
+        )
+        // A dot where each finer bloom starts, filled once reached.
+        Canvas(Modifier.fillMaxWidth().height(8.dp).padding(horizontal = 10.dp)) {
+            val span = (app.tend.core.Tasks.TIMER_MAX - app.tend.core.Tasks.TIMER_MIN).toFloat()
+            app.tend.core.Bloom.entries.drop(1).forEach { b ->
+                val x = (b.from - app.tend.core.Tasks.TIMER_MIN) / span * size.width
+                drawCircle(if (minutes >= b.from) Brand.Moss else Brand.Mint, 3.dp.toPx(), Offset(x, size.height / 2))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
+            Text(lengthText(app.tend.core.Tasks.TIMER_MIN), style = MaterialTheme.typography.bodySmall)
+            Text(
+                bloom.next?.let { n -> tr("${lengthText(n.from - minutes)} more: ${n.title.lowercase()}", "Még ${lengthText(n.from - minutes)}: ${n.title.lowercase()}") } ?: tr("The finest it gets", "A legszebb, ami nőhet"),
+                style = MaterialTheme.typography.labelMedium, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+            )
+            Text(lengthText(app.tend.core.Tasks.TIMER_MAX), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    // The seed: small chips, the chosen one ringed; more in the shop.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        seeds.forEach { s ->
+            val on = s == chosen
+            Row(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(if (on) Brand.Picked else Brand.Sage)
+                    .border(1.5.dp, if (on) Brand.Moss else Color.Transparent, RoundedCornerShape(50))
+                    .semantics { selected = on }.tappable(role = Role.RadioButton) { onPick(s) }.padding(start = 4.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SpeciesIcon(s, 34.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(s.title, style = MaterialTheme.typography.labelMedium, color = if (on) Brand.Moss else Brand.Ink, maxLines = 1)
+            }
+        }
+        if (onMore != null) Row(
+            Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).border(1.5.dp, Brand.Mint, RoundedCornerShape(50))
+                .tappable(label = tr("Open the shop", "A bolt megnyitása"), onClick = onMore).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(TendIcons.vector("plus"), null, tint = Brand.Moss, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(tr("More", "Több"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss)
+        }
+    }
+    PrimaryButton(tr("Start", "Indítás"), onStart)
+}
