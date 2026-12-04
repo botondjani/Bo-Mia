@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -442,20 +443,40 @@ private fun greeting(): String = when (java.time.LocalTime.now().hour) {
     else -> tr("Good evening", "Szép estét")
 }
 
+/** The sky behind the phone-down screen: day, dusk or night (the dark theme is always night). */
+private class Sky(val top: Color, val bottom: Color, val ink: Color, val soft: Color, val night: Boolean)
+
+private fun skyNow(): Sky {
+    val h = java.time.LocalTime.now().hour
+    return when {
+        Brand.dark || h >= 21 || h < 6 -> Sky(Color(0xFF101B33), Color(0xFF26385A), Color(0xFFF1F4FA), Color(0xFFB7C3DB), true)
+        h >= 17 -> Sky(Color(0xFFF7D9C8), Color(0xFFE6E3F2), Color(0xFF2A2238), Color(0xFF6E6478), false)
+        else -> Sky(Color(0xFFCDE7F4), Color(0xFFF2F8EE), Color(0xFF1D2A23), Color(0xFF5E6A63), false)
+    }
+}
+
 /**
- * While the phone is down: the plant growing on its island, as far as it has got (a bud by now, a bunch
- * soon), Bo beside it keeping you company (tap him, and he talks; he says so when the plant gets finer),
- * the time left, and how far to the bloom it's growing to. Giving up is a 7-second hold.
+ * While the phone is down, the whole screen is the moment: a sky for the time of day with motes drifting
+ * (stars at night), the time left, a ring filling around the island where the plant grows (and sways), Bo
+ * beside it (tap him, and he talks; he says so when the plant gets finer), the blooms it passes on the way
+ * as small pictures, and giving up as a 7-second hold.
  */
 @Composable
 fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Species, secondsLeft: Long, onCancel: () -> Unit) {
+    val sky = androidx.compose.runtime.remember { skyNow() }
     val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { appear.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 220f)) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { appear.animateTo(1f, androidx.compose.animation.core.tween(700)) }
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "focus")
+    val sway by t.animateFloat(-1f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(3200, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "sway")
+    val drift by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(24_000, easing = androidx.compose.animation.core.LinearEasing)), label = "drift")
+
     val total = task.target * 60L
     val elapsedMin = ((total - secondsLeft) / 60).toInt()
     val progress = ((total - secondsLeft).toFloat() / total).coerceIn(0f, 1f)
     val target = app.tend.core.Bloom.of(task.target)
     val now = app.tend.core.Bloom.entries.last { elapsedMin >= it.from && it.ordinal <= target.ordinal }
+    val stages = app.tend.core.Bloom.entries.filter { it.ordinal <= target.ordinal }
+
     // What Bo says: on a tap, a new line; when the plant gets finer, he says so. Each fades after a while.
     val lines = listOf(
         tr("Shh, it's growing.", "Psszt, nő."),
@@ -467,66 +488,115 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
     var said by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(tr("Here we go!", "Kezdjük!")) }
     var tap by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var lastBloom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(now) }
-    androidx.compose.runtime.LaunchedEffect(now) {
-        if (now != lastBloom) { said = tr("It's ${now.title.lowercase()} now!", "${now.title} lett belőle!"); lastBloom = now }
-    }
+    androidx.compose.runtime.LaunchedEffect(now) { if (now != lastBloom) { said = tr("It's ${now.title.lowercase()} now!", "${now.title} lett belőle!"); lastBloom = now } }
     androidx.compose.runtime.LaunchedEffect(said, tap) { if (said != null) { kotlinx.coroutines.delay(4500); said = null } }
     val hop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(tap) { if (tap > 0) { hop.animateTo(1f, androidx.compose.animation.core.tween(160)); hop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.4f)) } }
+    androidx.compose.runtime.LaunchedEffect(tap) { if (tap > 0) { hop.animateTo(1f, tween(160)); hop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.4f)) } }
 
-    Column(
-        Modifier.fillMaxSize().background(Brand.Sage).graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-    ) {
-        Text(tr("GROWING: ${species.title.uppercase()}", "NŐ: ${species.title.uppercase()}"), style = MaterialTheme.typography.labelSmall)
-        // Said in whole minutes: a screen reader doesn't need every second.
-        val minutesLeft = ((secondsLeft + 59) / 60).toInt()
-        Text(
-            "%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.displayLarge, color = Brand.Moss,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = tr("$minutesLeft min left", "még $minutesLeft perc") },
-        )
-        // The island, the plant on it as far as it has got, and Bo beside it.
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1.15f)) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "${species.title}, ${now.title.lowercase()}" }) {
-                plantOnIsland(species, now.size, size.width, size.height, 3, growth = 0.55f + 0.45f * progress, cxFrac = 0.4f, scale = 1.35f)
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky.top, sky.bottom)))) {
+        // The air: drifting motes by day, twinkling stars by night.
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            for (i in 0 until 26) {
+                val bx = ((i * 0.618f) % 1f) * size.width
+                val by = ((i * 0.377f + 0.1f) % 1f) * size.height
+                if (sky.night) {
+                    val tw = 0.45f + 0.55f * kotlin.math.abs(kotlin.math.sin((drift * 6.283f * 3) + i))
+                    drawCircle(Color.White.copy(alpha = 0.5f * tw), (1.2f + (i % 3)) * density * 0.8f, androidx.compose.ui.geometry.Offset(bx, by * 0.7f))
+                } else {
+                    val y = (by - drift * size.height * 0.35f + size.height) % size.height
+                    val x = bx + kotlin.math.sin(drift * 6.283f + i) * 10f * density
+                    drawCircle(Color.White.copy(alpha = 0.55f), (1.6f + (i % 3)) * density, androidx.compose.ui.geometry.Offset(x, y))
+                }
             }
-            // Bo stands on the grass, to the right of the plant.
-            val bo = 72.dp
-            Box(Modifier.offset(x = maxWidth * 0.66f - bo / 2, y = maxHeight * 0.74f - bo)) {
-                Box(
-                    Modifier.graphicsLayer { translationY = -14f * density * hop.value }
-                        .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { tap++; said = lines[tap % lines.size] },
-                ) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 84.dp) }
-            }
-            // What Bo says, in a bubble above him.
-            androidx.compose.animation.AnimatedVisibility(
-                said != null, Modifier.align(Alignment.TopEnd).offset(y = maxHeight * 0.74f - bo - 58.dp),
-                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
-                exit = androidx.compose.animation.fadeOut(),
+        }
+        Column(
+            Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }.padding(horizontal = 24.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // What's growing, and what it pays.
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (sky.night) 0.12f else 0.55f)).padding(start = 4.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    said.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink,
-                    modifier = Modifier.widthIn(max = 200.dp).surface(radius = 18.dp).padding(horizontal = 14.dp, vertical = 10.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                SpeciesIcon(species, 30.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Growing: ${species.title.lowercase()}", "Nő: ${species.title.lowercase()}"), style = MaterialTheme.typography.labelMedium, color = sky.ink)
+                Spacer(Modifier.width(10.dp))
+                CoinIcon(14.dp); Spacer(Modifier.width(4.dp))
+                Text("+${target.coins}", style = MaterialTheme.typography.labelMedium, color = sky.ink)
             }
+            Spacer(Modifier.height(18.dp))
+            val minutesLeft = ((secondsLeft + 59) / 60).toInt()
+            Text(
+                "%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 66.sp), color = sky.ink,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = tr("$minutesLeft min left", "még $minutesLeft perc") },
+            )
+            Text(tr("left · every app is resting", "van hátra · minden app pihen"), style = MaterialTheme.typography.bodySmall, color = sky.soft)
+
+            // The ring filling around the island; the plant sways; Bo beside it.
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                val d = minOf(maxWidth, maxHeight) * 0.98f
+                Box(Modifier.size(d), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val w = 6.dp.toPx()
+                        val r = size.minDimension / 2 - w
+                        val tl = androidx.compose.ui.geometry.Offset(center.x - r, center.y - r)
+                        val sz = androidx.compose.ui.geometry.Size(r * 2, r * 2)
+                        drawCircle(Color.White.copy(alpha = if (sky.night) 0.06f else 0.35f), r)
+                        drawArc(Color.White.copy(alpha = if (sky.night) 0.14f else 0.6f), 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                        drawArc(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Brand.Mint, Color(0xFF316849), Brand.Mint), center), -90f, 360f * progress * appear.value, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        // A bead at the ring's head.
+                        val a = Math.toRadians((-90.0 + 360.0 * progress)).toFloat()
+                        drawCircle(Color.White, w * 0.9f, center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a) * r, kotlin.math.sin(a) * r))
+                    }
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize(0.86f).clearAndSetSemantics { contentDescription = "${species.title}, ${now.title.lowercase()}" }) {
+                        withTransform({ rotate(sway * 1.6f, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height * 0.72f)) }) {
+                            plantOnIsland(species, now.size, size.width, size.height, 3, growth = 0.55f + 0.45f * progress, cxFrac = 0.4f, scale = 1.35f)
+                        }
+                    }
+                    // Bo on the grass, to the right; what he says above him.
+                    val bo = d * 0.2f
+                    Box(Modifier.align(Alignment.Center).offset(x = d * 0.2f, y = d * 0.13f - bo / 2)) {
+                        Box(
+                            Modifier.graphicsLayer { translationY = -14f * density * hop.value }
+                                .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { tap++; said = lines[tap % lines.size] },
+                        ) { CharacterView(avatar, app.tend.core.Mood.HAPPY, bo) }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        said != null, Modifier.align(Alignment.Center).offset(x = d * 0.12f, y = -d * 0.12f),
+                        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
+                        exit = androidx.compose.animation.fadeOut(),
+                    ) {
+                        Text(
+                            said.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.widthIn(max = 190.dp).shadow(6.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color.White)
+                                .padding(horizontal = 14.dp, vertical = 9.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
+            }
+
+            // The blooms on the way, as small pictures: reached ones bright, the one now ringed, the rest faint.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                stages.forEach { b ->
+                    val reached = b.ordinal <= now.ordinal
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = if (reached) 1f else 0.4f }) {
+                        Box(
+                            Modifier.size(46.dp).clip(CircleShape).background(Color.White.copy(alpha = if (sky.night) 0.12f else 0.6f))
+                                .border(2.dp, if (b == now) Brand.Mint else Color.Transparent, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            androidx.compose.foundation.Canvas(Modifier.size(40.dp)) { drawPlant(species, b.size, true, size.width / 2, size.height * 0.94f, size.width * 1.05f, seed = 3) }
+                        }
+                        Text(b.title.lowercase(), style = MaterialTheme.typography.bodySmall, color = if (b == now) sky.ink else sky.soft, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(tr("Open an app, and it wilts. Calls and the clock stay open.", "Ha megnyitsz egy appot, elhervad. A hívások és az óra elérhetők."), style = MaterialTheme.typography.bodySmall, color = sky.soft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(10.dp))
+            HoldToConfirm(tr("Hold to give up", "Tartsd nyomva, ha feladnád"), Modifier.padding(horizontal = Space.xl), onDone = onCancel)
         }
-        // How far: the bar, where it is now and what it's growing to.
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Brand.Mint.copy(alpha = 0.28f))) {
-                Box(Modifier.fillMaxWidth(progress).height(10.dp).clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Brand.Mint, Brand.Moss))))
-            }
-            Row {
-                Text(tr("Now: ${now.title.lowercase()}", "Most: ${now.title.lowercase()}"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss, modifier = Modifier.weight(1f))
-                Text(tr("Growing to: ${target.title.lowercase()} · +${target.coins} coins", "Cél: ${target.title.lowercase()} · +${target.coins} érme"), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Text(
-            tr("Open an app, and it wilts. Calls and the clock stay open.", "Ha megnyitsz egy appot, elhervad. A hívások és az óra elérhetők."),
-            style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        HoldToConfirm(tr("Hold to give up", "Tartsd nyomva, ha feladnád"), Modifier.padding(horizontal = Space.l), onDone = onCancel)
     }
 }
 
