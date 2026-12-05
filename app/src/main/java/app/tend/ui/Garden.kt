@@ -125,7 +125,7 @@ internal const val ISLAND_HEIGHT = 0.86f
  */
 private fun spots(plants: Int, decor: Int): Pair<List<Spot>, List<Spot>> {
     val n = plants.coerceAtLeast(1)
-    val r = 0.8f
+    val r = 0.82f
     fun grid(d: Float) = buildList {
         val rows = (r / (d * 0.866f)).toInt() + 1
         for (j in -rows..rows) for (k in -(r / d).toInt() - 1..(r / d).toInt() + 1) {
@@ -134,12 +134,12 @@ private fun spots(plants: Int, decor: Int): Pair<List<Spot>, List<Spot>> {
             if (u * u + v * v <= r * r) add(u to v)
         }
     }
-    var d = 0.5f
+    var d = 0.62f
     while (grid(d).size < n) d *= 0.95f
     val picked = grid(d).sortedBy { (u, v) -> u * u + v * v + u * 0.001f + v * 0.0001f }.take(plants)
     val mu = picked.map { it.first }.average().toFloat(); val mv = picked.map { it.second }.average().toFloat()
     // One alone has the island to itself: it can be bigger.
-    val unit = if (plants == 1) 0.42f else (d * ISLAND_RX * 1.3f).coerceIn(0.1f, 0.34f)
+    val unit = if (plants == 1) 0.42f else (d * ISLAND_RX * 1.02f).coerceIn(0.1f, 0.3f)
     val p = picked.mapIndexed { i, (u0, v0) ->
         val u = u0 - mu + (((i * 7919 + 3) % 100) / 100f - 0.5f) * d * 0.22f
         val v = v0 - mv + (((i * 104729 + 7) % 100) / 100f - 0.5f) * d * 0.18f
@@ -187,7 +187,7 @@ fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDat
 }
 
 /** How many plants an island shows before it gets crowded. */
-const val ISLAND_MAX = 21
+const val ISLAND_MAX = 12
 
 /** The finest [ISLAND_MAX] plants (grown ones first, the longest), in the order they were planted. */
 fun finest(plants: List<Plant>, max: Int = ISLAND_MAX): List<Plant> =
@@ -330,8 +330,8 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     // The front edge catching the light.
     drawArc(Color.White.copy(alpha = if (season == Season.WINTER) 0.6f else 0.28f), 15f, 150f, false, top.topLeft, top.size, style = Stroke(w * 0.0035f))
     // Advent: a ring of little lights along the back rim.
-    if (special == SpecialTime.ADVENT) for (i in 0..18) {
-        val a = PI.toFloat() + PI.toFloat() * (i / 18f)
+    if (special == SpecialTime.ADVENT) for (i in 0..10) {
+        val a = PI.toFloat() + PI.toFloat() * (i / 10f)
         val p = Offset(cx + cos(a) * rx * 0.97f, cy + sin(a) * ry * 0.97f - w * 0.012f)
         val col = listOf(Color(0xFFFFD36B), Color(0xFFE85A4F), Color(0xFF8FD3AE))[i % 3]
         drawCircle(col.copy(alpha = 0.3f), w * 0.013f, p); drawCircle(col, w * 0.0055f, p)
@@ -345,10 +345,12 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
         // Nothing yet: a little wooden sign in the middle, a sprout painted on it.
         drawSign(cx, cy + ry * 0.15f, w)
     }
+    // One butterfly to an island is enough: only the first splendid one has its butterfly and sparkles.
+    val flourishing = plants.firstOrNull { it.grown && it.size >= 5 }
     for ((s, thing) in things.sortedBy { it.first.y }) {
         when (thing) {
             is Plant -> hazed(0.16f * (1f - (s.y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY)).coerceIn(0f, 1f), haze) {
-                drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing))
+                drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing), flourish = thing === flourishing)
             }
             is app.tend.core.Decor -> drawDecor(thing, s.x * w, s.y * w, s.unit * w * 1.3f)
         }
@@ -359,7 +361,7 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
             val p = Offset(((i * 59 + 13) % 100) / 100f * w, ((i * 37 + 29) % 100) / 100f * size.height * 0.75f)
             drawCircle(Color(0xFFFFF0A0).copy(alpha = 0.4f), w * 0.012f, p); drawCircle(Color(0xFFFFF6C8), w * 0.0045f, p)
         }
-        season == Season.WINTER -> for (i in 0 until 20) {
+        season == Season.WINTER -> for (i in 0 until 8) {
             val p = Offset(((i * 73 + 11) % 100) / 100f * w, ((i * 41 + 7) % 100) / 100f * size.height * 0.9f)
             drawCircle(Color.White.copy(alpha = 0.9f), w * (0.005f + (i % 3) * 0.0025f), p)
         }
@@ -786,6 +788,6 @@ fun gardenBitmap(context: android.content.Context, plants: List<Plant>, decor: L
     androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
         androidx.compose.ui.unit.Density(context), androidx.compose.ui.unit.LayoutDirection.Ltr,
         androidx.compose.ui.graphics.Canvas(android.graphics.Canvas(bmp)), Size(px.toFloat(), h.toFloat()),
-    ) { drawGarden(plants, decor, date) }
+    ) { drawGarden(finest(plants), decor, date) }
     return bmp
 }

@@ -119,10 +119,10 @@ private fun DrawScope.leaf(base: Offset, deg: Float, len: Float, w: Float, light
  * size 4 is about [unit] tall). [growth] (0 to 1) draws it part way, for one still growing; [seed]
  * makes each one its own. A wilted one is dry and bent.
  */
-fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, ground: Float, unit: Float, growth: Float = 1f, seed: Int = 0) =
-    if (grown) plantBody(species, size, cx, ground, unit, growth, seed) else dried(species, size, cx, ground, unit, seed)
+fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, ground: Float, unit: Float, growth: Float = 1f, seed: Int = 0, flourish: Boolean = true) =
+    if (grown) plantBody(species, size, cx, ground, unit, growth, seed, flourish) else dried(species, size, cx, ground, unit, seed)
 
-private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: Float, unit: Float, growth: Float, seed: Int) {
+private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: Float, unit: Float, growth: Float, seed: Int, flourish: Boolean) {
     val g = growth.coerceIn(0.05f, 1f)
     val rng = Rng(seed * 31 + species.ordinal * 7 + size)
     val h = unit * (0.4f + 0.1f * size) * g
@@ -343,12 +343,12 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
         }
     }
     // Low ones keep their butterfly close.
-    if (size >= 5) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
+    if (size >= 5 && flourish) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
 }
 
 /** What a splendid one has around it: a butterfly, and a few sparkles. */
 private fun DrawScope.splendid(cx: Float, ground: Float, h: Float, unit: Float, rng: Rng) {
-    for (i in 0 until 5) {
+    for (i in 0 until 3) {
         val p = Offset(cx + rng.pm(unit * 0.32f), ground - h * (0.35f + rng.next() * 0.75f))
         val sr = unit * (0.018f + rng.next() * 0.014f)
         val star = Path().apply {
