@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.fillMaxSize
@@ -135,6 +136,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
         }
         if (signedIn) {
             val list = friends.orEmpty()
+            WeekGoalCard(list, onInvite = { inviting = true }) { coins -> note = tr("The shared goal is reached: +$coins coins!", "Megvan a közös cél: +$coins érme!"); onChanged() }
             if (notes.isNotEmpty()) Card { notes.forEach { n -> NoteRow(n) { onPlantWith(n.name) } } }
             Text(if (list.isEmpty()) tr("YOUR FRIENDS", "A BARÁTAID") else tr("YOUR FRIENDS · ${list.size}", "A BARÁTAID · ${list.size}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             if (list.isEmpty()) Text(
@@ -385,4 +387,82 @@ fun qrBitmap(text: String, size: Int): Bitmap {
     val bmp = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ARGB_8888)
     for (x in 0 until m.width) for (y in 0 until m.height) bmp.setPixel(x, y, if (m[x, y]) 0xFF1D2A23.toInt() else 0xFFFFFFFF.toInt())
     return bmp
+}
+
+/**
+ * The week's goal with friends: everyone's plants grown this week, added up, towards five each. Each
+ * of you gets the coins on your own phone once it's reached. Friends see only the number.
+ */
+@Composable
+private fun WeekGoalCard(friends: List<Friends.Friend>, onInvite: () -> Unit, onReward: (Int) -> Unit) {
+    val context = LocalContext.current
+    val store = remember { app.tend.data.TendStore(context) }
+    val today = java.time.LocalDate.now()
+    val goal = remember(friends) {
+        app.tend.core.WeeklyGoal.of(
+            app.tend.core.WeeklyGoal.Member(tr("You", "Te"), store.avatar.name, app.tend.core.WeeklyGoal.mine(store.garden(), today), me = true),
+            friends.map { Triple(app.tend.core.WeeklyGoal.Member(it.name, it.companion, 0), it.week, it.weekPlants) },
+            today,
+        )
+    }
+    LaunchedEffect(goal.done) {
+        if (goal.done && goal.members.size >= 2 && store.claimWeekGoal(app.tend.core.WeeklyGoal.key(today))) onReward(app.tend.core.WeeklyGoal.REWARD)
+    }
+    // Each person's colour on the bar and by their name: yours is the deep green.
+    val colors = listOf(Brand.Moss, Brand.Mint, Brand.Sky, Brand.Sunny, Color(0xFFE9A58F), Color(0xFFB9A3E0))
+    Column(Modifier.fillMaxWidth().surface(radius = 24.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("SHARED GOAL THIS WEEK", "KÖZÖS HETI CÉL"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.weight(1f))
+            val left = app.tend.core.WeeklyGoal.daysLeft(today)
+            Text(if (left <= 1) tr("last day", "utolsó nap") else tr("$left days left", "még $left nap"), style = MaterialTheme.typography.labelMedium, color = Brand.Muted)
+        }
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            Text("${goal.total}", style = MaterialTheme.typography.headlineLarge, color = Brand.Moss)
+            Text(tr(" / ${goal.target} plants", " / ${goal.target} növény"), style = MaterialTheme.typography.titleMedium, color = Brand.Muted, modifier = Modifier.padding(bottom = 5.dp).weight(1f))
+            if (goal.done) Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Brand.Sunny.copy(alpha = 0.35f)).padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TendIcons.Glyph("trophy", 14.dp, tint = Brand.Moss); Spacer(Modifier.width(5.dp))
+                Text(tr("Reached", "Megvan"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss)
+            }
+        }
+        // The bar: each person's share in their colour, side by side.
+        Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+            val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+            drawRoundRect(Brand.Mint.copy(alpha = 0.22f), cornerRadius = r)
+            clipPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, r)) }) {
+                var x = 0f
+                goal.members.forEachIndexed { i, m ->
+                    val w = size.width * m.plants / goal.target.toFloat()
+                    if (w > 0f) drawRect(colors[i % colors.size], androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(minOf(w, size.width - x), size.height))
+                    x += w
+                    if (x < size.width && w > 0f) drawRect(Brand.Card, androidx.compose.ui.geometry.Offset(x - 1.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height))
+                }
+            }
+        }
+        // Who's in it: each with their colour and plants.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            goal.members.forEachIndexed { i, m ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Brand.Sage).padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(colors[i % colors.size]).padding(2.dp)) { Face(m.companion, 22) }
+                    Spacer(Modifier.width(6.dp))
+                    Text("${m.name} · ${m.plants}", style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1)
+                }
+            }
+        }
+        Text(
+            when {
+                friends.isEmpty() -> tr("Invite a friend: your plants this week add up, and you both get coins when you reach it.", "Hívj meg egy barátot: a heti növényeitek összeadódnak, és ha elérjétek a célt, mindketten érmét kaptok.")
+                goal.done -> tr("Well done, together! +${app.tend.core.WeeklyGoal.REWARD} coins each.", "Szép munka, együtt! Mindenkinek +${app.tend.core.WeeklyGoal.REWARD} érme.")
+                goal.members.size < 2 -> tr("None of your friends has planted this week yet. Call one to plant together!", "A barátaid még nem ültettek a héten. Hívj egyet, és ültessetek együtt!")
+                else -> tr("${app.tend.core.WeeklyGoal.PER_PERSON} plants each, for everyone planting this week. ${goal.target - goal.total} to go: +${app.tend.core.WeeklyGoal.REWARD} coins each at the end.", "Fejenként ${app.tend.core.WeeklyGoal.PER_PERSON} növény mindenkinek, aki a héten ültet. Még ${goal.target - goal.total}, és mindenki +${app.tend.core.WeeklyGoal.REWARD} érmét kap.")
+            },
+            style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
+        )
+        if (friends.isEmpty()) SecondaryButton(tr("Invite a friend", "Barát meghívása"), onInvite)
+    }
 }

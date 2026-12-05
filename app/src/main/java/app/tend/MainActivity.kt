@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
     private enum class Launched { NONE, TRIP, APP_INFO, OVERLAY, USAGE }
 
-    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, GARDEN, SHOP, FRIENDS }
+    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, GARDEN, SHOP, FRIENDS, COLLECTION }
 
     /** Set when the evening notification was tapped. */
     private var openRecap by mutableStateOf(false)
@@ -374,6 +374,8 @@ class MainActivity : ComponentActivity() {
             val twin = fresh.any { it.species.together && it.start == last.start - 1 }
             news = Triple(last, fresh.count { !it.species.together } - 1, store.togetherWith.takeIf { twin && it.isNotEmpty() })
             if (last.grown) app.tend.ui.Sounds.coins(this@MainActivity)
+            // Friends see the week's new count (the shared goal) and the garden straight away.
+            saveProfile()
         }
         LaunchedEffect(refresh) { if (store.onboarded) sync() }
         LaunchedEffect(Unit) {
@@ -386,7 +388,7 @@ class MainActivity : ComponentActivity() {
         }
         // System back always leads home from inner pages.
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
-            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; else -> Screen.HOME }
+            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; Screen.COLLECTION -> Screen.GARDEN; else -> Screen.HOME }
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
@@ -574,8 +576,14 @@ class MainActivity : ComponentActivity() {
             p == "GARDEN" || p == "INSIGHTS" -> app.tend.ui.OverviewScreen(
                 store.avatar, remember(refresh) { store.garden() }, store.coins, screenDays, remember(refresh) { appDays() },
                 goal = store.screenGoal.takeIf { it > 0 },
+                onCollection = { screen = Screen.COLLECTION },
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
             ) { screen = Screen.SETTINGS }
+
+            p == "COLLECTION" -> app.tend.ui.CollectionScreen(
+                remember(refresh) { store.garden() }, store.seeds,
+                onShop = { shopBack = Screen.COLLECTION; screen = Screen.SHOP },
+            ) { screen = Screen.GARDEN }
 
             p == "SHOP" -> {
                 val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
@@ -686,7 +694,7 @@ class MainActivity : ComponentActivity() {
             },
         ) { p ->
             // The four places stay at hand at the bottom; elsewhere (setup, phone down, settings) the page has the screen.
-            val tab = when (p) { "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS" -> app.tend.ui.Tab.WEEK; "SHOP" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS; else -> null }
+            val tab = when (p) { "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS", "COLLECTION" -> app.tend.ui.Tab.WEEK; "SHOP" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS; else -> null }
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { pageContent(p) }
                 if (tab != null) app.tend.ui.TabBar(tab) { t ->

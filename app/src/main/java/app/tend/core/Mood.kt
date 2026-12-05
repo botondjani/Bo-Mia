@@ -1,6 +1,9 @@
 package app.tend.core
 
-/** The four character states. A mirror of the day, never a punishment. */
+/**
+ * Bo's states: a mirror of the day, never a punishment, and never glum. TIRED is Bo resting with a
+ * book (the minutes are low or gone); SCROLLING is Bo holding up a seedling ("plant something instead?").
+ */
 enum class Mood { HAPPY, TIRED, SCROLLING, OUTSIDE, /** Asleep after "Good night": eyes closed, a smile, z z. */ SLEEPING, /** The evening: heavy lids, still smiling. */ SLEEPY }
 
 /** The companion: Bo. */
@@ -22,8 +25,8 @@ object Moods {
     /** A two-word status for the widget: "Bo is happy". */
     fun status(name: String, mood: Mood): String = when (mood) {
         Mood.HAPPY -> tr("$name is happy", "$name jókedvű")
-        Mood.TIRED -> tr("$name is sleepy", "$name fáradt")
-        Mood.SCROLLING -> tr("$name is scrolling", "$name görget")
+        Mood.TIRED -> tr("$name is reading", "$name olvas")
+        Mood.SCROLLING -> tr("$name would plant", "$name ültetne")
         Mood.OUTSIDE -> tr("$name is glowing", "$name ragyog")
         Mood.SLEEPING -> tr("$name is asleep", "$name alszik")
         Mood.SLEEPY -> tr("$name is sleepy", "$name álmos")

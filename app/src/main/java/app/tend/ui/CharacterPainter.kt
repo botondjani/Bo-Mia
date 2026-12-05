@@ -20,8 +20,6 @@ enum class Prop { NONE, DUMBBELL, HEARTS, PALETTE, BROOM, CHEF_HAT }
 object CharacterPainter {
     private const val MINT = 0xFF7ECAA3.toInt()
     private const val MINT_LIGHT = 0xFFA9DDC1.toInt()
-    private const val TIRED = 0xFFAEB8B0.toInt()
-    private const val TIRED_LIGHT = 0xFFC8D0CA.toInt()
     private const val INK = 0xFF1D2A23.toInt()
     private const val CHEEK = 0xFFC9937A.toInt()
     private const val HAIR = 0xFF5A3A2A.toInt()
@@ -87,9 +85,9 @@ object CharacterPainter {
         c.save()
         c.scale(size / 100f, size / 100f)
         c.scale(1f + 0.025f * pose.breathe, 1f - 0.025f * pose.breathe, 50f, 92f)
-        val tired = mood == Mood.TIRED
-        val body = if (tired) TIRED else MINT
-        val belly = if (tired) TIRED_LIGHT else MINT_LIGHT
+        // Never grey or glum: every state is Bo doing something (reading, holding a seedling, asleep).
+        val body = MINT
+        val belly = MINT_LIGHT
 
         // Ground shadow
         if (pose.shadow) { fill.color = SHADOW; c.drawOval(RectF(26f, 90f, 74f, 97f), fill) }
@@ -121,7 +119,8 @@ object CharacterPainter {
         drawEyes(c, mood, body, pose)
         drawMouth(c, mood)
         drawExtras(c, mood)
-        if (pose.book) drawBook(c)
+        if (pose.book || mood == Mood.TIRED) drawBook(c)
+        if (mood == Mood.SCROLLING) drawSeedling(c, body)
         drawAccessories(c, if (pose.scientist) accessories + Accessory.GLASSES else accessories)
         if (pose.scientist) drawPointer(c, pose.point)
         drawProp(c, pose.prop, body)
@@ -207,9 +206,10 @@ object CharacterPainter {
     private fun drawEyes(c: Canvas, mood: Mood, body: Int, pose: Pose) {
         for (x in floatArrayOf(39f, 61f)) {
             fill.color = 0xFFFFFFFF.toInt(); c.drawCircle(x, 46f, 8f, fill)
-            fill.color = if (mood == Mood.SCROLLING) 0xFF3B5BDB.toInt() else INK
-            val py = if (mood == Mood.SCROLLING || pose.book) 49f else 47f
-            val px = x + 1f + 2f * pose.look
+            fill.color = INK
+            // Reading looks down at the book; the seedling is looked at, down and to the side.
+            val py = if (mood == Mood.SCROLLING || mood == Mood.TIRED || pose.book) 49f else 47f
+            val px = x + 1f + 2f * (if (mood == Mood.SCROLLING) 0.8f else pose.look)
             c.drawCircle(px, py, 4.6f, fill)
             fill.color = 0xFFFFFFFF.toInt(); c.drawCircle(px + 1.5f, py - 2f, 1.5f, fill)
             if (mood == Mood.SLEEPING) { // closed: lid all the way down
@@ -218,9 +218,9 @@ object CharacterPainter {
                 c.drawArc(RectF(x - 6f, 44f, x + 6f, 52f), 20f, 140f, false, stroke)
                 continue
             }
-            if (mood == Mood.TIRED || mood == Mood.SCROLLING || mood == Mood.SLEEPY) { // heavy lids
+            if (mood == Mood.SLEEPY) { // heavy lids
                 fill.color = body
-                val lid = if (mood == Mood.SCROLLING) 44f else 46f
+                val lid = 46f
                 c.drawRect(x - 9f, 37f, x + 9f, lid, fill)
                 c.drawLine(x - 7f, lid, x + 7f, lid, stroke)
             }
@@ -236,9 +236,8 @@ object CharacterPainter {
     private fun drawMouth(c: Canvas, mood: Mood) {
         when (mood) {
             Mood.HAPPY -> c.drawArc(RectF(42f, 56f, 58f, 68f), 20f, 140f, false, stroke)
-            Mood.TIRED -> c.drawArc(RectF(43f, 66f, 57f, 74f), 200f, 140f, false, stroke)
-            Mood.SLEEPING, Mood.SLEEPY -> c.drawArc(RectF(45f, 58f, 55f, 66f), 20f, 140f, false, stroke)
-            Mood.SCROLLING -> c.drawLine(45f, 68f, 55f, 68f, stroke)
+            Mood.TIRED, Mood.SLEEPING, Mood.SLEEPY -> c.drawArc(RectF(45f, 58f, 55f, 66f), 20f, 140f, false, stroke)
+            Mood.SCROLLING -> c.drawArc(RectF(42f, 56f, 58f, 68f), 20f, 140f, false, stroke)
             Mood.OUTSIDE -> {
                 fill.color = INK
                 c.drawPath(Path().apply {
@@ -492,6 +491,24 @@ object CharacterPainter {
         close()
     }
 
+    /** A seedling in a little pot, held up on the right: "let's plant something instead". */
+    private fun drawSeedling(c: Canvas, body: Int) {
+        // The pot.
+        fill.color = 0xFFD9825B.toInt()
+        c.drawPath(Path().apply { moveTo(66f, 70f); lineTo(88f, 70f); lineTo(85f, 88f); lineTo(69f, 88f); close() }, fill)
+        fill.color = 0xFFC46D48.toInt(); c.drawRoundRect(RectF(64f, 67f, 90f, 73f), 2f, 2f, fill)
+        fill.color = 0xFF6B4A33.toInt(); c.drawOval(RectF(67f, 66f, 87f, 70f), fill)
+        // The sprout: a stem and two leaves.
+        stroke.color = 0xFF316849.toInt(); stroke.strokeWidth = 2f
+        c.drawLine(77f, 68f, 77f, 55f, stroke)
+        fill.color = 0xFF5DAF7E.toInt()
+        c.drawPath(Path().apply { moveTo(77f, 58f); quadTo(68f, 50f, 66f, 54f); quadTo(69f, 61f, 77f, 58f); close() }, fill)
+        c.drawPath(Path().apply { moveTo(77f, 55f); quadTo(86f, 46f, 89f, 50f); quadTo(86f, 58f, 77f, 55f); close() }, fill)
+        stroke.color = INK; stroke.strokeWidth = 2.6f
+        // The hands holding it.
+        fill.color = body; c.drawCircle(66f, 78f, 4.2f, fill); c.drawCircle(88f, 78f, 4.2f, fill)
+    }
+
     private fun drawBook(c: Canvas) {
         fill.color = CORAL
         c.drawPath(Path().apply { moveTo(28f, 70f); lineTo(50f, 74f); lineTo(72f, 70f); lineTo(72f, 90f); lineTo(50f, 94f); lineTo(28f, 90f); close() }, fill)
@@ -505,11 +522,8 @@ object CharacterPainter {
 
     private fun drawExtras(c: Canvas, mood: Mood) {
         when (mood) {
-            Mood.TIRED, Mood.SLEEPING, Mood.SLEEPY -> { c.drawText("z", 78f, 22f, text); text.textSize = 7f; c.drawText("z", 85f, 15f, text); text.textSize = 9f }
-            Mood.SCROLLING -> { // phone
-                fill.color = INK; c.drawRoundRect(RectF(66f, 58f, 80f, 82f), 3f, 3f, fill)
-                fill.color = SKY; c.drawRoundRect(RectF(68f, 61f, 78f, 78f), 1.5f, 1.5f, fill)
-            }
+            Mood.SLEEPING, Mood.SLEEPY -> { c.drawText("z", 78f, 22f, text); text.textSize = 7f; c.drawText("z", 85f, 15f, text); text.textSize = 9f }
+            Mood.TIRED, Mood.SCROLLING -> Unit
             Mood.OUTSIDE -> { // sun + grass
                 fill.color = SUNNY; c.drawCircle(84f, 14f, 6f, fill)
                 stroke.color = 0xFF316849.toInt(); stroke.strokeWidth = 1.8f

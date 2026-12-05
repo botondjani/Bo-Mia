@@ -587,22 +587,39 @@ private fun WeekStrip(plants: List<app.tend.core.Plant>, onOpen: () -> Unit) = R
     val week = app.tend.core.Period.WEEK.range(today)
     val byDay = androidx.compose.runtime.remember(plants) { plants.filter { it.grown && !it.species.together }.groupBy { it.date() } }
     val days = (0..6).count { byDay[week.start.plusDays(it.toLong())] != null }
-    Column(Modifier.width(74.dp)) {
-        Text(tr("THIS WEEK", "A HÉTEN"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted)
-        Text(tr("$days day${if (days == 1) "" else "s"}", "$days nap"), style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
+    // Days in a row something grew: kind, never lost before the day is over (see [app.tend.core.Streak]).
+    val streak = androidx.compose.runtime.remember(plants) { app.tend.core.Streak.current(plants, today) }
+    Column(Modifier.width(78.dp).semantics(mergeDescendants = true) {}) {
+        Text(if (streak >= 2) tr("IN A ROW", "SOROZAT") else tr("THIS WEEK", "A HÉTEN"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted)
+        Text(
+            if (streak >= 2) tr("$streak days", "$streak nap") else tr("$days day${if (days == 1) "" else "s"}", "$days nap"),
+            style = MaterialTheme.typography.titleMedium, color = Brand.Moss,
+        )
     }
-    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.weight(1f)) {
         for (d in 0..6) {
             val date = week.start.plusDays(d.toLong())
             val best = byDay[date]?.maxByOrNull { it.minutes }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = if (date > today) 0.4f else 1f }) {
+            // Joined to the day before and after when those grew too: the run, drawn.
+            val joinLeft = best != null && d > 0 && byDay[date.minusDays(1)] != null
+            val joinRight = best != null && d < 6 && byDay[date.plusDays(1)] != null
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).graphicsLayer { alpha = if (date > today) 0.4f else 1f }) {
                 Box(
-                    Modifier.size(30.dp).clip(CircleShape).background(if (best != null) Brand.Leaf else Brand.Sage)
-                        .border(if (date == today) 2.dp else 0.dp, if (date == today) Brand.Moss else Color.Transparent, CircleShape),
+                    Modifier.fillMaxWidth().height(30.dp).drawBehind {
+                        val h = 8.dp.toPx(); val y = size.height / 2 - h / 2
+                        if (joinLeft) drawRect(Brand.Mint.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width / 2, h))
+                        if (joinRight) drawRect(Brand.Mint.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(size.width / 2, y), androidx.compose.ui.geometry.Size(size.width / 2, h))
+                    },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (best != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        drawPlant(best.species, 3, true, size.width / 2, size.height * 0.9f, size.width * (if (best.species == app.tend.core.Species.SUNFLOWER) 0.75f else 0.95f), seed = 2)
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape).background(if (best != null) Brand.Leaf else Brand.Sage)
+                            .border(if (date == today) 2.dp else 0.dp, if (date == today) Brand.Moss else Color.Transparent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (best != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                            drawPlant(best.species, 3, true, size.width / 2, size.height * 0.9f, size.width * (if (best.species == app.tend.core.Species.SUNFLOWER) 0.75f else 0.95f), seed = 2)
+                        }
                     }
                 }
                 Text(

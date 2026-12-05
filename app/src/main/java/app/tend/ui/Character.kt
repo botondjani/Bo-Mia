@@ -152,7 +152,7 @@ fun CharacterView(
     val accessories = LocalAccessories.current
     // Read out as the companion's name; tapping them is a little play, not an action to announce.
     val modifier = modifier.clearAndSetSemantics { contentDescription = avatar.displayName }
-    if (rig != null && !failed) RiveCharacter(rig, avatar, when { reading -> RiveRig.READING; mood == Mood.SLEEPING -> RiveRig.SLEEPING; mood == Mood.SLEEPY -> RiveRig.SLEEPY; else -> mood.ordinal.toFloat() }, accessories, scientist, prop, size, modifier) { failed = true }
+    if (rig != null && !failed) RiveCharacter(rig, avatar, when { reading || mood == Mood.TIRED -> RiveRig.READING; mood == Mood.SCROLLING -> Mood.HAPPY.ordinal.toFloat(); mood == Mood.SLEEPING -> RiveRig.SLEEPING; mood == Mood.SLEEPY -> RiveRig.SLEEPY; else -> mood.ordinal.toFloat() }, accessories, scientist, prop, size, modifier) { failed = true }
     else DrawnCharacter(avatar, mood, size, modifier, reading, accessories, scientist, prop)
 }
 

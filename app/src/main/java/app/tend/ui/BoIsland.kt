@@ -211,7 +211,7 @@ fun BoOnIsland(avatar: Avatar, plants: List<Plant>, width: Dp, line: () -> Strin
     )
     AnimatedVisibility(
         said != null,
-        Modifier.offset(x = (width * x.value - 90.dp).coerceIn(0.dp, width - 180.dp), y = width * y.value - bo - 46.dp),
+        Modifier.offset(x = (width * x.value - 90.dp).coerceIn(0.dp, (width - 180.dp).coerceAtLeast(0.dp)), y = width * y.value - bo - 46.dp),
         enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut(),
     ) {
         Text(

@@ -105,6 +105,8 @@ fun OverviewScreen(
     apps: Map<LocalDate, Int>,
     /** The phone-time goal, minutes a day (null: none). */
     goal: Int? = null,
+    /** Opens the collection: every kind, found or still to find. */
+    onCollection: () -> Unit = {},
     onShop: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -239,6 +241,24 @@ fun OverviewScreen(
                 contentAlignment = Alignment.Center,
             ) { Icon(TendIcons.vector("share"), null, tint = if (canShare) Brand.Moss else Brand.Muted.copy(alpha = 0.3f), modifier = Modifier.size(20.dp)) }
             }
+        }
+
+        // The collection, one slim row: how many kinds have grown, and the way in.
+        val kinds = remember(plants) { plants.filter { it.grown }.map { it.species }.distinct() }
+        Row(
+            Modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("Collection", "Gyűjtemény"), onClick = onCollection).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(if (kinds.isEmpty()) 32.dp else (32 + 18 * (minOf(kinds.size, 3) - 1)).dp).height(32.dp)) {
+                if (kinds.isEmpty()) TendIcons.Glyph("book", 22.dp, tint = Brand.Moss)
+                kinds.takeLast(3).forEachIndexed { i, sp -> SpeciesIcon(sp, 32.dp, Modifier.padding(start = (18 * i).dp)) }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Collection", "Gyűjtemény"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("${kinds.size} of ${app.tend.core.Species.entries.size} kinds grown", "${app.tend.core.Species.entries.size} fajtából ${kinds.size} nőtt már"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+            }
+            Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
         }
 
         // One chart: how long you were on the phone each day (a year: each month's daily average).

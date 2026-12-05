@@ -23,6 +23,9 @@ object Friends {
         val buddyIn: String? = null,
         /** Their garden, as [app.tend.core.GardenShare] writes it. */
         val garden: String = "",
+        /** For the shared weekly goal: the week ("2026-W49") and their plants grown in it. */
+        val week: String = "",
+        val weekPlants: Int = 0,
     )
 
     /** A friend at your campfire: phone-free right now. */
@@ -198,6 +201,7 @@ object Friends {
                 time(o.optString("focus_started")), time(o.optString("focus_until")), o.optString("focus_task").ifBlank { null },
                 o.optString("buddy_out").takeIf { it == "asked" || it == "yes" }, o.optString("buddy_in").takeIf { it == "asked" || it == "yes" },
                 o.optString("garden"),
+                o.optString("week"), o.optInt("week_count", 0),
             )
         }
     }.getOrDefault(emptyList())

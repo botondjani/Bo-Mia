@@ -271,6 +271,14 @@ class TendStore(private val context: Context) {
         get() = prefs.getBoolean("share_fire", true)
         set(v) = edit { putBoolean("share_fire", v) }
 
+    /** The shared weekly goal's coins, once a week: true when they were given now. */
+    fun claimWeekGoal(week: String): Boolean {
+        if (prefs.getString("week_goal_claimed", "") == week) return false
+        edit { putString("week_goal_claimed", week) }
+        addCoins(app.tend.core.WeeklyGoal.REWARD, "week_goal")
+        return true
+    }
+
     /** The Play review sheet was offered (once). */
     var reviewAsked: Boolean
         get() = prefs.getBoolean("review_asked", false)

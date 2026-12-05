@@ -236,7 +236,7 @@ class InterstitialActivity : ComponentActivity() {
         val instead = insteadSuggestion()
         PauseLayout(
             pkg, v.label, note = tr("night rest", "éjszakai pihenő"),
-            figure = { PauseBo(store.avatar, Mood.TIRED) },
+            figure = { PauseBo(store.avatar, Mood.SLEEPING) },
             title = AnnotatedString(tr("Good night! The apps rest until ${"%d:00".format(lock.to)}.", "Jó éjt! ${"%d:00".format(lock.to)}-ig pihennek az appok.")),
             body = if (store.isStrict) tr("Strict mode is on, so it stays this way until morning.", "Szigorú mód van, így reggelig ez marad.")
                 else tr("You can change the night rest in tend's settings.", "Az éjszakai pihenőt a tend beállításaiban módosíthatod."),

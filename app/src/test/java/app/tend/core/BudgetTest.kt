@@ -51,6 +51,6 @@ class BudgetTest {
 
     @Test fun `status names the companion's mood`() {
         assertEquals("Bo is happy", Moods.status("Bo", Mood.HAPPY))
-        assertEquals("Mia is sleepy", Moods.status("Mia", Mood.TIRED))
+        assertEquals("Mia is reading", Moods.status("Mia", Mood.TIRED))
     }
 }

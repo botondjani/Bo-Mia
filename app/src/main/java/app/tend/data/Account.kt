@@ -137,7 +137,10 @@ object Account {
         val u = user(c) ?: return
         val store = TendStore(c)
         val args = JSONObject().put("p_name", u.name).put("p_companion", store.avatar.name).put("p_level", 1)
-            .put("p_placed", "").put("p_week", "").put("p_week_count", 0).put("p_bridge", false)
+            .put("p_placed", "")
+            // The shared weekly goal: only this week's number of plants grown.
+            .put("p_week", app.tend.core.WeeklyGoal.key(java.time.LocalDate.now()))
+            .put("p_week_count", app.tend.core.WeeklyGoal.mine(store.garden(), java.time.LocalDate.now()).coerceAtMost(500)).put("p_bridge", false)
         rpc(c, "tend_save_profile", args)
         rpc(c, "tend_save_garden", JSONObject().put("p_garden", app.tend.core.GardenShare.encode(store.garden(), emptySet(), store.worn)))
         // What friends see, as chosen here (also when chosen before signing in).
