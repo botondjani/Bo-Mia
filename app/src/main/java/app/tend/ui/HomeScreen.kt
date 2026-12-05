@@ -183,19 +183,6 @@ fun HomeScreen(
             IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onOpenSettings)
         }
 
-        // The rules in force today, in one line: a tap says them plainly, with a day off and a way to change them.
-        val ctxStore = androidx.compose.runtime.remember(day, pausedUntil) { app.tend.data.TendStore(context) }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(Brand.Card)
-                .tappable(label = tr("How tend protects you", "Így véd a tend")) { explain = true }.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TendIcons.Glyph("dial", 16.dp, tint = Brand.Moss)
-            Spacer(Modifier.width(8.dp))
-            Text(rulesLine(ctxStore), style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(16.dp))
-        }
-
         // Bo speaks up only when it matters: minutes running low or gone, or back after a while.
         val left = Budget.remainingMinutes(cfg, day)
         if (welcomeBack || left < app.tend.core.Moods.LOW_BUDGET_MINUTES) Row(
@@ -313,7 +300,7 @@ fun HomeScreen(
 
         if (main != "phone") PhoneDown()
 
-        WeekGardenCard(garden, screenDays, appDays, onOpen = onOpenGarden)
+        TodayGardenCard(garden, screenDays, onOpen = onOpenGarden)
     }
     }
 }

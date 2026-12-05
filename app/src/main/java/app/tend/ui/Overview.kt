@@ -46,6 +46,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.sp
 import app.tend.core.Avatar
 import app.tend.core.InsightsOf
@@ -116,7 +120,7 @@ fun OverviewScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
             Spacer(Modifier.width(Space.m))
-            Text(tr("Overview", "Áttekintés"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text(tr("Stats", "Statisztika"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             CoinPill(coins)
         }
         // Week, month, year.
@@ -132,72 +136,89 @@ fun OverviewScreen(
             }
         }
 
-        // The garden of the stretch, on its own little stage, with the way back and forth above it.
+        // The garden of the stretch, on its own little stage, with the way back and forth above it; the island
+        // slides out to the side and the next one in (a swipe pages too).
+        var direction by remember { mutableStateOf(1) }
+        fun page(n: Long) { direction = n.toInt(); anchor = period.shift(day, n).toEpochDay(); picked = null }
+        val atEnd = period.range(period.shift(day, 1)).start > today
+        var drag by remember { mutableStateOf(0f) }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                 .background(Brush.verticalGradient(if (Brand.dark) listOf(Color(0xFF1F3A2C), Color(0xFF14241B)) else listOf(Color(0xFFDDEFD6), Color(0xFFF3F8EF))))
-                .padding(top = 6.dp, bottom = 14.dp),
+                .pointerInput(period, anchor) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { if (drag > 120f) page(-1) else if (drag < -120f && !atEnd) page(1); drag = 0f },
+                        onDragCancel = { drag = 0f },
+                    ) { _, dx -> drag += dx }
+                }
+                .padding(top = 4.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val atEnd = period.range(period.shift(day, 1)).start > today
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Arrow(back = true, enabled = true) { anchor = period.shift(day, -1).toEpochDay(); picked = null }
-                Text(label(period, day), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                Arrow(back = false, enabled = !atEnd) { anchor = period.shift(day, 1).toEpochDay(); picked = null }
+                Arrow(back = true, enabled = true) { page(-1) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label(period, day), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    SeasonLine(minOf(range.endInclusive, today))
+                }
+                Arrow(back = false, enabled = !atEnd) { page(1) }
             }
-            // Always a line here (the season of that stretch), so the island doesn't move when paging.
-            SeasonLine(minOf(range.endInclusive, today))
-            when (period) {
-                // A week: its island.
-                Period.WEEK -> GardenBed(shown, Modifier.padding(horizontal = 12.dp), date = minOf(range.endInclusive, today)) { picked = it }
-                // A month: an island for each week; a year: one for each month. A tap opens it.
-                else -> {
-                    val parts = if (period == Period.MONTH) generateSequence(Period.WEEK.range(range.start)) { r -> Period.WEEK.range(r.start.plusWeeks(1)).takeIf { it.start <= range.endInclusive } }.toList()
-                        else (0L until 12L).map { m -> Period.MONTH.range(range.start.plusMonths(m)) }
-                    val columns = if (period == Period.MONTH) 2 else 3
-                    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        parts.chunked(columns).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                row.forEach { part ->
-                                    val inPart = app.tend.core.Garden.between(plants, part.start, part.endInclusive)
-                                    val future = part.start > today
-                                    Column(
-                                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).graphicsLayer { alpha = if (future) 0.35f else 1f }
-                                            .then(if (future) Modifier else Modifier.tappable(label = tr("Open", "Megnyitás")) { period = if (period == Period.MONTH) Period.WEEK else Period.MONTH; anchor = part.start.toEpochDay(); picked = null }),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                    ) {
-                                        GardenBed(finest(inPart, if (period == Period.MONTH) 12 else 8), date = minOf(part.endInclusive, today))
-                                        Text(
-                                            if (period == Period.MONTH) label(Period.WEEK, part.start) else part.start.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale),
-                                            style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                                        )
-                                        Text("${inPart.count { it.grown }}", style = MaterialTheme.typography.labelMedium, color = Brand.Moss)
+            androidx.compose.animation.AnimatedContent(
+                targetState = period to anchor,
+                transitionSpec = {
+                    if (initialState.first != targetState.first) androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(160))
+                    else (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
+                },
+                label = "island",
+            ) { (p, a) ->
+                val d = LocalDate.ofEpochDay(a)
+                val r = p.range(d)
+                when (p) {
+                    // A week: its island.
+                    Period.WEEK -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(260.dp), date = minOf(r.endInclusive, today)) { picked = it }
+                    }
+                    // A month: an island for each week; a year: one for each month. A tap opens it.
+                    else -> {
+                        val parts = if (p == Period.MONTH) generateSequence(Period.WEEK.range(r.start)) { w -> Period.WEEK.range(w.start.plusWeeks(1)).takeIf { it.start <= r.endInclusive } }.toList()
+                            else (0L until 12L).map { m -> Period.MONTH.range(r.start.plusMonths(m)) }
+                        val columns = if (p == Period.MONTH) 3 else 4
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            parts.chunked(columns).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    row.forEach { part ->
+                                        val inPart = app.tend.core.Garden.between(plants, part.start, part.endInclusive)
+                                        val future = part.start > today
+                                        Column(
+                                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).graphicsLayer { alpha = if (future) 0.35f else 1f }
+                                                .then(if (future) Modifier else Modifier.tappable(label = tr("Open", "Megnyitás")) { period = if (p == Period.MONTH) Period.WEEK else Period.MONTH; anchor = part.start.toEpochDay(); picked = null }),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            GardenBed(finest(inPart, if (p == Period.MONTH) 10 else 7), date = minOf(part.endInclusive, today))
+                                            Text(
+                                                (if (p == Period.MONTH) part.start.dayOfMonth.toString() + "–" + part.endInclusive.dayOfMonth else part.start.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale)) +
+                                                    " · ${inPart.count { it.grown }}",
+                                                style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                            )
+                                        }
                                     }
+                                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
-                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Count(tr("grown", "kinőtt"), cur.grown, Brand.Moss)
-                Count(tr("wilted", "elhervadt"), cur.wilted, Brand.Muted)
-            }
-            // A tapped plant, said below; the line is always there, so nothing below moves either.
+            // What grew and wilted; a tapped plant, said in its place.
             val tapped = picked
-            if (tapped == null) Text(tr("Tap a plant", "Koppints egy növényre"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-            tapped?.let { p ->
-                val at = java.time.Instant.ofEpochMilli(p.start).atZone(java.time.ZoneId.systemDefault())
-                Text(
-                    "${p.species.title} · " + at.toLocalDate().format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) +
-                        " · " + InsightsOf.hours(p.minutes) + if (p.grown) "" else tr(" · wilted", " · elhervadt"),
-                    style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
+            Text(
+                tapped?.let { pl ->
+                    val at = java.time.Instant.ofEpochMilli(pl.start).atZone(java.time.ZoneId.systemDefault())
+                    "${pl.species.title} · " + at.toLocalDate().format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · " + InsightsOf.hours(pl.minutes) + if (pl.grown) "" else tr(" · wilted", " · elhervadt")
+                } ?: tr("${cur.grown} grown · ${cur.wilted} wilted", "${cur.grown} kinőtt · ${cur.wilted} elhervadt"),
+                style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1,
+            )
         }
-
-        // How it went, in one sentence from Bo.
 
         // The numbers, against the stretch before: three, centred.
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -238,13 +259,6 @@ private fun Arrow(back: Boolean, enabled: Boolean, onClick: () -> Unit) = Box(
     Icon(TendIcons.vector(if (back) "back" else "chevron"), null, tint = if (enabled) Brand.Ink else Brand.Muted.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
 }
 
-@Composable
-private fun Count(what: String, n: Int, color: Color) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Text("$n", style = MaterialTheme.typography.titleLarge, color = color)
-    Spacer(Modifier.width(4.dp))
-    Text(what, style = MaterialTheme.typography.bodyMedium)
-}
-
 /** One number, its name under it, and its change against the stretch before (green when it's the good way); centred. */
 @Composable
 private fun Stat(title: String, value: String, now: Int?, before: Int?, moreIsBetter: Boolean, modifier: Modifier) = Column(
@@ -273,7 +287,7 @@ private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Co
     val max = (values.filterNotNull().maxOrNull() ?: 0).coerceAtLeast(1)
     val track = Brand.Mint.copy(alpha = 0.18f)
     Canvas(
-        Modifier.fillMaxWidth().height(110.dp).clearAndSetSemantics {
+        Modifier.fillMaxWidth().height(96.dp).clearAndSetSemantics {
             contentDescription = values.mapIndexedNotNull { i, v -> v?.takeIf { it > 0 }?.let { "${labels.getOrNull(i).orEmpty()} ${InsightsOf.hours(it)}" } }.joinToString(", ").ifEmpty { tr("No data yet", "Még nincs adat") }
         },
     ) {
@@ -301,34 +315,32 @@ private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Co
 }
 
 /**
- * Home's card for the week: the week's garden, three numbers (phone down, plants, the phone a day,
- * each against last week) and the way into the overview.
+ * Home's card for today: today's island (a little sign while it's still empty), three numbers for the
+ * day (the phone down, plants, the phone), and the way into the stats.
  */
 @Composable
-fun WeekGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, apps: Map<LocalDate, Int>, modifier: Modifier = Modifier, onOpen: () -> Unit) = Column(
-    modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Open the overview", "Az áttekintés megnyitása"), onClick = onOpen).padding(16.dp),
+fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: Modifier = Modifier, onOpen: () -> Unit) = Column(
+    modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Open the stats", "A statisztika megnyitása"), onClick = onOpen).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     val today = LocalDate.now()
-    val range = Period.WEEK.range(today)
-    val cur = remember(plants, screen, apps) { PeriodStats.of(range, plants, screen, apps, today) }
-    val prev = remember(plants, screen, apps) { PeriodStats.of(Period.WEEK.range(today.minusWeeks(1)), plants, screen, apps, today) }
+    val todays = remember(plants) { app.tend.core.Garden.between(plants, today, today) }
+    val s = app.tend.core.Garden.summary(todays)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("THIS WEEK", "EZ A HÉT"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-        Text(label(Period.WEEK, today), style = MaterialTheme.typography.bodySmall)
+        Text(tr("TODAY'S GARDEN", "A MAI KERT"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+        Text(today.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)), style = MaterialTheme.typography.bodySmall)
     }
-    // The island as big as the card allows; the three numbers under it, centred.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-        // As wide as fits both ways (and not huge on a tablet).
         val w = minOf(maxWidth, maxHeight / ISLAND_HEIGHT, 340.dp)
-        GardenBed(app.tend.core.Garden.between(plants, range.start, range.endInclusive), Modifier.width(w), minRows = 1)
+        GardenBed(todays, Modifier.width(w))
     }
+    if (todays.isEmpty()) Text(tr("Still empty. Put the phone down, and the first one grows here.", "Még üres. Tedd le a telefont, és itt nő az első."), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth()) {
-        Mini(tr("phone down", "telefon nélkül"), InsightsOf.hours(cur.phoneDown), cur.phoneDown, prev.phoneDown, true, Modifier.weight(1f))
-        Mini(tr("plants", "növény"), "${cur.grown}", cur.grown, prev.grown, true, Modifier.weight(1f))
-        Mini(tr("phone a day", "telefon naponta"), cur.screenPerDay?.let { InsightsOf.hours(it) } ?: "–", cur.screenPerDay, prev.screenPerDay, false, Modifier.weight(1f))
+        Mini(tr("phone down", "telefon nélkül"), InsightsOf.hours(s.minutes), null, null, true, Modifier.weight(1f))
+        Mini(tr("plants", "növény"), "${s.grown}", null, null, true, Modifier.weight(1f))
+        Mini(tr("on the phone", "telefonon"), screen[today]?.let { InsightsOf.hours(it) } ?: "–", null, null, false, Modifier.weight(1f))
     }
-    Text(tr("Weekly overview →", "Heti összesítés →"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    Text(tr("Stats →", "Statisztika →"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable

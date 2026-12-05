@@ -225,7 +225,7 @@ fun StepButton(plus: Boolean, description: String, enabled: Boolean = true, diam
 /** The four places of the app, always at hand at the bottom: the garden (home), the week, the shop, friends. */
 enum class Tab(val icon: String, val label: String) {
     HOME("sprout", tr("Today", "Ma")),
-    WEEK("calendar", tr("Week", "Hét")),
+    WEEK("calendar", tr("Stats", "Statisztika")),
     SHOP("bag", tr("Shop", "Bolt")),
     FRIENDS("friends", tr("Friends", "Barátok")),
 }

@@ -196,8 +196,8 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     val top = androidx.compose.ui.geometry.Rect(cx - rx, cy - ry, cx + rx, cy + ry)
 
     // Its shadow, far below: it floats.
-    drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), Offset(cx, cy + ry + depth * 1.9f), rx * 0.6f),
-        Offset(cx - rx * 0.6f, cy + ry + depth * 1.65f), Size(rx * 1.2f, ry * 0.5f))
+    drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.14f), Color.Transparent), Offset(cx, cy + ry + depth * 1.55f), rx * 0.5f),
+        Offset(cx - rx * 0.5f, cy + ry + depth * 1.45f), Size(rx, ry * 0.12f))
 
     // The body: soil under the rim, rounding in to a point below.
     val body = Path().apply {
@@ -242,22 +242,22 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     // The top: lit from the upper left, darker toward the front right, a soft brighter rim at the back.
     drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(turf.light, turf.dark), Offset(cx - rx * 0.35f, cy - ry * 0.55f), rx * 1.25f), top.topLeft, top.size)
     drawArc(Color.White.copy(alpha = 0.35f), 195f, 150f, false, top.topLeft + Offset(w * 0.004f, w * 0.004f), Size(top.width - w * 0.008f, top.height - w * 0.008f), style = Stroke(w * 0.006f))
-    // Patches and blades on the grass; snow, leaves or petals by the season.
+    // Little tufts scattered over the grass (never where the plants stand: a different, uneven scatter),
+    // and the season: sparkles of snow, fallen leaves, small flowers.
     clipPath(Path().apply { addOval(top) }) {
-        for (i in 0 until 26) {
-            val a = i * 2.39996f; val rr = kotlin.math.sqrt((i + 0.5f) / 26f) * 0.95f
-            val p = Offset(cx + cos(a) * rr * rx, cy + sin(a) * rr * ry)
-            when (season) {
-                Season.WINTER -> drawOval(Color(0xFFC9DAE6).copy(alpha = 0.5f), p - Offset(w * 0.03f, w * 0.006f), Size(w * 0.06f, w * 0.012f))
-                else -> {
-                    drawOval(turf.light.copy(alpha = 0.35f), p - Offset(w * 0.03f, w * 0.006f), Size(w * 0.06f, w * 0.012f))
-                    drawLine(turf.rim.copy(alpha = 0.6f), p, p + Offset(-w * 0.004f, -w * 0.012f), w * 0.0035f, StrokeCap.Round)
-                    drawLine(turf.rim.copy(alpha = 0.6f), p + Offset(w * 0.004f, 0f), p + Offset(w * 0.007f, -w * 0.01f), w * 0.0035f, StrokeCap.Round)
-                }
+        for (i in 0 until 46) {
+            val u = ((i * 7919 + 13) % 1000) / 1000f; val v = ((i * 104729 + 71) % 1000) / 1000f
+            val p = Offset(cx - rx + u * rx * 2, cy - ry + v * ry * 2)
+            val bw = w * 0.0028f
+            if (season == Season.WINTER) {
+                if (i % 3 == 0) drawCircle(Color.White, w * 0.0035f, p)
+            } else {
+                val tuft = if (i % 2 == 0) turf.dark else turf.rim
+                drawLine(tuft.copy(alpha = 0.55f), p, p + Offset(-w * 0.004f, -w * 0.011f), bw, StrokeCap.Round)
+                drawLine(tuft.copy(alpha = 0.55f), p + Offset(w * 0.003f, 0f), p + Offset(w * 0.006f, -w * 0.009f), bw, StrokeCap.Round)
             }
-            if (season == Season.AUTUMN && i % 3 == 0) drawOval(if (i % 2 == 0) Color(0xFFD9822B) else Color(0xFFC0532E), p + Offset(w * 0.02f, 0f), Size(w * 0.016f, w * 0.008f))
-            if (season == Season.SPRING && i % 4 == 1) drawCircle(if (i % 2 == 0) Color(0xFFFFF4B8) else Color.White, w * 0.005f, p + Offset(w * 0.025f, w * 0.004f))
-            if (season == Season.SUMMER && i % 5 == 2) drawCircle(Color(0xFFFFFFFF), w * 0.004f, p + Offset(w * 0.02f, 0f))
+            if (season == Season.AUTUMN && i % 4 == 0) drawOval(if (i % 8 == 0) Color(0xFFD9822B) else Color(0xFFC0532E), p + Offset(w * 0.01f, 0f), Size(w * 0.014f, w * 0.007f))
+            if (season == Season.SPRING && i % 5 == 1) drawCircle(if (i % 2 == 0) Color(0xFFFFF4B8) else Color.White, w * 0.0045f, p + Offset(w * 0.01f, 0f))
         }
     }
     // Advent: a ring of little lights along the back rim.
@@ -272,9 +272,8 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     val things = plants.mapIndexedNotNull { i, p -> pSpots.getOrNull(i)?.let { it to (p as Any) } } +
         shownDecor.mapIndexedNotNull { i, d -> dSpots.getOrNull(i)?.let { it to (d as Any) } }
     if (plants.isEmpty()) {
-        // Nothing yet: a little mound with a sprout, waiting.
-        drawOval(Soil, Offset(cx - w * 0.05f, cy - w * 0.012f), Size(w * 0.1f, w * 0.03f))
-        drawPlant(Species.DAISY, 1, true, cx, cy, w * 0.16f, growth = 0.2f)
+        // Nothing yet: a little wooden sign in the middle, a sprout painted on it.
+        drawSign(cx, cy + ry * 0.15f, w)
     }
     for ((s, thing) in things.sortedBy { it.first.y }) {
         when (thing) {
@@ -683,6 +682,26 @@ internal fun SeedSheet(seeds: List<Species>, chosen: Species, bloom: app.tend.co
     }
     // More seeds: the shop.
     if (onShop != null) SecondaryButton(tr("Visit the shop", "Bolt megnyitása"), onShop, modifier = Modifier.padding(top = 4.dp))
+}
+
+/** A small wooden sign on a post: what an empty island shows. */
+private fun DrawScope.drawSign(cx: Float, ground: Float, w: Float) {
+    val wood = Color(0xFFC9955C); val woodDark = Color(0xFF8C5E33)
+    val postW = w * 0.022f; val postH = w * 0.16f
+    drawOval(Color.Black.copy(alpha = 0.12f), Offset(cx - w * 0.05f, ground - w * 0.008f), Size(w * 0.1f, w * 0.018f))
+    drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(wood, woodDark), cx - postW / 2, cx + postW / 2), Offset(cx - postW / 2, ground - postH), Size(postW, postH), CornerRadius(postW * 0.3f))
+    val bw = w * 0.2f; val bh = w * 0.11f
+    val top = ground - postH - bh * 0.55f
+    drawRoundRect(Color.Black.copy(alpha = 0.12f), Offset(cx - bw / 2 + w * 0.004f, top + w * 0.006f), Size(bw, bh), CornerRadius(w * 0.014f))
+    drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFE6B57A), wood), top, top + bh), Offset(cx - bw / 2, top), Size(bw, bh), CornerRadius(w * 0.014f))
+    // The grain, and two nails.
+    for (k in 1..2) drawLine(woodDark.copy(alpha = 0.25f), Offset(cx - bw * 0.44f, top + bh * k / 3f), Offset(cx + bw * 0.44f, top + bh * k / 3f), w * 0.0025f)
+    for (dx in listOf(-0.4f, 0.4f)) drawCircle(woodDark, w * 0.004f, Offset(cx + bw * dx, top + bh * 0.2f))
+    // A sprout painted on it.
+    val s = Offset(cx, top + bh * 0.78f)
+    drawLine(Color(0xFF3F7A3C), s, s - Offset(0f, bh * 0.42f), w * 0.006f, StrokeCap.Round)
+    drawOval(Color(0xFF4E8A47), Offset(s.x - bh * 0.3f, s.y - bh * 0.5f), Size(bh * 0.3f, bh * 0.16f))
+    drawOval(Color(0xFF4E8A47), Offset(s.x, s.y - bh * 0.58f), Size(bh * 0.3f, bh * 0.16f))
 }
 
 /** The garden island as a bitmap [px] wide, for the home-screen widget. */

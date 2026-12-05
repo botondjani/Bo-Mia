@@ -120,8 +120,6 @@ fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, 
     val r = unit * (0.078f + 0.01f * size) * (0.45f + 0.55f * g) // a flower head's petal length
     val sw = unit * 0.026f
     val at = Offset(cx, ground)
-    // A soft shadow where it stands.
-    drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Transparent), at, unit * 0.2f), at - Offset(unit * 0.2f, unit * 0.04f), Size(unit * 0.4f, unit * 0.08f))
     if (!grown) { wilted(at, h, r, unit, rng); return }
     /** How many heads: one, then a clump. */
     val heads = when (size) { 1, 2 -> 1; 3 -> 2; 4 -> 3; else -> 4 }
