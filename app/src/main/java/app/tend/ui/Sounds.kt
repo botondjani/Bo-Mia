@@ -20,7 +20,7 @@ object Sounds {
     enum class Kind(val key: String, val title: String, val about: String) {
         MUSIC("sound_music", tr("Music", "Zene"), tr("The guitar, music box tunes", "A gitár és a zenedoboz dallamai")),
         CAMP("sound_camp", tr("Garden sounds", "A kert hangjai"), tr("Gentle sounds in the garden", "Halk hangok a kertben")),
-        LITTLE("sound_little", tr("Little sounds", "Apró hangok"), tr("Coins, chimes, things put down", "Makkok, csilingelés, letett tárgyak")),
+        LITTLE("sound_little", tr("Little sounds", "Apró hangok"), tr("Coins, chimes, things put down", "Érmék, csilingelés, letett tárgyak")),
     }
     private const val RATE = 22050
     private val worker = Executors.newSingleThreadExecutor()

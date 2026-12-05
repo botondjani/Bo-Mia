@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Column
 import app.tend.data.Account
 import kotlinx.coroutines.launch
 
@@ -85,30 +86,60 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
     // Signed in earlier without having looked at the server's backup (offline then): look now.
     androidx.compose.runtime.LaunchedEffect(Unit) { if (user != null && !app.tend.data.Backup.checked(context)) afterLogin() }
 
-    Card {
-        val u = user
-        if (u != null) {
-            Text(u.name.ifBlank { u.email }, style = MaterialTheme.typography.titleMedium)
-            Text(u.email, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                if (lastBackup > 0) tr("Backed up ${android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)}; it saves itself twice a day.", "Mentve: ${android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)}; naponta kétszer magától is ment.")
-                else tr("Not backed up yet.", "Még nincs mentés."),
-                style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
-            )
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                ChipButton(if (busy) tr("Saving…", "Mentés…") else tr("Back up now", "Mentés most"), {
+    val u = user
+    if (u != null) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Who: Bo, the name, the address.
+        Row(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            CharacterView(app.tend.data.TendStore(context).avatar, app.tend.core.Mood.HAPPY, 52.dp, lightweight = true)
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 12.dp))
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Text(u.name.ifBlank { u.email }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                if (u.name.isNotBlank()) Text(u.email, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+            }
+        }
+        val ago = if (lastBackup > 0) android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString() else null
+        Group(tr("BACKUP", "MENTÉS"), key = "backup", open = true, summary = ago?.let { tr("Backed up $it", "Mentve: $it") } ?: tr("Not backed up yet", "Még nincs mentés")) {
+            SettingItem(
+                "chest", tr("Your garden, backed up", "A kerted mentése"),
+                (ago?.let { tr("Backed up $it", "Mentve: $it") } ?: tr("Not backed up yet", "Még nincs mentés")) + tr(" · twice a day by itself", " · naponta kétszer magától"),
+                onClick = if (busy) null else ({
                     busy = true; message = null
                     scope.launch {
                         if (app.tend.data.Backup.upload(context)) lastBackup = app.tend.data.Backup.lastBackupAt(context)
                         else message = tr("Couldn't back up. Check the connection and try again.", "Nem sikerült menteni. Nézd meg a kapcsolatot, és próbáld újra.")
                         busy = false
                     }
-                }, filled = false)
-                ChipButton(tr("Sign out", "Kijelentkezés"), { scope.launch { Account.signOut(context); user = null; onChanged() } }, filled = false)
-                ChipButton(tr("Delete account", "Fiók törlése"), { confirmDelete = true }, filled = false)
+                }),
+            ) { Value(if (busy) tr("Saving…", "Mentés…") else tr("Back up now", "Mentés most")) }
+        }
+        // What friends see of you (never your screen time or apps).
+        val store = androidx.compose.runtime.remember { app.tend.data.TendStore(context) }
+        var fire by androidx.compose.runtime.remember { mutableStateOf(store.shareFire) }
+        Group(tr("WHAT FRIENDS SEE", "MIT LÁTNAK A BARÁTAID"), key = "friendsSee", open = true, summary = if (fire) tr("When you're planting", "Amikor ültetsz") else tr("Only your garden", "Csak a kerted")) {
+            SwitchItem("friends", tr("When you're planting", "Amikor ültetsz"), tr("They see it growing, and can plant alongside", "Látják, hogy nő, és ültethetnek melléd"), fire) {
+                fire = it; store.shareFire = it; scope.launch { app.tend.data.Friends.saveSettings(context) }
             }
-        } else {
-            Text(tr("Back up your garden, and put the phone down with friends. Optional: tend works fully without it.", "Mentsd el a kerted, és tedd le a telefont a barátaiddal. Nem kötelező: a tend enélkül is teljes."), style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Your name, Bo and your garden show. Your minutes and apps never do.", "A neved, Bo és a kerted látszik. A perceid és az appjaid soha."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+        }
+        Group(tr("ACCOUNT", "FIÓK"), key = "account", open = true, summary = u.email) {
+            SettingItem("person", tr("Sign out", "Kijelentkezés"), tr("Your garden stays on this phone", "A kerted ezen a telefonon marad"), onClick = { scope.launch { Account.signOut(context); user = null; onChanged() } }) { Chevron() }
+            Divider()
+            SettingItem("alert", tr("Delete account", "Fiók törlése"), tr("The account and its backup, from our server", "A fiók és a mentése, a szerverünkről"), onClick = { confirmDelete = true }, danger = true) { Chevron() }
+            onStartOver?.let { start ->
+                Divider()
+                SettingItem("alert", tr("Start over", "Előről kezdem"), tr("Everything on this phone, gone", "Minden törlődik erről a telefonról"), onClick = start, danger = true) { Chevron() }
+            }
+        }
+        message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Coral) }
+    } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Signed out: what an account gives, and the two ways in.
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxWidth().surface(radius = 22.dp).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        ) {
+            CharacterView(app.tend.data.TendStore(context).avatar, app.tend.core.Mood.HAPPY, 72.dp, lightweight = true)
+            Text(tr("Keep your garden safe", "Őrizd meg a kerted"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(tr("Back up your garden, and plant with friends. Optional: tend works fully without it.", "Mentsd el a kerted, és ültess a barátaiddal. Nem kötelező: a tend enélkül is teljes."), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             if (!useEmail) {
                 PrimaryButton(if (busy) tr("Opening Google…", "Google megnyitása…") else tr("Continue with Google", "Folytatás Google-lel"), {
                     // Inside a popup the context is a wrapper: the activity is found under it.
@@ -139,13 +170,12 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable { useEmail = false; codeSent = false; message = null }.padding(vertical = 8.dp),
                 )
             }
+            message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (it == tr("Check your inbox for the code.", "Nézd meg a postaládád: küldtünk egy kódot.")) Brand.Moss else Brand.Coral) }
         }
-        message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (it == tr("Check your inbox for the code.", "Nézd meg a postaládád: küldtünk egy kódot.")) Brand.Moss else Brand.Coral) }
         onStartOver?.let { start ->
-            Text(
-                tr("Start over from scratch", "Előről kezdem"), style = MaterialTheme.typography.labelLarge, color = Brand.Warn, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(12.dp)).tappable(onClick = start).padding(vertical = 8.dp),
-            )
+            Group(tr("THIS PHONE", "EZ A TELEFON"), key = "thisPhone", open = true, summary = tr("Start over", "Előről kezdem")) {
+                SettingItem("alert", tr("Start over", "Előről kezdem"), tr("Everything on this phone, gone", "Minden törlődik erről a telefonról"), onClick = start, danger = true) { Chevron() }
+            }
         }
     }
 

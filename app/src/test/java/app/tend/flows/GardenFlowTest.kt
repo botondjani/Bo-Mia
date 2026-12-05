@@ -37,6 +37,29 @@ class GardenFlowTest {
         assertEquals(Species.DAISY, s.focusSpecies)
     }
 
+    @Test fun plantingTogetherGrowsATwinflowerAndABonus() {
+        app.tend.health.TaskSync.startTimer(ctx, Tasks.timer(45))
+        assertTrue(s.togetherWith.isEmpty())
+        // Anna is heard from, planting now: it counts as together.
+        val now = System.currentTimeMillis()
+        ctx.getSharedPreferences(app.tend.data.Account.PREFS_NAME, android.content.Context.MODE_PRIVATE).edit()
+            .putString("at_fire", """[{"id":"a1","name":"Anna","companion":"BO","started":$now,"until":${now + 3_600_000},"task":"timer45"}]""").commit()
+        app.tend.health.TaskSync.noteTogether(ctx)
+        assertEquals(setOf("Anna"), s.togetherWith)
+        // The time is up: the plant grows, a twinflower beside it (just before it), and a bonus.
+        val before = s.coins
+        s.focusStartedAt = now - 46 * 60_000L
+        assertEquals(app.tend.health.TaskSync.TimerResult.DONE, app.tend.health.TaskSync.checkTimer(ctx))
+        val g = s.garden()
+        assertEquals(Species.TWINFLOWER, g[g.size - 2].species)
+        assertEquals(g.last().start - 1, g[g.size - 2].start)
+        assertEquals(before + 50 + Garden.togetherBonus(g.last()), s.coins) // a bunch pays 50, together a quarter more
+        // A twinflower is never sold or planted on its own, and counts no extra minutes.
+        assertFalse(Species.TWINFLOWER in s.seeds)
+        assertFalse(Species.TWINFLOWER.forSale(java.time.LocalDate.now()))
+        assertEquals(45, Garden.summary(g.takeLast(2)).minutes)
+    }
+
     @Test fun givingUpWilts() {
         app.tend.health.TaskSync.startTimer(ctx, Tasks.timer(25))
         assertTrue(s.focusStartedAt > 0)

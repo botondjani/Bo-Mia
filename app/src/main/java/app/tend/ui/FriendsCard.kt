@@ -64,7 +64,8 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val signedIn = Account.user(context) != null
-    var friends by remember { mutableStateOf<List<Friends.Friend>?>(null) }
+    // The last known list straight away; the server's answer replaces it a moment later.
+    var friends by remember { mutableStateOf(if (signedIn) Friends.cached(context) else null) }
     var offline by remember { mutableStateOf(false) }
     var inviting by rememberSaveable { mutableStateOf(openInvite && signedIn) }
     LaunchedEffect(openInvite) { if (openInvite && signedIn) inviting = true }
@@ -113,11 +114,11 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Canvas(Modifier.size(84.dp)) { plantOnIsland(app.tend.core.Species.DAISY, 3, size.width, size.height, 2) }
+            Canvas(Modifier.size(84.dp)) { plantOnIsland(app.tend.core.Species.TWINFLOWER, 4, size.width, size.height, 2) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Plant together", "Ültessetek együtt"), style = MaterialTheme.typography.titleLarge)
-                Text(tr("Ask a friend: you put your phones down at the same time, and something grows for both of you.", "Hívj egy barátot: egyszerre teszitek le a telefont, és mindkettőtöknél nő valami."), style = MaterialTheme.typography.bodySmall)
+                Text(tr("Ask a friend: put your phones down at the same time, and a twinflower grows for both of you, with extra coins.", "Hívj egy barátot: tegyétek le egyszerre a telefont, és mindkettőtöknél nő egy ikervirág is, plusz érmékkel."), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (!signedIn) Card {
@@ -259,12 +260,17 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
 fun FriendsScreen(
     onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite: Boolean, coins: Int, onShop: () -> Unit,
     onPlantWith: (String) -> Unit = {},
-) = Column(
-    Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m),
-    verticalArrangement = Arrangement.spacedBy(Space.m),
-) {
-    PageHeader(tr("Friends", "Barátok"), coins, onShop, onOpenSettings)
-    FriendsCard(onOpenSettings, onChanged, openInvite, onPlantWith)
+) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
+    // Like home: it fits the screen, and only gives a little when pulled.
+    val screenH = maxHeight
+    Column(
+        Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m)
+            .heightIn(min = screenH - Space.xs - Space.m),
+        verticalArrangement = Arrangement.spacedBy(Space.m),
+    ) {
+        PageHeader(tr("Friends", "Barátok"), coins, onShop, onOpenSettings)
+        FriendsCard(onOpenSettings, onChanged, openInvite, onPlantWith)
+    }
 }
 
 /** "Anna asks you to plant together · 5 minutes ago", and planting with her right there. */

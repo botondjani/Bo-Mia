@@ -29,9 +29,11 @@ TEDD LE A TELEFONT, NŐJÖN A KERT
 • A kerted napról napra telik: ma, a héten, a hónapban, mindig
 
 BOLT, ÉVSZAKOK, KÜLÖNLEGES IDŐK
-• Magok: százszorszép, levendula, pipacs, búzavirág, harangvirág, kaktusz, eper, rózsa, bazsarózsa, és évszakonként a sajátja: tulipán, napraforgó, őszirózsa, hóvirág
+• Magok: százszorszép, levendula, pipacs, búzavirág, harangvirág, kaktusz, eper, rózsa, bazsarózsa, és évszakonként a sajátja: tavasszal tulipán és gyöngyvirág, nyáron napraforgó, ősszel őszirózsa, télen hóvirág és kis fenyő
 • Bo az évszakhoz öltözik: tavasszal virágkoszorú, télen bojtos sapka, adventkor mikulássapka
-• Különleges idők: adventkor karácsonyi rózsa és mikulássapka; töklámpás-estén tök és boszorkánykalap; Szent Iván-éjkor orbáncfű és szentjánosbogarak
+• Különleges idők: adventkor karácsonyi rózsa, mikulásvirág és mikulássapka; töklámpás-estén tök, mesegomba és boszorkánykalap; Szent Iván-éjkor orbáncfű és szentjánosbogarak
+• Heti cél a telefonidőre: a statisztika és a vasárnapi összesítő megmutatja, sikerült-e
+• A heti kerted megosztható, szép képként
 • A kert az évszakkal változik: télen hó, ősszel avar, tavasszal virágos rét
 
 APPKORLÁT, AMINEK VAN ÉRTELME
@@ -45,7 +47,7 @@ HETI ÖSSZESÍTÉS
 A heted egy pillantással: mennyit voltál telefon nélkül, mi nőtt ki, mennyit telefonoztál naponta, a múlt héthez képest. Hónapokra és évekre visszamenőleg is.
 
 EGYÜTT KÖNNYEBB
-Vedd fel a barátaidat, nézd meg a kertjüket, és ültessetek együtt: egyszerre teszitek le a telefont, és mindkettőtöknél nő valami. Nincs chat, nincs hírfolyam, nincsenek lájkok.
+Vedd fel a barátaidat, nézd meg a kertjüket, és ültessetek együtt: egyszerre teszitek le a telefont, és mindkettőtöknél kinő egy ikervirág is, plusz érmékkel. Nincs chat, nincs hírfolyam, nincsenek lájkok.
 
 A TE ADATAID
 Nincs reklám, nincs követés, fiók sem kell. Csak mentéshez vagy a barátokhoz kell belépni. Az appjaid listája soha nem hagyja el a telefonod.

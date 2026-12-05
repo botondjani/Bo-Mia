@@ -63,7 +63,10 @@ fun QuickPlantSheet(
 ) = PopupSheet(onDismiss = onDismiss) {
     var sp by remember { mutableStateOf(if (chosen in seeds) chosen else seeds.firstOrNull() ?: Species.DAISY) }
     var m by remember { mutableIntStateOf(Tasks.clampTimer(minutes)) }
-    if (with != null) Text(tr("Plant with $with", "Ültess vele: $with"), style = MaterialTheme.typography.titleLarge)
+    if (with != null) {
+        Text(tr("Plant with $with", "Ültess vele: $with"), style = MaterialTheme.typography.titleLarge)
+        Text(tr("Grown together, a twinflower grows beside it, and extra coins come.", "Ha együtt nő ki, mellé egy ikervirág is nő, és plusz érme jár."), style = MaterialTheme.typography.bodySmall)
+    }
     PlantCard(seeds, sp, { sp = it }, null, m, { m = it }, flat = true) { onStart(sp, m) }
 }
 
@@ -72,7 +75,11 @@ fun QuickPlantSheet(
  * that wilted (gently, and it can be tried again). [more] counts others that ended meanwhile.
  */
 @Composable
-fun PlantNewsSheet(plant: Plant, more: Int, onAgain: () -> Unit, onDismiss: () -> Unit, avatar: app.tend.core.Avatar = app.tend.core.Avatar.BO) = PopupSheet(onDismiss = onDismiss, centered = true) {
+fun PlantNewsSheet(
+    plant: Plant, more: Int, onAgain: () -> Unit, onDismiss: () -> Unit, avatar: app.tend.core.Avatar = app.tend.core.Avatar.BO,
+    /** Friends who planted at the same time: a twinflower grew too, and a bonus came. */
+    together: Set<String>? = null,
+) = PopupSheet(onDismiss = onDismiss, centered = true) {
     val bloom = Bloom.of(plant.minutes)
     Box(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(20.dp)).background(
         Brush.verticalGradient(if (plant.grown) listOf(Color(0xFFFFF4D6), Color(0xFFE8F4E2)) else listOf(Color(0xFFEDE8E0), Color(0xFFE6E2DA))),
@@ -112,6 +119,17 @@ fun PlantNewsSheet(plant: Plant, more: Int, onAgain: () -> Unit, onDismiss: () -
     if (plant.grown) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         CoinIcon(16.dp); Spacer(Modifier.width(5.dp))
         Text(tr("+${bloom.coins} coins", "+${bloom.coins} érme"), style = MaterialTheme.typography.titleSmall, color = Brand.Moss)
+    }
+    if (together != null && plant.grown) Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4B6C8).copy(alpha = 0.22f)).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SpeciesIcon(Species.TWINFLOWER, 40.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            tr("A twinflower grew too: you planted with ${together.joinToString()}. +${app.tend.core.Garden.togetherBonus(plant)} coins", "Ikervirág is nőtt: ${together.joinToString()} veled ültetett. +${app.tend.core.Garden.togetherBonus(plant)} érme"),
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+        )
     }
     if (more > 0) Text(
         tr("And $more more ended while you were away: see the garden.", "Amíg nem voltál itt, még $more ért véget: nézd meg a kertben."),

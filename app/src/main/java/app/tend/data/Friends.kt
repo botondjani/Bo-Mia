@@ -59,8 +59,13 @@ object Friends {
         val reply = Account.rpc(c, "tend_friends")?.takeIf { it.ok } ?: return null
         // How many sit at a fire anywhere (null while tend is too small for it to say nothing about anyone).
         fireCount = Account.rpc(c, "tend_fire_count")?.takeIf { it.ok }?.body?.trim()?.toIntOrNull()
+        // Kept, so the friends page shows them at once next time (then refreshes).
+        prefs(c).edit().putString("friends_cache", reply.body).apply()
         return parse(reply.body).also { keepAtFire(c, it); celebrate(c, it) }
     }
+
+    /** The friends as last heard from the server (instantly, before [list] answers); null if never. */
+    fun cached(c: Context): List<Friend>? = prefs(c).getString("friends_cache", null)?.let { runCatching { parse(it) }.getOrNull() }
 
     /** People phone-free at a fire right now, anywhere; null until tend has 20 people a day. */
     @Volatile var fireCount: Int? = null
@@ -168,6 +173,7 @@ object Friends {
         val a = JSONArray()
         (fresh + earlier).forEach { f -> a.put(JSONObject().put("id", f.id).put("name", f.name).put("companion", f.companion).put("started", f.started).put("until", f.until).put("task", f.task)) }
         prefs(c).edit().putString("at_fire", a.toString()).apply()
+        app.tend.health.TaskSync.noteTogether(c)
     }
 
     /** "Anna put her phone down": one note per friend's session, with "Join her" (opens tend to join). */

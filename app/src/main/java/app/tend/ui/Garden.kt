@@ -110,7 +110,7 @@ internal const val ISLAND_HEIGHT = 0.86f
 
 /** How tall a plant stands, roughly: what decides who goes to the back. */
 private fun tallness(p: Plant): Float = if (!p.grown) 0.6f + p.size * 0.1f else p.size * when (p.species) {
-    Species.SUNFLOWER -> 1.35f
+    Species.SUNFLOWER, Species.FIR -> 1.35f
     Species.CACTUS, Species.LAVENDER -> 1.1f
     Species.PUMPKIN, Species.STRAWBERRY -> 0.5f
     else -> 0.9f
@@ -460,22 +460,23 @@ private fun ShopTile(
 ) = Column(
     modifier.surface(radius = 18.dp)
         .then(if (onOpen != null) Modifier.tappable(label = tr("See how it grows", "Hogyan nő"), onClick = onOpen) else if (owned && onOwned != null) Modifier.tappable(label = ownedLabel, onClick = onOwned) else Modifier)
-        .padding(horizontal = 6.dp, vertical = 10.dp),
-    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+        .padding(horizontal = 4.dp, vertical = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
 ) {
     picture()
-    Text(title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+    // Small enough that a long name ("Mikulásvirág") stays whole on a narrow tile.
+    Text(title, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontSize = 11.sp, lineHeight = 13.sp), textAlign = TextAlign.Center, maxLines = 2)
     // Only what's seasonal says when; the rest is sold all year.
-    whenSold?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center, maxLines = 2) }
+    whenSold?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 12.sp), color = Brand.Muted, textAlign = TextAlign.Center, maxLines = 2) }
     // Tiles side by side are the same height: the price sits at the bottom of both.
     Spacer(Modifier.weight(1f))
     when {
         owned -> Text(ownedLabel, style = MaterialTheme.typography.labelMedium, color = Brand.Moss, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(vertical = 4.dp))
         !forSale -> Text(tr("Not now", "Most nem"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp))
         else -> Row(
-            Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(50)).background(if (coins >= price) Brand.Moss else Brand.Mint.copy(alpha = 0.3f))
+            Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (coins >= price) Brand.Moss else Brand.Mint.copy(alpha = 0.3f))
                 .clearAndSetSemantics { contentDescription = tr("Buy $title, $price coins", "$title megvétele, $price érme") }
-                .tappable(onClick = onBuy).padding(horizontal = 12.dp, vertical = 6.dp),
+                .tappable(onClick = onBuy).padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CoinIcon(13.dp)
@@ -485,20 +486,20 @@ private fun ShopTile(
     }
 }
 
-/** Tiles three to a row. */
+/** Tiles [columns] to a row (four in the shop, three where there's more to say). */
 @Composable
-private fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    items.chunked(3).forEach { row ->
+private fun <T> TileGrid(items: List<T>, columns: Int = 3, tile: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    items.chunked(columns).forEach { row ->
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
 /**
- * The shop, for the garden, in three parts: seeds, things for the garden, and what's special right
- * now (the season's, and a special time's, with how long it lasts).
+ * The shop: seeds sold all year, and what's special (each season's own, and each special time's), with
+ * what's on now at the top. Like home, the page fits the screen and only gives a little when pulled.
  */
 @Composable
 fun ShopScreen(
@@ -516,18 +517,17 @@ fun ShopScreen(
     fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)
-    @Composable fun Items(list: List<Species>) = TileGrid(list) { item, m ->
-        ShopTile(item.title, item.whenSold, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 52.dp) }
+    @Composable fun Items(list: List<Species>) = TileGrid(list, columns = 4) { item, m ->
+        ShopTile(item.title, item.whenSold.takeIf { tab == 1 && !item.forSale(today) }, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 44.dp) }
     }
-    // Not owned and on sale now first; then the rest of the year's; owned last.
-    fun <T> sorted(list: List<T>, owned: (T) -> Boolean, sale: (T) -> Boolean) = list.sortedBy { if (owned(it)) 2 else if (sale(it)) 0 else 1 }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
+    val screenH = maxHeight
     Column(
-        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m).heightIn(min = screenH - Space.xs - Space.m),
         verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
         PageHeader(tr("Shop", "Bolt"), coins, null, onSettings)
-        Text(tr("The longer a plant grows, the more coins. What you buy stays yours.", "Minél tovább nő egy növény, annál több érme. Amit veszel, megmarad."), style = MaterialTheme.typography.bodySmall)
-        // Seeds, and what's only now: that one marked, a little gold, with a dot while a special time is on.
+        // Seeds, and what's special: that one marked, a little gold, with a dot while a special time is on.
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(tr("Seeds", "Magok"), tr("Special", "Különleges")).forEachIndexed { i, label ->
                 val on = tab == i
@@ -545,31 +545,43 @@ fun ShopScreen(
             }
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        val special_ = remember(today) { Species.entries.filter { !it.together && (it.season != null || it.special != null) } }
         when (tab) {
-            // What you can still get: on sale now first. (Your seeds are where you plant.)
-            0 -> Items(sorted(Species.entries.filter { it !in seeds }, { false }, { it.forSale(today) }))
+            // Sold all year, not yet yours. (Your seeds are where you plant.)
+            0 -> {
+                Text(tr("The longer a plant grows, the more coins. What you buy stays yours.", "Minél tovább nő egy növény, annál több érme. Amit veszel, megmarad."), style = MaterialTheme.typography.bodySmall)
+                val left = Species.entries.filter { it !in seeds && !it.together && it.season == null && it.special == null }
+                if (left.isEmpty()) Text(tr("You have every seed sold all year. Look in Special for the season's.", "Minden egész évben kapható magod megvan. A Különleges fülön találod az évszak újdonságait."), style = MaterialTheme.typography.bodyMedium, color = Brand.Moss)
+                else Items(left)
+            }
             else -> {
-                // What's only now: the special time (and how long it lasts), then the season's.
-                if (special != null) {
-                    Row(Modifier.fillMaxWidth().surface(radius = 18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // On now: the special time (or the next one), its own seeds and the season's, on a card of its own.
+                val now = special_.filter { it.forSale(today) }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(if (Brand.dark) listOf(Color(0xFF3A2F14), Color(0xFF1F2A1F)) else listOf(Color(0xFFFFF1CC), Color(0xFFEAF4E2))))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(special.title, style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-                            Text(special.line, style = MaterialTheme.typography.bodySmall)
+                            Text("✦ " + (special?.title ?: season.title), style = MaterialTheme.typography.titleMedium, color = Color(0xFF9A6A08))
+                            Text(special?.line ?: tr("This season's seeds, only now.", "Az évszak magjai, csak most."), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(tr("${special.daysLeft(today)} days left", "még ${special.daysLeft(today)} nap"), style = MaterialTheme.typography.labelMedium, color = Brand.Warn)
+                        val left = special?.daysLeft(today)
+                        if (left != null) Text(
+                            tr("$left days left", "még $left nap"), style = MaterialTheme.typography.labelMedium, color = Brand.OnMoss,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Coral).padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
                     }
-                    Items(Species.entries.filter { it.special == special })
-                } else {
-                    val next = SpecialTime.entries.minByOrNull { st -> (1..366).first { st.on(today.plusDays(it.toLong())) } }
-                    next?.let { st ->
-                        val inDays = (1..366).first { st.on(today.plusDays(it.toLong())) }
-                        Text(tr("Next: ${st.title}, in $inDays days.", "Legközelebb: ${st.title}, $inDays nap múlva."), style = MaterialTheme.typography.bodyLarge)
-                    }
+                    Items(now)
                 }
-                Text(tr("THIS SEASON: ${season.title.uppercase()}", "EZ AZ ÉVSZAK: ${season.title.uppercase()}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
-                Items(Species.entries.filter { it.season == season })
+                // The rest of the year: what comes when, to look forward to.
+                Text(tr("LATER IN THE YEAR", "AZ ÉV TÖBBI RÉSZÉBEN"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(top = 4.dp))
+                Items(special_.filter { !it.forSale(today) })
             }
         }
+    }
     }
     detail?.let { sp -> SpeciesSheet(sp, coins, owned = sp in seeds, forSale = sp.forSale(today), onBuy = { buy(sp.price, onBuySeed(sp)); detail = null }) { detail = null } }
 }

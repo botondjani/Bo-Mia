@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -101,6 +103,8 @@ fun OverviewScreen(
     /** Minutes by day: the whole phone, and the picked apps. */
     screen: Map<LocalDate, Int>,
     apps: Map<LocalDate, Int>,
+    /** The phone-time goal, minutes a day (null: none). */
+    goal: Int? = null,
     onShop: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -209,16 +213,32 @@ fun OverviewScreen(
                     }
                 }
             }
-            // What grew and wilted; a tapped plant, said in its place.
+            // What grew and wilted; a tapped plant, said in its place. Beside it, sharing the stretch as a card.
             val tapped = picked
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(40.dp))
             Text(
                 tapped?.let { pl ->
                     val at = java.time.Instant.ofEpochMilli(pl.start).atZone(java.time.ZoneId.systemDefault())
                     "${pl.species.title} · " + at.toLocalDate().format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · " + InsightsOf.hours(pl.minutes) + if (pl.grown) "" else tr(" · wilted", " · elhervadt")
-                } ?: (tr("${cur.grown} grown", "${cur.grown} kinőtt") + (if (cur.wilted > 0) tr(" · ${cur.wilted} wilted", " · ${cur.wilted} elhervadt") else "") +
-                    tr(" · ${InsightsOf.hours(cur.phoneDown)} phone down", " · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül")),
-                style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1,
+                } ?: (tr("${cur.grown} grown", "${cur.grown} kinőtt") + tr(" · ${InsightsOf.hours(cur.phoneDown)} phone down", " · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül")),
+                style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
+            val canShare = shown.any { it.grown }
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).then(if (canShare) Modifier.tappable(label = tr("Share as a picture", "Megosztás képként")) {
+                    ShareCard.share(
+                        context, avatar,
+                        when (period) { Period.WEEK -> tr("My week's garden", "A heti kertem"); Period.MONTH -> tr("My month's garden", "A havi kertem"); Period.YEAR -> tr("My year's garden", "Az évem kertje") },
+                        label(period, day), shown, minOf(range.endInclusive, today),
+                        tr("${cur.grown} grown · ${InsightsOf.hours(cur.phoneDown)} with the phone down", "${cur.grown} növény · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül"),
+                        cur.screenPerDay?.let { tr("On the phone ${InsightsOf.hours(it)} a day", "Telefonon napi ${InsightsOf.hours(it)}") },
+                    )
+                } else Modifier),
+                contentAlignment = Alignment.Center,
+            ) { Icon(TendIcons.vector("share"), null, tint = if (canShare) Brand.Moss else Brand.Muted.copy(alpha = 0.3f), modifier = Modifier.size(20.dp)) }
+            }
         }
 
         // One chart: how long you were on the phone each day (a year: each month's daily average).
@@ -253,6 +273,11 @@ fun OverviewScreen(
                             avg?.let { tr("Average: ${InsightsOf.hours(it)} a day", "Átlag: napi ${InsightsOf.hours(it)}") } ?: tr("Shows once tend can see screen time.", "Akkor látszik, ha a tend látja a képernyőidőt."),
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        // The goal, and whether the average stayed under it.
+                        if (goal != null && avg != null) Text(
+                            tr(" · goal ${InsightsOf.hours(goal)} ", " · cél ${InsightsOf.hours(goal)} ") + if (avg <= goal) "✓" else "✗",
+                            style = MaterialTheme.typography.labelMedium, color = if (avg <= goal) Brand.Moss else Brand.Warn,
+                        )
                         if (avg != null && before != null && before > 0 && avg != before) {
                             val pct = ((avg - before) * 100f / before).toInt()
                             Text(
@@ -261,7 +286,7 @@ fun OverviewScreen(
                             )
                         }
                     }
-                    Bars(bars, labels, todayAt, Brand.Moss, Modifier.weight(1f).padding(top = 6.dp), average = avg, valueLabels = p != Period.MONTH)
+                    Bars(bars, labels, todayAt, Brand.Moss, Modifier.weight(1f).padding(top = 6.dp), average = avg, valueLabels = p != Period.MONTH, goal = goal)
                 }
             }
         }
@@ -280,12 +305,13 @@ private fun Arrow(back: Boolean, enabled: Boolean, onClick: () -> Unit) = Box(
 
 /** Bars, one a bucket; [today] stands out; an optional dashed line at [average]. */
 @Composable
-private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Color, modifier: Modifier = Modifier, average: Int? = null, valueLabels: Boolean = false) = Column(modifier) {
+private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Color, modifier: Modifier = Modifier, average: Int? = null, valueLabels: Boolean = false, goal: Int? = null) = Column(modifier) {
     // Each bar's value over it, short ("3,5 ó", "45 p"), when there's room (a week, a year).
     if (valueLabels) Row(Modifier.fillMaxWidth()) {
         values.forEach { v -> Text(v?.takeIf { it > 0 }?.let { short(it) } ?: "", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = Brand.Ink, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f)) }
     }
-    val max = (values.filterNotNull().maxOrNull() ?: 0).coerceAtLeast(1)
+    val max = maxOf(values.filterNotNull().maxOrNull() ?: 0, goal ?: 0).coerceAtLeast(1)
+    val over = Brand.Coral
     val track = Brand.Mint.copy(alpha = 0.18f)
     Canvas(
         Modifier.fillMaxWidth().weight(1f).heightIn(min = 72.dp).clearAndSetSemantics {
@@ -300,12 +326,19 @@ private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Co
             drawRoundRect(track, Offset(x, 0f), Size(w, size.height), CornerRadius(w / 2))
             if (v != null && v > 0) {
                 val bh = (size.height * v / max).coerceAtLeast(w)
-                drawRoundRect(if (i == today || today < 0) color else color.copy(alpha = 0.55f), Offset(x, size.height - bh), Size(w, bh), CornerRadius(w / 2))
+                // Over the goal: the day's bar in coral.
+                val c = if (goal != null && v > goal) over else color
+                drawRoundRect(if (i == today || today < 0) c else c.copy(alpha = 0.55f), Offset(x, size.height - bh), Size(w, bh), CornerRadius(w / 2))
             }
         }
         average?.let { avg ->
             val y = size.height - size.height * avg / max
             if (y in 0f..size.height) drawLine(Brand.Ink.copy(alpha = 0.45f), Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+        }
+        // The goal: a solid line.
+        goal?.let { g ->
+            val y = size.height - size.height * g / max
+            if (y in 0f..size.height) drawLine(Brand.Moss, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), cap = StrokeCap.Round)
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {

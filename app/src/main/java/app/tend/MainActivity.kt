@@ -385,15 +385,18 @@ class MainActivity : ComponentActivity() {
 
         // What ended since it was last shown (here, or in the background while tend was closed): the
         // newest one, in a small sheet; how many others ended too. Before this existed: nothing is news.
-        var news by remember { mutableStateOf<Pair<app.tend.core.Plant, Int>?>(null) }
+        var news by remember { mutableStateOf<Triple<app.tend.core.Plant, Int, Set<String>?>?>(null) }
         fun sync() {
             TaskSync.sync(this@MainActivity)
             val garden = store.garden()
-            if (store.plantSeenAt < 0) { store.plantSeenAt = garden.lastOrNull()?.start ?: 0L; return }
-            val fresh = garden.filter { it.start > store.plantSeenAt }
+            // By time, not by the file's order (a restored backup needn't be in order).
+            if (store.plantSeenAt < 0) { store.plantSeenAt = garden.maxOfOrNull { it.start } ?: 0L; return }
+            val fresh = garden.filter { it.start > store.plantSeenAt }.sortedBy { it.start }
             val last = fresh.lastOrNull() ?: return
             store.plantSeenAt = last.start
-            news = last to (fresh.size - 1)
+            // Grown with a friend: the twinflower beside it is part of this news, not another one.
+            val twin = fresh.any { it.species.together && it.start == last.start - 1 }
+            news = Triple(last, fresh.count { !it.species.together } - 1, store.togetherWith.takeIf { twin && it.isNotEmpty() })
             if (last.grown) app.tend.ui.Sounds.coins(this@MainActivity)
         }
         LaunchedEffect(refresh) { if (store.onboarded) sync() }
@@ -539,11 +542,22 @@ class MainActivity : ComponentActivity() {
                 onFeedback = getString(R.string.support_email).takeIf { it.isNotBlank() }?.let { mail -> { sendFeedback(mail) } },
                 onStartOver = ::startOver,
                 onAddWidget = ::pinWidget,
-                onAddTile = if (Build.VERSION.SDK_INT >= 33) ({
-                    getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
-                        android.content.ComponentName(this, app.tend.monitor.PhoneDownTile::class.java), tr("Phone down", "Telefon le"),
-                        android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_t_hourglass), mainExecutor,
-                    ) { }
+                // Android's own "add this tile?" (13+). Added or already there: said in a toast; refused or
+                // not possible here: the settings show how to add it by hand.
+                onAddTile = if (Build.VERSION.SDK_INT >= 33) ({ done ->
+                    runCatching {
+                        getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
+                            android.content.ComponentName(this, app.tend.monitor.PhoneDownTile::class.java), tr("Phone down", "Telefon le"),
+                            android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_t_hourglass), mainExecutor,
+                        ) { result ->
+                            when (result) {
+                                android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> { Toast.makeText(this, tr("Added to your quick settings", "Bekerült a gyorsbeállítások közé"), Toast.LENGTH_SHORT).show(); done(true) }
+                                android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> { Toast.makeText(this, tr("It's already in your quick settings", "Már ott van a gyorsbeállítások között"), Toast.LENGTH_SHORT).show(); done(true) }
+                                android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> done(true) // said no: nothing to add
+                                else -> done(false)
+                            }
+                        }
+                    }.onFailure { done(false) }
                 }) else null,
                 version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 shareStats = app.tend.data.Stats.consent(this) == true,
@@ -605,11 +619,12 @@ class MainActivity : ComponentActivity() {
                 // Still drawn for a moment while the page fades out after the timer stops: 0 then, never a crash.
                 store.avatar, store.focusTask, store.focusSpecies, TaskSync.focusSecondsLeft(store, now) ?: 0L,
                 // Given up here, on purpose: no news sheet about it after.
-                onCancel = { TaskSync.giveUp(this@MainActivity); store.garden().lastOrNull()?.let { store.plantSeenAt = it.start }; refresh++ },
+                onCancel = { TaskSync.giveUp(this@MainActivity); store.garden().maxOfOrNull { it.start }?.let { store.plantSeenAt = it }; refresh++ },
             )
 
             p == "GARDEN" || p == "INSIGHTS" -> app.tend.ui.OverviewScreen(
                 store.avatar, remember(refresh) { store.garden() }, store.coins, screenDays, remember(refresh) { appDays() },
+                goal = store.screenGoal.takeIf { it > 0 },
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
             ) { screen = Screen.SETTINGS }
 
@@ -759,8 +774,9 @@ class MainActivity : ComponentActivity() {
             onStart = { sp, m -> store.focusSpecies = sp; quickPlant = false; startFocus(app.tend.core.Tasks.timer(m)) },
             onDismiss = { quickPlant = false },
         )
-        news?.let { (p, more) ->
-            app.tend.ui.PlantNewsSheet(p, more, onAgain = { news = null; plantWith = null; quickPlant = true }, onDismiss = { news = null }, avatar = store.avatar)
+        // Said on home (where the garden is), not over settings or another page: it waits until then.
+        news?.takeIf { page == "HOME" }?.let { (p, more, with) ->
+            app.tend.ui.PlantNewsSheet(p, more, onAgain = { news = null; plantWith = null; quickPlant = true }, onDismiss = { news = null }, avatar = store.avatar, together = with)
         }
         if (signUp) androidx.compose.ui.window.Dialog(onDismissRequest = { signUp = false }) {
             androidx.compose.foundation.layout.Column(

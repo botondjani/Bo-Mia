@@ -33,7 +33,7 @@ enum class SpecialTime(val title: String, private val from: MonthDay, private va
  * What can grow: three are everyone's from the start (price 0); the rest are bought with coins. A season's
  * seed is sold only in its season, a special time's only then; once bought, it can be planted any time.
  */
-enum class Species(val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null) {
+enum class Species(val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null, val together: Boolean = false) {
     // Three to start with; then prices for a buy every few days of use (a 45-minute plant pays 50).
     DAISY(tr("Daisy", "Százszorszép"), 0),
     LAVENDER(tr("Lavender", "Levendula"), 0),
@@ -52,10 +52,17 @@ enum class Species(val title: String, val price: Int, val season: Season? = null
     BLUEBELL(tr("Bellflower", "Harangvirág"), 240),
     ROSE(tr("Rose", "Rózsa"), 320),
     PEONY(tr("Peony", "Bazsarózsa"), 420),
+    // More of the year's own: a season's, or a special time's.
+    LILY_OF_THE_VALLEY(tr("Lily of the valley", "Gyöngyvirág"), 260, season = Season.SPRING),
+    FIR(tr("Little fir", "Kis fenyő"), 260, season = Season.WINTER),
+    MUSHROOM(tr("Fairy mushroom", "Mesegomba"), 380, special = SpecialTime.HALLOWEEN),
+    POINSETTIA(tr("Poinsettia", "Mikulásvirág"), 380, special = SpecialTime.ADVENT),
+    // Never sold: it grows beside your plant when a friend planted at the same time.
+    TWINFLOWER(tr("Twinflower", "Ikervirág"), 0, together = true),
     ;
 
     /** Can be bought on [date]: always, in its season, or during its special time. */
-    fun forSale(date: LocalDate): Boolean = soldOn(date, season, special)
+    fun forSale(date: LocalDate): Boolean = !together && soldOn(date, season, special)
 
     /** "the tulip", "az eper": the name with its article, in lower case. */
     val the: String
@@ -111,11 +118,15 @@ object Garden {
     /** The coins of a few plants. */
     fun coinsFor(plants: List<Plant>): Int = plants.sumOf { coinsFor(it) }
 
+    /** What planting together adds: a quarter of the plant's coins (at least 5). */
+    fun togetherBonus(p: Plant): Int = maxOf(5, Bloom.of(p.minutes).coins / 4)
+
     /** What a stretch of days grew: plants, minutes grown, and how many wilted. */
     data class Summary(val grown: Int, val wilted: Int, val minutes: Int)
 
     fun summary(plants: List<Plant>): Summary =
-        Summary(plants.count { it.grown }, plants.count { !it.grown }, plants.filter { it.grown }.sumOf { it.minutes })
+        // A twinflower grows beside a plant, in the same minutes: counted as a plant, not as more time.
+        Summary(plants.count { it.grown }, plants.count { !it.grown }, plants.filter { it.grown && !it.species.together }.sumOf { it.minutes })
 
     /** The plants of [from] to [to] (inclusive). */
     fun between(plants: List<Plant>, from: LocalDate, to: LocalDate) = plants.filter { it.date() in from..to }

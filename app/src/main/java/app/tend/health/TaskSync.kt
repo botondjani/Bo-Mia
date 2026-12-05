@@ -30,6 +30,9 @@ object TaskSync {
         store.timerBroken = ""
         store.focusTimerMinutes = task.target
         store.focusStartedAt = System.currentTimeMillis()
+        // Who's planting right now counts as together; more are noted as friends are heard from.
+        store.togetherWith = emptySet()
+        noteTogether(context)
         TimerAlarm.schedule(context, store.focusStartedAt + task.target * 60_000L + 2_000L)
         TimerAlarm.showRunning(context, task, store.focusStartedAt + task.target * 60_000L)
         // Friends see it: your companion sits at their campfire until then.
@@ -54,6 +57,17 @@ object TaskSync {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { app.tend.data.Friends.setFocus(ctx, null, null) } }
     }
 
+    /**
+     * While a plant grows: friends planting now (as last heard) are noted, so it counts as planted
+     * together. Called when it starts and whenever friends are heard from.
+     */
+    fun noteTogether(context: Context) {
+        val store = TendStore(context)
+        if (store.focusStartedAt == 0L) return
+        val names = app.tend.data.Friends.atFire(context).map { it.name }.toSet()
+        if (!store.togetherWith.containsAll(names)) store.togetherWith = store.togetherWith + names
+    }
+
     /** Credits a session that has run its course; ends a phone-free one the phone interrupted. */
     fun checkTimer(context: Context): TimerResult? {
         val store = TendStore(context)
@@ -69,7 +83,10 @@ object TaskSync {
             PhoneFree.Outcome.RUNNING -> null
             PhoneFree.Outcome.DONE -> {
                 stopTimer(context)
-                store.plant(app.tend.core.Plant(start, task.target, store.focusSpecies, grown = true))
+                val p = app.tend.core.Plant(start, task.target, store.focusSpecies, grown = true)
+                // With a friend planting at the same time: the twinflower first, so the plant stays the newest.
+                if (store.togetherWith.isNotEmpty()) store.plantTogether(p)
+                store.plant(p)
                 TimerResult.DONE
             }
             PhoneFree.Outcome.BROKEN -> {

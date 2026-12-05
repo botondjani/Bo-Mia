@@ -453,9 +453,26 @@ class TendStore(private val context: Context) {
         app.tend.widget.Widgets.refresh(context)
     }
 
-    /** Seeds that can be planted: the free ones, and every one bought. */
+    /** Seeds that can be planted: the free ones, and every one bought (never the twinflower: it only grows together). */
     val seeds: Set<app.tend.core.Species>
-        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 }
+        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 && !it.together }
+
+    /** A goal for the whole phone: at most this many minutes a day on average; 0 = no goal. */
+    var screenGoal: Int
+        get() = prefs.getInt("screen_goal", 0)
+        set(v) = edit { putInt("screen_goal", v) }
+
+    /** Friends who planted while the last plant grew (their names); set again with each new plant. */
+    var togetherWith: Set<String>
+        get() = prefs.getStringSet("together", emptySet())!!
+        set(v) = edit { putStringSet("together", v) }
+
+    /** Grown with friends: a twinflower beside [p] (just before it in the garden, no coins of its own), and a bonus. */
+    fun plantTogether(p: app.tend.core.Plant) {
+        append("garden.csv", app.tend.core.Plant(p.start - 1, p.minutes, app.tend.core.Species.TWINFLOWER, true).line())
+        addCoins(app.tend.core.Garden.togetherBonus(p), "together")
+        Stats.log(context, "plant_together", mapOf("minutes" to p.minutes))
+    }
 
     /** Buys [s] (when it's for sale now and there are coins for it); false when it can't be bought. */
     fun buySeed(s: app.tend.core.Species, today: LocalDate = LocalDate.now()): Boolean {

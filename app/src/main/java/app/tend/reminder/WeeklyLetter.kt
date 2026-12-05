@@ -49,6 +49,14 @@ object WeeklyLetter {
             if (prev.phoneDown > 0) append(tr(" (last week ${h(prev.phoneDown)})", " (múlt héten ${h(prev.phoneDown)})"))
             append(".")
             cur.screenPerDay?.let { append(tr(" On the phone ${h(it)} a day.", " Telefonon naponta ${h(it)}.")) }
+            // The goal, said by Bo: under it, a well done; over it, how far, kindly.
+            val goal = store.screenGoal
+            cur.screenPerDay?.takeIf { goal > 0 }?.let { avg ->
+                append(
+                    if (avg <= goal) tr(" Under your goal of ${h(goal)}. Well done!", " A célod (${h(goal)}) alatt maradtál. Szép munka!")
+                    else tr(" ${h(avg - goal)} a day over your goal. Next week!", " Napi ${h(avg - goal)}-cel a cél fölött. Jövő héten menni fog!"),
+                )
+            }
         }
         return title to body
     }

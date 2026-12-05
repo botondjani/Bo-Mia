@@ -76,6 +76,11 @@ internal fun speciesLine(s: Species): String = when (s) {
     Species.BLUEBELL -> tr("Listen. The bells are ringing, very quietly.", "Hallod? Csilingelnek a harangok. Nagyon halkan.")
     Species.ROSE -> tr("A rose takes its time. Worth it.", "A rózsa ráér. Megéri kivárni.")
     Species.PEONY -> tr("A peony! The grandest one in the garden.", "Bazsarózsa! A kert legpompásabbja.")
+    Species.LILY_OF_THE_VALLEY -> tr("Lily of the valley: spring's little bells.", "Gyöngyvirág: a tavasz kis csengői.")
+    Species.FIR -> tr("A little fir. In winter it wears snow.", "Kis fenyő. Télen havat visel.")
+    Species.MUSHROOM -> tr("A fairy mushroom! Don't eat it, just look.", "Mesegomba! Megenni nem, csak nézni.")
+    Species.POINSETTIA -> tr("The poinsettia: Advent's red star.", "Mikulásvirág: advent piros csillaga.")
+    Species.TWINFLOWER -> tr("A twinflower: it only grows when you plant together.", "Ikervirág: csak akkor nő, ha együtt ültettek.")
 }
 
 /** What Bo says about the season. */

@@ -48,9 +48,11 @@ PUT THE PHONE DOWN, GROW A GARDEN
 • Your garden fills up day by day: today, this week, this month, all of it
 
 SHOP, SEASONS, SPECIAL TIMES
-• Seeds: daisy, lavender, poppy, cornflower, bellflower, cactus, strawberry, rose, peony, and one for each season: tulip, sunflower, aster, snowdrop
+• Seeds: daisy, lavender, poppy, cornflower, bellflower, cactus, strawberry, rose, peony, and each season's own: tulip and lily of the valley in spring, sunflower in summer, aster in autumn, snowdrop and a little fir in winter
 • Bo dresses for the season: a flower crown in spring, a bobble hat in winter, a Santa hat at Advent
-• Special times: at Advent a Christmas rose and a Santa hat; on pumpkin night a pumpkin and a witch's hat; at Midsummer St John's wort and fireflies
+• Special times: at Advent a Christmas rose, a poinsettia and a Santa hat; on pumpkin night a pumpkin, a fairy mushroom and a witch's hat; at Midsummer St John's wort and fireflies
+• A weekly goal for phone time: the stats and the Sunday overview show whether you made it
+• Share your week's garden as a picture
 • The garden changes with the season: snow in winter, leaves in autumn, a meadow in spring
 
 APP LIMITS THAT MAKE SENSE
@@ -64,7 +66,7 @@ YOUR WEEK
 Your week at a glance: how long you were off the phone, what grew, how long you were on it a day, against last week. Months and years back, too.
 
 BETTER TOGETHER
-Add friends, visit their gardens, and plant together: put your phones down at the same time, and something grows for both of you. No chat, no feed, no likes.
+Add friends, visit their gardens, and plant together: put your phones down at the same time, and a twinflower grows for both of you, with extra coins. No chat, no feed, no likes.
 
 PRIVATE
 No ads, no tracking, no account needed. Log in only for a backup or friends. Your app list never leaves your phone.
