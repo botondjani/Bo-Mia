@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
@@ -109,29 +111,58 @@ private class Spot(val x: Float, val y: Float, val unit: Float)
 
 /** The island's measures, as fractions of the width. */
 private const val ISLAND_CX = 0.5f
-private const val ISLAND_CY = 0.44f
+private const val ISLAND_CY = 0.42f
 private const val ISLAND_RX = 0.44f
-private const val ISLAND_RY = 0.2f
+private const val ISLAND_RY = 0.23f
 private const val ISLAND_DEPTH = 0.12f
-internal const val ISLAND_HEIGHT = 0.84f
+internal const val ISLAND_HEIGHT = 0.86f
 
-/** Plants spread over the top in a sunflower's spiral (even, never in rows), decorations along the front rim. */
+/**
+ * Plants on a loose hex grid over the top (seen from above, the top is a circle): each row shifted half
+ * a step, so one behind looks out between the two in front; the [plants] points nearest the middle,
+ * centred, each nudged a little so it isn't a grid. A plant is narrower than the step, so none hide
+ * another. Decorations along the front rim.
+ */
 private fun spots(plants: Int, decor: Int): Pair<List<Spot>, List<Spot>> {
     val n = plants.coerceAtLeast(1)
-    val area = PI.toFloat() * ISLAND_RX * ISLAND_RY * 0.7f
-    val unit = (kotlin.math.sqrt(area / n) * 2.3f).coerceIn(0.1f, 0.34f)
-    val p = (0 until plants).map { i ->
-        val rr = kotlin.math.sqrt((i + 0.5f) / n) * 0.8f
-        val a = i * 2.39996f + 0.7f
-        val y = ISLAND_CY + sin(a) * rr * ISLAND_RY
-        // Further back, a touch smaller.
-        Spot(ISLAND_CX + cos(a) * rr * ISLAND_RX, y, unit * (0.86f + 0.14f * ((y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY))))
+    val r = 0.8f
+    fun grid(d: Float) = buildList {
+        val rows = (r / (d * 0.866f)).toInt() + 1
+        for (j in -rows..rows) for (k in -(r / d).toInt() - 1..(r / d).toInt() + 1) {
+            val u = k * d + if (j % 2 != 0) d / 2 else 0f
+            val v = j * d * 0.866f
+            if (u * u + v * v <= r * r) add(u to v)
+        }
     }
-    val d = (0 until decor).map { i ->
+    var d = 0.5f
+    while (grid(d).size < n) d *= 0.95f
+    val picked = grid(d).sortedBy { (u, v) -> u * u + v * v + u * 0.001f + v * 0.0001f }.take(plants)
+    val mu = picked.map { it.first }.average().toFloat(); val mv = picked.map { it.second }.average().toFloat()
+    // One alone has the island to itself: it can be bigger.
+    val unit = if (plants == 1) 0.42f else (d * ISLAND_RX * 1.3f).coerceIn(0.1f, 0.34f)
+    val p = picked.mapIndexed { i, (u0, v0) ->
+        val u = u0 - mu + (((i * 7919 + 3) % 100) / 100f - 0.5f) * d * 0.22f
+        val v = v0 - mv + (((i * 104729 + 7) % 100) / 100f - 0.5f) * d * 0.18f
+        val y = ISLAND_CY + v * ISLAND_RY
+        // Further back, a touch smaller.
+        Spot(ISLAND_CX + u * ISLAND_RX, y, unit * (0.88f + 0.12f * ((y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY))))
+    }
+    val dd = (0 until decor).map { i ->
         val a = (PI / 2).toFloat() + (i - (decor - 1) / 2f) * 0.42f
         Spot(ISLAND_CX + cos(a) * ISLAND_RX * 0.86f, ISLAND_CY + sin(a) * ISLAND_RY * 0.86f, 0.17f)
     }
-    return p to d
+    return p to dd
+}
+
+/** Draws [block] a little hazed toward [tint] ([f] 0 to 1): things further back, softer, so the near ones stand out. */
+private inline fun DrawScope.hazed(f: Float, tint: Color, block: DrawScope.() -> Unit) {
+    if (f < 0.01f) { block(); return }
+    val paint = androidx.compose.ui.graphics.Paint().apply {
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.lighting(Color(1f - f, 1f - f, 1f - f), Color(tint.red * f, tint.green * f, tint.blue * f))
+    }
+    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), paint) }
+    block()
+    drawIntoCanvas { it.restore() }
 }
 
 /**
@@ -202,7 +233,7 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     // The body: soil under the rim, rounding in to a point below.
     val body = Path().apply {
         moveTo(cx - rx, cy)
-        cubicTo(cx - rx, cy + ry * 1.1f, cx - rx * 0.8f, cy + ry + depth * 0.5f, cx - rx * 0.62f, cy + ry + depth * 0.7f)
+        cubicTo(cx - rx, cy + ry * 0.75f, cx - rx * 0.8f, cy + ry + depth * 0.35f, cx - rx * 0.62f, cy + ry + depth * 0.7f)
         // The underside: rocks hanging at different depths.
         val drops = listOf(1.0f, 1.2f, 1.1f, 1.4f, 1.55f, 1.35f, 1.45f, 1.2f, 1.25f, 1.0f)
         drops.forEachIndexed { i, d ->
@@ -210,7 +241,7 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
             val x1 = cx - rx * 0.62f + rx * 1.24f * ((i + 1) / drops.size.toFloat())
             quadraticTo((x0 + x1) / 2, cy + ry + depth * d * (1f - kotlin.math.abs(i - 4.5f) * 0.05f), x1, cy + ry + depth * (d * 0.9f - kotlin.math.abs(i - 4.5f) * 0.05f))
         }
-        cubicTo(cx + rx * 0.8f, cy + ry + depth * 0.5f, cx + rx, cy + ry * 1.1f, cx + rx, cy)
+        cubicTo(cx + rx * 0.8f, cy + ry + depth * 0.35f, cx + rx, cy + ry * 0.75f, cx + rx, cy)
         close()
     }
     drawPath(body, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFA47A52), Color(0xFF7E5A3C), Color(0xFF5A3E28)), cx - rx, cx + rx))
@@ -228,6 +259,12 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
             val sy = cy + ry * 1.05f + depth * (0.15f + ((i * 0.381f) % 1f) * 0.9f)
             val sr = w * (0.008f + (i % 3) * 0.004f)
             drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB9A48C), Color(0xFF7C6A57)), Offset(sx - sr * 0.4f, sy - sr * 0.4f), sr * 1.6f), Offset(sx - sr, sy - sr * 0.7f), Size(sr * 2, sr * 1.4f))
+            drawOval(Color.White.copy(alpha = 0.3f), Offset(sx - sr * 0.6f, sy - sr * 0.55f), Size(sr * 0.6f, sr * 0.3f))
+        }
+        // Grit: specks of lighter and darker earth.
+        for (i in 0 until 40) {
+            val t = ((i * 0.754877f) % 1f); val q = ((i * 0.569840f) % 1f)
+            drawCircle(if (i % 2 == 0) Color(0xFFC4A07A).copy(alpha = 0.5f) else Color(0xFF3E2A1A).copy(alpha = 0.35f), w * 0.0022f, Offset(cx - rx * 0.85f + t * rx * 1.7f, cy + ry * 0.9f + q * depth * 1.4f))
         }
     }
     // The grass lip over the soil: thick at the front, hanging a little, with blades.
@@ -239,12 +276,42 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
         val len = w * (0.012f + ((i * 7) % 5) * 0.003f)
         drawLine(bladeColor, Offset(bx, by - w * 0.004f), Offset(bx + (((i * 13) % 5) - 2) * w * 0.002f, by + len * 0.8f), w * 0.0035f, StrokeCap.Round)
     }
+    // Over the edge: moss hanging in soft drips, or in winter, snow over the lip and icicles.
+    for (i in 0 until 11) {
+        val a = PI.toFloat() * (0.08f + 0.84f * i / 10f)
+        val bx = cx + cos(a) * rx * 0.97f; val by = cy + sin(a) * ry + depth * 0.2f
+        val dl = depth * (0.14f + ((i * 7) % 5) * 0.05f) * sin(a).coerceAtLeast(0.4f)
+        val dw = w * (0.014f + (i % 3) * 0.004f)
+        if (season == Season.WINTER) {
+            drawPath(Path().apply { moveTo(bx - dw * 0.35f, by - w * 0.002f); lineTo(bx, by + dl * 1.1f); lineTo(bx + dw * 0.35f, by - w * 0.002f); close() },
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFF4FAFF), Color(0xFFB8D6EC)), by, by + dl))
+        } else {
+            val moss = Path().apply {
+                moveTo(bx - dw, by - w * 0.004f)
+                cubicTo(bx - dw, by + dl * 0.6f, bx - dw * 0.3f, by + dl, bx, by + dl)
+                cubicTo(bx + dw * 0.3f, by + dl, bx + dw, by + dl * 0.6f, bx + dw, by - w * 0.004f)
+                close()
+            }
+            drawPath(moss, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(turf.rim, turf.rim.darker().darker()), by, by + dl))
+        }
+    }
     // The top: lit from the upper left, darker toward the front right, a soft brighter rim at the back.
     drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(turf.light, turf.dark), Offset(cx - rx * 0.35f, cy - ry * 0.55f), rx * 1.25f), top.topLeft, top.size)
     drawArc(Color.White.copy(alpha = 0.35f), 195f, 150f, false, top.topLeft + Offset(w * 0.004f, w * 0.004f), Size(top.width - w * 0.008f, top.height - w * 0.008f), style = Stroke(w * 0.006f))
     // Little tufts scattered over the grass (never where the plants stand: a different, uneven scatter),
     // and the season: sparkles of snow, fallen leaves, small flowers.
     clipPath(Path().apply { addOval(top) }) {
+        // Fine texture: many short blades in two shades (in winter, faint blue hollows in the snow).
+        for (i in 0 until 240) {
+            val u = ((i * 0.754877f + 0.13f) % 1f); val v = ((i * 0.569840f + 0.29f) % 1f)
+            val p = Offset(cx - rx + u * rx * 2, cy - ry + v * ry * 2)
+            if (season == Season.WINTER) { if (i % 4 == 0) drawOval(Color(0xFFB4C8D6).copy(alpha = 0.18f), p, Size(w * 0.02f, w * 0.006f)) }
+            else drawLine((if (i % 2 == 0) turf.light else turf.dark).copy(alpha = 0.35f), p, p + Offset((((i * 13) % 5) - 2) * w * 0.0012f, -w * 0.008f), w * 0.0022f, StrokeCap.Round)
+        }
+        // Shade gathering toward the edge, so the top reads as a gentle dome.
+        withTransform({ scale(1f, ry / rx, Offset(cx, cy)) }) {
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.1f), center = Offset(cx, cy), radius = rx), rx, Offset(cx, cy))
+        }
         for (i in 0 until 46) {
             val u = ((i * 7919 + 13) % 1000) / 1000f; val v = ((i * 104729 + 71) % 1000) / 1000f
             val p = Offset(cx - rx + u * rx * 2, cy - ry + v * ry * 2)
@@ -260,6 +327,8 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
             if (season == Season.SPRING && i % 5 == 1) drawCircle(if (i % 2 == 0) Color(0xFFFFF4B8) else Color.White, w * 0.0045f, p + Offset(w * 0.01f, 0f))
         }
     }
+    // The front edge catching the light.
+    drawArc(Color.White.copy(alpha = if (season == Season.WINTER) 0.6f else 0.28f), 15f, 150f, false, top.topLeft, top.size, style = Stroke(w * 0.0035f))
     // Advent: a ring of little lights along the back rim.
     if (special == SpecialTime.ADVENT) for (i in 0..18) {
         val a = PI.toFloat() + PI.toFloat() * (i / 18f)
@@ -267,7 +336,8 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
         val col = listOf(Color(0xFFFFD36B), Color(0xFFE85A4F), Color(0xFF8FD3AE))[i % 3]
         drawCircle(col.copy(alpha = 0.3f), w * 0.013f, p); drawCircle(col, w * 0.0055f, p)
     }
-    // What stands on it, back to front.
+    // What stands on it, back to front; the ones at the back a little hazed.
+    val haze = if (season == Season.WINTER) Color(0xFFEFF5FA) else Color(0xFFEEF4E6)
     val (pSpots, dSpots) = spots(plants.size, shownDecor.size)
     val things = plants.mapIndexedNotNull { i, p -> pSpots.getOrNull(i)?.let { it to (p as Any) } } +
         shownDecor.mapIndexedNotNull { i, d -> dSpots.getOrNull(i)?.let { it to (d as Any) } }
@@ -277,7 +347,9 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     }
     for ((s, thing) in things.sortedBy { it.first.y }) {
         when (thing) {
-            is Plant -> drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing))
+            is Plant -> hazed(0.16f * (1f - (s.y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY)).coerceIn(0f, 1f), haze) {
+                drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing))
+            }
             is app.tend.core.Decor -> drawDecor(thing, s.x * w, s.y * w, s.unit * w * 1.3f)
         }
     }

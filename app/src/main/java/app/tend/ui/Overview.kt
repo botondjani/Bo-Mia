@@ -176,7 +176,7 @@ fun OverviewScreen(
                 when (p) {
                     // A week: its island.
                     Period.WEEK -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(260.dp), date = minOf(r.endInclusive, today)) { picked = it }
+                        GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(244.dp), date = minOf(r.endInclusive, today)) { picked = it }
                     }
                     // A month: an island for each week; a year: one for each month. A tap opens it.
                     else -> {

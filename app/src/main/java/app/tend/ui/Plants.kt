@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import app.tend.core.Species
@@ -59,6 +60,8 @@ private fun DrawScope.petal(c: Offset, deg: Float, len: Float, w: Float, base: C
     withTransform({ translate(c.x, c.y); rotate(deg, Offset.Zero) }) {
         val p = petalPath(len, w, notch)
         drawPath(p, Brush.linearGradient(listOf(base, tip, tip.lighter(0.15f)), Offset(0f, 0f), Offset(0f, -len)))
+        // A hairline edge, so overlapping petals (and plants) stay apart.
+        drawPath(p, base.darker(0.35f).copy(alpha = 0.16f * base.alpha), style = Stroke(w * 0.035f))
         if (crease) drawLine(base.darker(0.25f).copy(alpha = 0.28f), Offset(0f, -len * 0.12f), Offset(0f, -len * 0.7f), w * 0.07f, StrokeCap.Round)
     }
 
@@ -105,6 +108,9 @@ private fun DrawScope.leaf(base: Offset, deg: Float, len: Float, w: Float, light
             close()
         }
         drawPath(p, Brush.linearGradient(listOf(dark, light), Offset(-w * 0.4f, 0f), Offset(w * 0.3f, -len)))
+        // The lit edge, and a darker one in shade: a leaf, not a cut-out.
+        drawPath(p, dark.darker(0.3f).copy(alpha = 0.3f), style = Stroke(w * 0.05f))
+        clipPath(p) { withTransform({ translate(w * 0.06f, 0f) }) { drawPath(p, light.lighter(0.35f).copy(alpha = 0.35f), style = Stroke(w * 0.08f)) } }
         drawLine(dark.darker(0.15f).copy(alpha = 0.55f), Offset(0f, 0f), Offset(0f, -len * 0.86f), w * 0.05f, StrokeCap.Round)
     }
 

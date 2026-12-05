@@ -4,6 +4,7 @@ import app.tend.core.tr
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
@@ -361,21 +362,58 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
     val now = app.tend.core.Bloom.entries.last { elapsedMin >= it.from && it.ordinal <= target.ordinal }
     val stages = app.tend.core.Bloom.entries.filter { it.ordinal <= target.ordinal }
 
-    // What Bo says: on a tap, a new line; when the plant gets finer, he says so. Each fades after a while.
-    val lines = listOf(
+    // Bo. A tap: he hops, a heart rises, and he answers, by how far along it is. Tap him fast, and it
+    // tickles. Tap the plant, and it wiggles while he says it's still small, or shows it off. He speaks up
+    // himself when it gets finer, at halfway and near the end. At night he dozes off, until you tap him.
+    val next = now.next?.takeIf { it.ordinal <= target.ordinal }
+    val lines = listOfNotNull(
         tr("Shh, it's growing.", "Psszt, nő."),
+        next?.let { n -> tr("${app.tend.core.InsightsOf.hours(n.from - elapsedMin)} more, and it's ${n.title.lowercase()}.", "Még ${app.tend.core.InsightsOf.hours(n.from - elapsedMin)}, és ${n.title.lowercase()} lesz.") },
         tr("You're doing well.", "Jól csinálod."),
+        if (sky.night) tr("The stars are out. A good time to rest.", "Kint vannak a csillagok. Jó idő pihenni.") else tr("Look how it's coming along!", "Nézd, hogy halad!"),
         tr("I'll keep an eye on it.", "Figyelek rá."),
-        tr("Look how it's coming along!", "Nézd, hogy halad!"),
         tr("The apps can wait. This can't.", "Az appok várhatnak. Ez nem."),
-    ) + (now.next?.takeIf { it.ordinal <= target.ordinal }?.let { n -> listOf(tr("${app.tend.core.InsightsOf.hours(n.from - elapsedMin)} more, and it's ${n.title.lowercase()}.", "Még ${app.tend.core.InsightsOf.hours(n.from - elapsedMin)}, és ${n.title.lowercase()} lesz.")) } ?: emptyList())
-    var said by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(tr("Here we go!", "Kezdjük!")) }
+    )
+    var said by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(if (progress < 0.05f) tr("Here we go! I'll stay right here.", "Kezdjük! Itt leszek melletted.") else tr("I'm here, keeping an eye on it.", "Itt vagyok, vigyázok rá.")) }
     var tap by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var recent by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(listOf<Long>()) }
+    var awakeUntil by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis() + 15_000) }
     var lastBloom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(now) }
-    androidx.compose.runtime.LaunchedEffect(now) { if (now != lastBloom) { said = tr("It's ${now.title.lowercase()} now!", "${now.title} lett belőle!"); lastBloom = now } }
-    androidx.compose.runtime.LaunchedEffect(said, tap) { if (said != null) { kotlinx.coroutines.delay(4500); said = null } }
     val hop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(tap) { if (tap > 0) { hop.animateTo(1f, tween(160)); hop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.4f)) } }
+    val wiggle = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val plantWiggle = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val heart = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun shake(a: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>) = scope.launch {
+        a.snapTo(1f); a.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.2f, stiffness = 140f))
+    }
+    fun jump() = scope.launch { hop.animateTo(1f, tween(160)); hop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.4f)) }
+    val dozing = sky.night && System.currentTimeMillis() > awakeUntil && said == null
+    fun pokeBo() {
+        val t = System.currentTimeMillis()
+        recent = (recent + t).filter { t - it < 2500 }
+        tap++
+        said = when {
+            dozing -> tr("Mm? I'm awake. Still watching it.", "Hm? Ébren vagyok. Figyelek rá.")
+            recent.size >= 4 -> { recent = emptyList(); tr("Hee, that tickles!", "Hihi, ez csiklandoz!") }
+            else -> lines[tap % lines.size]
+        }
+        awakeUntil = t + 20_000
+        if (said == tr("Hee, that tickles!", "Hihi, ez csiklandoz!")) shake(wiggle) else jump()
+        scope.launch { heart.snapTo(0f); heart.animateTo(1f, tween(1100)) }
+    }
+    fun pokePlant() {
+        tap++
+        shake(plantWiggle)
+        said = if (now.size <= 2) tr("Gently, it's still small!", "Óvatosan, még pici!") else tr("Lovely, isn't it?", "Ugye milyen szép?")
+        awakeUntil = System.currentTimeMillis() + 20_000
+    }
+    androidx.compose.runtime.LaunchedEffect(now) { if (now != lastBloom) { said = tr("It's ${now.title.lowercase()} now!", "${now.title} lett belőle!"); lastBloom = now; jump() } }
+    val half = progress >= 0.5f
+    androidx.compose.runtime.LaunchedEffect(half) { if (half && said == null && progress < 0.55f) said = tr("Halfway there!", "Félúton vagyunk!") }
+    val nearEnd = secondsLeft in 1..120
+    androidx.compose.runtime.LaunchedEffect(nearEnd) { if (nearEnd) { said = tr("Almost done. Hold on!", "Mindjárt kész, tarts ki!"); jump() } }
+    androidx.compose.runtime.LaunchedEffect(said, tap) { if (said != null) { kotlinx.coroutines.delay(4500); said = null } }
 
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky.top, sky.bottom)))) {
         // The air: drifting motes by day, twinkling stars by night.
@@ -433,8 +471,11 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                         val a = Math.toRadians((-90.0 + 360.0 * progress)).toFloat()
                         drawCircle(Color.White, w * 0.9f, center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(a) * r, kotlin.math.sin(a) * r))
                     }
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize(0.86f).clearAndSetSemantics { contentDescription = "${species.title}, ${now.title.lowercase()}" }) {
-                        withTransform({ rotate(sway * 1.6f, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height * 0.72f)) }) {
+                    androidx.compose.foundation.Canvas(
+                        Modifier.fillMaxSize(0.86f).clearAndSetSemantics { contentDescription = "${species.title}, ${now.title.lowercase()}" }
+                            .pointerInput(Unit) { detectTapGestures { pokePlant() } },
+                    ) {
+                        withTransform({ rotate(sway * 1.6f + plantWiggle.value * 9f, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height * 0.72f)) }) {
                             plantOnIsland(species, now.size, size.width, size.height, 3, growth = 0.55f + 0.45f * progress, cxFrac = 0.4f, scale = 1.35f)
                         }
                     }
@@ -442,9 +483,14 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                     val bo = d * 0.2f
                     Box(Modifier.align(Alignment.Center).offset(x = d * 0.2f, y = d * 0.13f - bo / 2)) {
                         Box(
-                            Modifier.graphicsLayer { translationY = -14f * density * hop.value }
-                                .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { tap++; said = lines[tap % lines.size] },
-                        ) { CharacterView(avatar, app.tend.core.Mood.HAPPY, bo) }
+                            Modifier.graphicsLayer { translationY = -14f * density * hop.value; rotationZ = 14f * wiggle.value }
+                                .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { pokeBo() },
+                        ) { CharacterView(avatar, if (dozing) app.tend.core.Mood.SLEEPY else app.tend.core.Mood.HAPPY, bo) }
+                        // A heart rising from him, fading.
+                        if (heart.value < 1f) Text(
+                            "♥", color = Color(0xFFE86C9A), style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.align(Alignment.TopCenter).graphicsLayer { translationY = -44f * density * heart.value; alpha = 1f - heart.value; scaleX = 0.8f + 0.5f * heart.value; scaleY = scaleX },
+                        )
                     }
                     androidx.compose.animation.AnimatedVisibility(
                         said != null, Modifier.align(Alignment.Center).offset(x = d * 0.12f, y = -d * 0.12f),
