@@ -577,7 +577,7 @@ class MainActivity : ComponentActivity() {
                 onPause = { if (it == 0) store.resume() else if (store.isStrict) strictNo() else store.pause(it); refresh++ },
                 strict = store.isStrict,
                 strictEndsAt = store.strictEndsAt,
-                onStrict = { on -> store.setStrict(on); refresh++ },
+                onStrict = { on, days -> store.setStrict(on, days); refresh++ },
                 plus = store.isPlus,
                 trialDaysLeft = store.trialDaysLeft.takeIf { store.plusTrialRunning },
                 plusPaid = store.plusPaid,

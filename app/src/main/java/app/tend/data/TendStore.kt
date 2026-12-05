@@ -576,13 +576,21 @@ class TendStore(private val context: Context) {
     /** Strict mode was turned off and ends at this moment (the coming midnight); 0 when it isn't ending. */
     val strictEndsAt: Long get() = if (isStrict) prefs.getLong("strict_ends", 0) else 0
 
-    fun setStrict(on: Boolean) {
-        if (on) edit { putBoolean("strict", true); putLong("strict_ends", 0) }
-        else if (isStrict) {
-            val midnight = LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            edit { putLong("strict_ends", midnight) }
+    /**
+     * Strict on for [days] days (ending at midnight after the last; 0: until turned off), or off: then it
+     * still holds until midnight (or its own end, if that's sooner), so a sudden whim can't undo it.
+     */
+    fun setStrict(on: Boolean, days: Int = 0) {
+        val zone = java.time.ZoneId.systemDefault()
+        if (on) {
+            val end = if (days > 0) LocalDate.now().plusDays(days.toLong()).atStartOfDay(zone).toInstant().toEpochMilli() else 0L
+            edit { putBoolean("strict", true); putLong("strict_ends", end) }
+        } else if (isStrict) {
+            val midnight = LocalDate.now().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val cur = prefs.getLong("strict_ends", 0)
+            edit { putLong("strict_ends", if (cur in 1 until midnight) cur else midnight) }
         }
-        Stats.log(context, "strict", mapOf("on" to on))
+        Stats.log(context, "strict", mapOf("on" to on, "days" to days))
     }
 
     /** Out of minutes: today's one "5 minutes now" is still there, and there are coins for it. */

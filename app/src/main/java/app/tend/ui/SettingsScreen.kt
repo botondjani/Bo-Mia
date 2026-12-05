@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import kotlin.math.roundToInt
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -104,7 +105,8 @@ fun SettingsScreen(
     strict: Boolean = false,
     /** Strict mode was turned off and ends then (epoch ms); 0 = it isn't ending. */
     strictEndsAt: Long = 0,
-    onStrict: (Boolean) -> Unit = {},
+    /** Strict on for that many days (0: until turned off), or off (it holds until midnight). */
+    onStrict: (Boolean, Int) -> Unit = { _, _ -> },
     /** Plus is on (bought or in the trial), and the trial's days left (null when over or bought). */
     plus: Boolean = true,
     trialDaysLeft: Int? = null,
@@ -118,14 +120,99 @@ fun SettingsScreen(
 ) {
     // One short list; each part opens as its own page (back returns to the list). "widget": the app part.
     // One list, grouped like the app works; two parts open as their own page: the picked apps, and the account.
-    var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(openSection?.takeIf { it == "apps" || it == "account" }) }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(openSection?.takeIf { k -> SETTINGS_PAGES.any { it.first == k } }) }
     androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     @Composable
     fun Section(key: String) {
         when (key) {
-        // The apps, in one list; what opening each does; the full picker opens below it.
-        "apps" -> AppsCard(catalog, blocked, onToggleApp, strict)
+        // The apps: the picked ones (what opening each does), suggestions, and every app to search.
+        "apps" -> AppsPage(catalog, blocked, onToggleApp, strict)
+        "strict" -> StrictPage(strict, strictEndsAt, onStrict)
+        // A goal for the whole phone, judged each week (in the stats and the Sunday overview).
+        "goal" -> {
+            val st = remember { app.tend.data.TendStore(ctx) }
+            var goal by remember { androidx.compose.runtime.mutableIntStateOf(st.screenGoal) }
+            fun setGoal(m: Int) { goal = m; st.screenGoal = m; onAccountChanged() }
+            Group(null) {
+                SwitchItem("trophy", tr("A goal for phone time", "Cél a telefonidőre"), tr("Every app counts; the average is judged each week", "Minden app számít; hetente az átlagot nézzük"), goal > 0) { setGoal(if (it) 180 else 0) }
+                if (goal > 0) Row(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("At most, a day", "Legfeljebb naponta"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Brand.Sage).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StepButton(false, tr("15 minutes less", "15 perccel kevesebb"), goal > 60, diameter = 36.dp) { setGoal(goal - 15) }
+                        Text(app.tend.core.InsightsOf.hours(goal), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.width(76.dp))
+                        StepButton(true, tr("15 minutes more", "15 perccel több"), goal < 480, diameter = 36.dp) { setGoal(goal + 15) }
+                    }
+                }
+            }
+            Text(tr("The stats draw the goal as a line, and Bo tells you on Sunday evening how the week went.", "A statisztika vonalként mutatja a célt, és Bo vasárnap este elmondja, hogy ment a hét."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        // What Bo tells you: one switch each.
+        "notes" -> {
+            Group(null) {
+                SwitchItem("sprout", tr("An invite to the garden", "Meghívó a kertbe"), tr("Late afternoon, if nothing has grown yet", "Délután, ha még nem nőtt semmi"), notesMorning) { onNotes("morning", it) }
+                Divider()
+                SwitchItem("bell", tr("Minutes running out", "Fogyó percek"), tr("When 10 minutes are left", "Amikor 10 perc maradt"), notesNudges) { onNotes("nudges", it) }
+                Divider()
+                SwitchItem("calendar", tr("Weekly overview", "Heti összesítés"), tr("Sunday evening", "Vasárnap este"), weeklyLetter, onChange = onWeeklyLetter)
+            }
+            Text(tr("Your plant and your friends' calls always come. At most three others a day, never at night.", "A növényed és a barátaid hívása mindig jön. Másból naponta legfeljebb három, éjjel soha."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        // How it looks and sounds: each a row with its value; a tap opens the choice.
+        "look" -> {
+            val themeName = mapOf("light" to tr("Light", "Világos"), "dark" to tr("Dark", "Sötét"), "system" to tr("Like the phone", "Mint a telefon"))
+            var choosing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            Group(null) {
+                SettingItem("learn", tr("Language", "Nyelv"), onClick = { choosing = "lang" }) { Value(if (app.tend.core.Lang.code == "hu") "Magyar" else "English") }
+                Divider()
+                SettingItem("sun", tr("Theme", "Téma"), onClick = { choosing = "theme" }) { Value(themeName[theme] ?: themeName.getValue("system")) }
+            }
+            Group(tr("SOUNDS", "HANGOK")) {
+                Sounds.Kind.entries.forEachIndexed { i, kind ->
+                    if (i > 0) Divider()
+                    var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Sounds.on(ctx, kind)) }
+                    SwitchItem("music", kind.title, kind.about, on) { on = it; Sounds.set(ctx, kind, it) }
+                }
+            }
+            when (choosing) {
+                "lang" -> ChoiceDialog(tr("Language", "Nyelv"), listOf("en" to "English", "hu" to "Magyar"), app.tend.core.Lang.code, { choosing = null }) { app.tend.TendApp.setLanguage(ctx, it) }
+                "theme" -> ChoiceDialog(tr("Theme", "Téma"), themeName.toList(), theme, { choosing = null }) { onTheme(it) }
+            }
+        }
+        // Planting without opening tend.
+        "short" -> {
+            var widgetGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var tileGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            Group(null) {
+                // The widget: placed from here where the launcher allows it, else how to do it by hand.
+                val placed = remember { WidgetKind.anyPlaced(ctx) }
+                SettingItem("sprout", tr("Home-screen widget", "Widget a kezdőképernyőre"), if (placed) tr("On your home screen", "Kint van a kezdőképernyődön") else tr("Bo, today's island, and Plant", "Bo, a mai sziget és Ültetés"), onClick = { if (!onAddWidget()) widgetGuide = true }) { Value(tr("Add", "Hozzáadás")) }
+                Divider()
+                // The tile: Android asks itself where it can; where it can't (or says no), how to add it by hand.
+                SettingItem("hourglass", tr("Quick settings tile", "Gyorsbeállítás csempe"), tr("Swipe down, and plant", "Lehúzod, és ültetsz"), onClick = { if (onAddTile == null) tileGuide = true else onAddTile { ok -> if (!ok) tileGuide = true } }) { Value(tr("Add", "Hozzáadás")) }
+            }
+            if (widgetGuide) WidgetGuideDialog(avatar) { widgetGuide = false }
+            if (tileGuide) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { tileGuide = false },
+                title = { Text(tr("Add the tile by hand", "A csempe kézi hozzáadása")) },
+                text = { Text(tr("Swipe down twice from the top, tap the pencil (edit), find \"Phone down\" and drag it up among your tiles.", "Húzd le kétszer a képernyő tetejét, koppints a ceruzára (szerkesztés), keresd meg a „Telefon le” csempét, és húzd fel a többi közé.")) },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { tileGuide = false }) { Text(tr("OK", "Rendben"), color = Brand.Moss) } },
+                containerColor = Brand.Card,
+            )
+        }
+        // Data and help.
+        "help" -> Group(null) {
+            SwitchItem("heart", tr("Share anonymous stats", "Névtelen statisztika"), tr("No names or apps", "Se név, se appok"), shareStats, onChange = onShareStats)
+            listOfNotNull(
+                onRate?.let { Triple("star", tr("Rate tend", "Értékeld a tendet"), it) },
+                onFeedback?.let { Triple("pen", tr("Feedback", "Visszajelzés"), it) },
+                Triple("lock", tr("Privacy", "Adatvédelem"), onPrivacy),
+                onExport?.let { Triple("share", tr("Export data", "Adatok exportálása"), it) },
+            ).forEach { (icon, label, action) ->
+                Divider()
+                SettingItem(icon, label, onClick = action) { Chevron() }
+            }
+        }
         // The account and friends: signing in, the backup, what friends see, starting over.
         else -> {
             var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -182,18 +269,29 @@ fun SettingsScreen(
                 Chevron()
             }
 
-            // How tend protects you: which apps, how many minutes, the night, strict, a day off.
+            // How tend protects you, on one card: the apps, the minutes, the night, a day off, strict, the goal.
+            // While strict holds, it says so at the top, and what it keeps fixed says so in its own line.
             var night by remember { androidx.compose.runtime.mutableStateOf(store.eveningMode == app.tend.core.EveningMode.LOCK) }
-            Group(tr("PROTECTION", "VÉDELEM"), key = "protect", open = true, summary = rulesLine(store)) {
+            Group(tr("PROTECTION", "VÉDELEM")) {
+                if (strict) Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Warn.copy(alpha = 0.12f)).tappable { page = "strict" }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TendIcons.Glyph("lock", 18.dp, tint = Brand.Warn)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        tr("Strict mode ${strictUntil(strictEndsAt)}: until then the rules can only get tighter.", "Szigorú mód ${strictUntil(strictEndsAt)}: addig a szabályokon csak szigorítani lehet."),
+                        style = MaterialTheme.typography.bodySmall, color = Brand.Ink, modifier = Modifier.weight(1f),
+                    )
+                }
                 SettingItem("lock", tr("Picked apps", "Kiválasztott appok"), if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app"), onClick = { page = "apps" }) { Chevron() }
                 Divider()
                 MinutesSetting(cfg, strict, onConfig)
                 Divider()
-                // Strict keeps the night rest on: then the switch says so instead of seeming stuck.
                 val nightLocked = strict && night
                 SwitchItem(
                     "moon", tr("Night rest", "Éjszakai pihenő"),
-                    if (nightLocked) tr("Stays on in strict mode", "Szigorú módban bekapcsolva marad") else tr("The picked apps closed until 7:00", "A kiválasztott appok reggel 7-ig zárva"),
+                    if (nightLocked) tr("Stays on while strict mode holds", "Amíg a szigorú mód tart, bekapcsolva marad") else tr("The picked apps closed until 7:00", "A kiválasztott appok reggel 7-ig zárva"),
                     night, enabled = !nightLocked,
                 ) { on -> store.eveningMode = if (on) app.tend.core.EveningMode.LOCK else app.tend.core.EveningMode.OFF; night = on; onAccountChanged() }
                 if (night) Row(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -201,109 +299,39 @@ fun SettingsScreen(
                     EveningStepper(eveningFrom, onEvening)
                 }
                 Divider()
-                SwitchItem(
-                    "star", tr("Strict mode", "Szigorú mód"),
-                    if (strict && strictEndsAt > 0) tr("Strict until midnight", "Éjfélig szigorú") else tr("10-second wait, no day off, minutes only go down", "10 mp várakozás, nincs szabadnap, a keret csak csökkenhet"),
-                    strict && strictEndsAt == 0L, onChange = onStrict,
-                )
-                Divider()
                 var dayOff by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+                val resting = pausedUntil > System.currentTimeMillis()
                 SettingItem(
                     "sun", tr("Day off", "Szabadnap"),
-                    if (pausedUntil > System.currentTimeMillis()) tr("Until ${breakEnd(pausedUntil)}", "Eddig: ${breakEnd(pausedUntil)}") else tr("A day (or more) without limits", "Egy (vagy több) nap korlátok nélkül"),
-                    onClick = { dayOff = true },
-                ) { Chevron() }
+                    when { resting -> tr("Until ${breakEnd(pausedUntil)}", "Eddig: ${breakEnd(pausedUntil)}"); strict -> tr("Not while strict mode holds", "Amíg a szigorú mód tart, nem lehet"); else -> tr("A day (or more) without limits", "Egy (vagy több) nap korlátok nélkül") },
+                    onClick = if (strict && !resting) null else ({ dayOff = true }),
+                ) { if (strict && !resting) TendIcons.Glyph("lock", 18.dp, tint = Brand.Muted) else Chevron() }
                 if (dayOff) androidx.compose.material3.AlertDialog(
                     onDismissRequest = { dayOff = false },
                     text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { BreakRows(pausedUntil, strict) { onPause(it); dayOff = false } } },
                     confirmButton = { androidx.compose.material3.TextButton(onClick = { dayOff = false }) { Text(tr("Close", "Bezárás"), color = Brand.Moss) } },
                     containerColor = Brand.Card,
                 )
-            }
-
-            // A goal for the whole phone, judged each week (in the stats and the Sunday overview).
-            var goal by remember { androidx.compose.runtime.mutableIntStateOf(store.screenGoal) }
-            Group(tr("GOAL", "CÉL"), key = "goal", open = true, summary = if (goal > 0) tr("At most ${app.tend.core.InsightsOf.hours(goal)} a day", "Legfeljebb napi ${app.tend.core.InsightsOf.hours(goal)}") else tr("Off", "Kikapcsolva")) {
-                fun setGoal(m: Int) { goal = m; store.screenGoal = m; onAccountChanged() }
-                SwitchItem("trophy", tr("Phone time a day", "Napi telefonidő"), tr("Every app counts; judged weekly", "Minden app számít; hetente nézzük"), goal > 0) { setGoal(if (it) 180 else 0) }
-                if (goal > 0) Row(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("At most, a day", "Legfeljebb naponta"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Brand.Sage).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StepButton(false, tr("15 minutes less", "15 perccel kevesebb"), goal > 60, diameter = 36.dp) { setGoal(goal - 15) }
-                        Text(app.tend.core.InsightsOf.hours(goal), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.width(76.dp))
-                        StepButton(true, tr("15 minutes more", "15 perccel több"), goal < 480, diameter = 36.dp) { setGoal(goal + 15) }
-                    }
-                }
-            }
-
-            // What Bo tells you: one switch each.
-            Group(
-                tr("NOTIFICATIONS", "ÉRTESÍTÉSEK"), key = "notes", open = false,
-                summary = listOf(notesMorning, notesNudges, weeklyLetter).count { it }.let { n -> if (n == 0) tr("Only your plant and friends", "Csak a növényed és a barátok") else tr("$n of 3 on", "3-ból $n bekapcsolva") },
-            ) {
-                SwitchItem("sprout", tr("An invite to the garden", "Meghívó a kertbe"), tr("Late afternoon, if nothing has grown yet", "Délután, ha még nem nőtt semmi"), notesMorning) { onNotes("morning", it) }
                 Divider()
-                SwitchItem("bell", tr("Minutes running out", "Fogyó percek"), tr("When 10 minutes are left", "Amikor 10 perc maradt"), notesNudges) { onNotes("nudges", it) }
+                SettingItem("star", tr("Strict mode", "Szigorú mód"), tr("Harder to slip: for a week, a month, or longer", "Hogy ne csússz vissza: egy hétre, egy hónapra vagy tovább"), onClick = { page = "strict" }) {
+                    Value(if (strict) (if (strictEndsAt <= 0) tr("On", "Be") else strictUntil(strictEndsAt)) else tr("Off", "Ki"))
+                }
                 Divider()
-                SwitchItem("calendar", tr("Weekly overview", "Heti összesítés"), tr("Sunday evening", "Vasárnap este"), weeklyLetter, onChange = onWeeklyLetter)
-                Text(tr("Your plant and your friends' calls always come. At most three others a day, never at night.", "A növényed és a barátaid hívása mindig jön. Másból naponta legfeljebb három, éjjel soha."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
+                SettingItem("trophy", tr("Phone-time goal", "Telefonidő-cél"), tr("Every app counts; judged weekly", "Minden app számít; hetente nézzük"), onClick = { page = "goal" }) {
+                    Value(store.screenGoal.takeIf { it > 0 }?.let { app.tend.core.InsightsOf.hours(it) } ?: tr("Off", "Ki"))
+                }
             }
 
-            // How it looks and sounds: each a row with its value; a tap opens the choice.
-            val themeName = mapOf("light" to tr("Light", "Világos"), "dark" to tr("Dark", "Sötét"), "system" to tr("Like the phone", "Mint a telefon"))
-            val langName = if (app.tend.core.Lang.code == "hu") "Magyar" else "English"
-            var choosing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-            Group(tr("APPEARANCE", "MEGJELENÉS"), key = "look", open = false, summary = "$langName · ${themeName[theme] ?: themeName.getValue("system")}") {
-                SettingItem("learn", tr("Language", "Nyelv"), onClick = { choosing = "lang" }) { Value(langName) }
+            // The rest, each on its own page.
+            val themeName = mapOf("light" to tr("Light", "Világos"), "dark" to tr("Dark", "Sötét"), "system" to tr("Auto", "Auto"))
+            Group(tr("THE APP", "AZ APP")) {
+                SettingItem("bell", tr("Notifications", "Értesítések"), onClick = { page = "notes" }) { Value(tr("${listOf(notesMorning, notesNudges, weeklyLetter).count { it }} of 3", "${listOf(notesMorning, notesNudges, weeklyLetter).count { it }}/3")) }
                 Divider()
-                SettingItem("sun", tr("Theme", "Téma"), onClick = { choosing = "theme" }) { Value(themeName[theme] ?: themeName.getValue("system")) }
-                Sounds.Kind.entries.forEach { kind ->
-                    Divider()
-                    var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Sounds.on(ctx, kind)) }
-                    SwitchItem("music", kind.title, kind.about, on) { on = it; Sounds.set(ctx, kind, it) }
-                }
-            }
-            when (choosing) {
-                "lang" -> ChoiceDialog(tr("Language", "Nyelv"), listOf("en" to "English", "hu" to "Magyar"), app.tend.core.Lang.code, { choosing = null }) { app.tend.TendApp.setLanguage(ctx, it) }
-                "theme" -> ChoiceDialog(tr("Theme", "Téma"), themeName.toList(), theme, { choosing = null }) { onTheme(it) }
-            }
-
-            // Planting without opening tend.
-            Group(tr("SHORTCUTS", "GYORSELÉRÉS"), key = "short", open = false, summary = tr("Widget, quick settings", "Widget, gyorsbeállítás")) {
-                // The widget: placed from here where the launcher allows it, else how to do it by hand.
-                var widgetGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-                val placed = remember { WidgetKind.anyPlaced(ctx) }
-                SettingItem("sprout", tr("Home-screen widget", "Widget a kezdőképernyőre"), if (placed) tr("On your home screen", "Kint van a kezdőképernyődön") else tr("Bo, today's island, and Plant", "Bo, a mai sziget és Ültetés"), onClick = { if (!onAddWidget()) widgetGuide = true }) {
-                    Value(tr("Add", "Hozzáadás"))
-                }
-                if (widgetGuide) WidgetGuideDialog(avatar) { widgetGuide = false }
+                SettingItem("sun", tr("Appearance", "Megjelenés"), onClick = { page = "look" }) { Value((if (app.tend.core.Lang.code == "hu") "Magyar" else "English") + " · " + (themeName[theme] ?: themeName.getValue("system"))) }
                 Divider()
-                // The tile: Android asks itself where it can; where it can't (or says no), how to add it by hand.
-                var tileGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-                SettingItem("hourglass", tr("Quick settings tile", "Gyorsbeállítás csempe"), tr("Swipe down, and plant", "Lehúzod, és ültetsz"), onClick = { if (onAddTile == null) tileGuide = true else onAddTile { ok -> if (!ok) tileGuide = true } }) {
-                    Value(tr("Add", "Hozzáadás"))
-                }
-                if (tileGuide) androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { tileGuide = false },
-                    title = { Text(tr("Add the tile by hand", "A csempe kézi hozzáadása")) },
-                    text = { Text(tr("Swipe down twice from the top, tap the pencil (edit), find \"Phone down\" and drag it up among your tiles.", "Húzd le kétszer a képernyő tetejét, koppints a ceruzára (szerkesztés), keresd meg a „Telefon le” csempét, és húzd fel a többi közé.")) },
-                    confirmButton = { androidx.compose.material3.TextButton(onClick = { tileGuide = false }) { Text(tr("OK", "Rendben"), color = Brand.Moss) } },
-                    containerColor = Brand.Card,
-                )
-            }
-
-            // Data and help.
-            Group(tr("DATA & HELP", "ADATOK ÉS SEGÍTSÉG"), key = "help", open = false, summary = tr("Stats, rating, feedback, privacy", "Statisztika, értékelés, visszajelzés, adatvédelem")) {
-                SwitchItem("heart", tr("Share anonymous stats", "Névtelen statisztika"), tr("No names or apps", "Se név, se appok"), shareStats, onChange = onShareStats)
-                listOfNotNull(
-                    onRate?.let { Triple("star", tr("Rate tend", "Értékeld a tendet"), it) },
-                    onFeedback?.let { Triple("pen", tr("Feedback", "Visszajelzés"), it) },
-                    Triple("lock", tr("Privacy", "Adatvédelem"), onPrivacy),
-                    onExport?.let { Triple("share", tr("Export data", "Adatok exportálása"), it) },
-                ).forEach { (icon, label, action) ->
-                    Divider()
-                    SettingItem(icon, label, onClick = action) { Chevron() }
-                }
+                SettingItem("sprout", tr("Shortcuts", "Gyorselérés"), tr("Widget, quick settings tile", "Widget, gyorsbeállítás csempe"), onClick = { page = "short" }) { Chevron() }
+                Divider()
+                SettingItem("heart", tr("Data & help", "Adatok és segítség"), tr("Stats, rating, feedback, privacy", "Statisztika, értékelés, visszajelzés, adatvédelem"), onClick = { page = "help" }) { Chevron() }
             }
             // Testers only: the Play build doesn't show it.
             val diagnostics = if (app.tend.BuildConfig.PLAY) "" else if (missCount == 0) tr(" · no blocking misses", " · nem maradt el Megállító") else tr(" · $missCount blocking misses", " · $missCount elmaradt Megállító")
@@ -317,30 +345,28 @@ fun SettingsScreen(
 private val SETTINGS_PAGES = listOf(
     "apps" to tr("Picked apps", "Kiválasztott appok"),
     "account" to tr("Account & friends", "Fiók és barátok"),
+    "strict" to tr("Strict mode", "Szigorú mód"),
+    "goal" to tr("Phone-time goal", "Telefonidő-cél"),
+    "notes" to tr("Notifications", "Értesítések"),
+    "look" to tr("Appearance", "Megjelenés"),
+    "short" to tr("Shortcuts", "Gyorselérés"),
+    "help" to tr("Data & help", "Adatok és segítség"),
 )
 
-/**
- * A group of settings: its name in small capitals, then its rows on one card. A tap on the name folds it
- * away ([open] at first; remembered by [key]), and folded, the card says in a line how it's set ([summary]).
- */
+/** How long strict holds, in a few words: "until midnight", "until Dec 12", "until turned off". */
+internal fun strictUntil(endsAt: Long): String {
+    if (endsAt <= 0) return tr("until turned off", "amíg ki nem kapcsolod")
+    val zone = java.time.ZoneId.systemDefault()
+    val last = java.time.Instant.ofEpochMilli(endsAt - 1).atZone(zone).toLocalDate()
+    return if (last == java.time.LocalDate.now()) tr("until midnight", "éjfélig")
+    else tr("until " + last.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", app.tend.core.Lang.locale)), last.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", app.tend.core.Lang.locale)) + "-ig")
+}
+
+/** A group of settings: its name in small capitals (if any), then its rows on one card. */
 @Composable
-internal fun Group(label: String, key: String, open: Boolean, summary: String, content: @Composable () -> Unit) = Column {
-    var shown by androidx.compose.runtime.saveable.rememberSaveable(key) { androidx.compose.runtime.mutableStateOf(open) }
-    val turn by androidx.compose.animation.core.animateFloatAsState(if (shown) 90f else 0f, label = "fold")
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).tappable(label = label) { shown = !shown }.padding(start = 4.dp, top = 10.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn })
-    }
-    Column(Modifier.fillMaxWidth().surface(radius = 20.dp).animateContentSize().padding(horizontal = 14.dp, vertical = 2.dp)) {
-        if (shown) content()
-        else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).tappable { shown = true }, verticalAlignment = Alignment.CenterVertically) {
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(tr("Show", "Mutasd"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
-        }
-    }
+internal fun Group(label: String?, content: @Composable () -> Unit) = Column {
+    if (label != null) Text(label, style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp))
+    Column(Modifier.fillMaxWidth().surface(radius = 20.dp).animateContentSize().padding(horizontal = 14.dp, vertical = 2.dp)) { content() }
 }
 
 /** A setting that's a switch: the whole row turns it (not only the switch), and it can be held as it is. */
@@ -505,55 +531,143 @@ fun breakEnd(until: Long): String {
     return if (last == java.time.LocalDate.now()) tr("tonight", "ma éjfél") else tr("the end of $weekday", "$weekday éjfél")
 }
 
-/** Picked apps: tap one to choose what opening it does. */
+/**
+ * Strict mode on its own page: what it keeps fixed, for how long (a week, a month, or until turned off),
+ * and turning it off: a 7-second hold, and it still holds until midnight.
+ */
 @Composable
-private fun AppsCard(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (String) -> Unit, strict: Boolean) = Card {
+private fun StrictPage(strict: Boolean, endsAt: Long, onStrict: (Boolean, Int) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (strict) Brand.Warn.copy(alpha = 0.12f) else Brand.Card).padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        TendIcons.Glyph("lock", 34.dp, tint = if (strict) Brand.Warn else Brand.Moss)
+        Text(if (strict) tr("Strict mode is on", "A szigorú mód be van kapcsolva") else tr("Strict mode is off", "A szigorú mód ki van kapcsolva"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(
+            if (!strict) tr("For when you want tend to hold you to it.", "Arra az időre, amikor szeretnéd, hogy a tend tartsa magát a szabályaidhoz.")
+            else if (endsAt <= 0) tr("Until you turn it off.", "Amíg ki nem kapcsolod.")
+            else tr("It holds ${strictUntil(endsAt)}.", strictUntil(endsAt).replaceFirstChar { it.uppercase() } + " tart."),
+            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+        )
+    }
+    Group(tr("WHILE IT HOLDS", "AMÍG TART")) {
+        listOf(
+            Triple("hourglass", tr("A 10-second pause", "10 mp várakozás"), tr("Before a picked app opens, not 5", "Egy kiválasztott app előtt, 5 helyett")),
+            Triple("lock", tr("Minutes only go down", "A keret csak csökkenhet"), tr("And no app can be taken off", "És appot elvenni sem lehet")),
+            Triple("moon", tr("Night rest stays", "Az éjszakai pihenő marad"), tr("Once on, it can't be turned off", "Ha be van kapcsolva, nem kapcsolható ki")),
+            Triple("sun", tr("No day off", "Nincs szabadnap"), null),
+        ).forEachIndexed { i, (icon, title, sub) -> if (i > 0) Divider(); SettingItem(icon, title, sub) }
+    }
+    if (!strict) {
+        var days by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(7) }
+        Group(tr("FOR HOW LONG", "MENNYI IDŐRE")) {
+            listOf(7 to tr("A week", "Egy hét"), 30 to tr("A month", "Egy hónap"), 0 to tr("Until I turn it off", "Amíg ki nem kapcsolom")).forEachIndexed { i, (d, label) ->
+                if (i > 0) Divider()
+                SettingItem("calendar", label, onClick = { days = d }) {
+                    if (days == d) androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.Moss, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        PrimaryButton(tr("Turn on strict mode", "Bekapcsolom a szigorú módot"), { onStrict(true, days) })
+    } else {
+        val tonight = endsAt > 0 && strictUntil(endsAt) == tr("until midnight", "éjfélig")
+        Text(
+            if (tonight) tr("It ends by itself at midnight. Until then every rule stays.", "Éjfélkor magától kikapcsol. Addig minden szabály marad.")
+            else tr("Turning it off takes a long press, and it still holds until midnight: a sudden whim can't undo it.", "Kikapcsolni hosszú nyomással lehet, és éjfélig még érvényes marad: egy hirtelen ötlet nem írja felül."),
+            style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        )
+        if (!tonight) HoldToConfirm(tr("Hold to turn it off", "Tartsd nyomva a kikapcsoláshoz")) { onStrict(false, 0) }
+    }
+}
+
+/**
+ * The picked apps, the new way: the ones picked (what opening each does, and taking one off), the ones
+ * worth adding (most used, social media; all heavy ones at once), and every other app to search.
+ */
+@Composable
+private fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (String) -> Unit, strict: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val store = remember { app.tend.data.TendStore(ctx) }
     var editing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    var picking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(blocked.isEmpty()) }
-    // What each app does when opened: changes show at once.
     var modes by remember { androidx.compose.runtime.mutableStateOf(store.appModes) }
     var askShorts by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    fun modeLabel(m: app.tend.core.AppMode?) = when (m) {
-        app.tend.core.AppMode.SHORTS -> tr("Only Reels and Shorts closed", "Csak a Reels és a Shorts zárva")
-        else -> tr("Opens with the pause", "Megállítóval nyílik")
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    fun usage(pkg: String) = catalog.dailyMinutes[pkg]?.let { m -> tr("${app.tend.core.InsightsOf.hours(m)} a day", "napi ${app.tend.core.InsightsOf.hours(m)}") }
+    @Composable fun Icon(pkg: String) {
+        val icon = remember(pkg) { catalog.icon(pkg) }
+        if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+        else Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Brand.Mint))
     }
-    if (blocked.isNotEmpty()) Text(tr("Their time comes off your daily minutes. Tap one to choose what opening it does.", "Az idejük a napi keretedből fogy. Koppints egyre: kiválaszthatod, mi történjen megnyitáskor."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-    blocked.sortedBy { catalog.label(it).lowercase() }.forEach { pkg ->
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable { editing = pkg }.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val icon = remember(pkg) { catalog.icon(pkg) }
-            if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
-            else Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brand.Mint))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(catalog.label(pkg), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                val mode = if (strict) null else modes[pkg]
-                Text(
-                    modeLabel(mode), style = MaterialTheme.typography.bodySmall, color = if (mode == null) Brand.Moss else Brand.Muted,
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
+    @Composable fun AddRow(pkg: String, label: String) = Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).tappable(label = tr("Add $label", "$label hozzáadása")) { onToggleApp(pkg) }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(pkg)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            usage(pkg)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Brand.Muted) }
+        }
+        Box(Modifier.size(32.dp).clip(CircleShape).background(Brand.Mint.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(TendIcons.vector("plus"), null, tint = Brand.Moss, modifier = Modifier.size(16.dp))
+        }
+    }
+
+    Text(tr("Their time comes off your daily minutes, and the pause greets you when you open one.", "Az idejük a napi keretedből fogy, és megnyitáskor a Megállító fogad."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(horizontal = 4.dp))
+    Group(if (blocked.isEmpty()) tr("PICKED", "KIVÁLASZTVA") else tr("PICKED · ${blocked.size}", "KIVÁLASZTVA · ${blocked.size}")) {
+        if (blocked.isEmpty()) Text(tr("None yet. Add some below.", "Még egy sincs. Adj hozzá lent."), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 14.dp))
+        blocked.sortedBy { catalog.label(it).lowercase() }.forEachIndexed { i, pkg ->
+            if (i > 0) Divider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).tappable(label = catalog.label(pkg)) { editing = pkg }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(pkg)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(catalog.label(pkg), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    val shorts = !strict && modes[pkg] == app.tend.core.AppMode.SHORTS
+                    Text(
+                        listOfNotNull(if (shorts) tr("Only Reels and Shorts closed", "Csak Reels és Shorts zárva") else tr("With the pause", "Megállítóval"), usage(pkg)).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1,
+                    )
+                }
+                // Taking one off: not while strict holds.
+                if (strict) TendIcons.Glyph("lock", 18.dp, tint = Brand.Muted)
+                else Box(Modifier.size(40.dp).clip(CircleShape).tappable(label = tr("Take ${catalog.label(pkg)} off", "${catalog.label(pkg)} elvétele")) { onToggleApp(pkg) }, contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(TendIcons.vector("close"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
+                }
             }
         }
     }
-    // Adding or taking off apps: the full picker, folded away until wanted.
-    Text(
-        if (picking) tr("Done", "Kész") else tr("Add or remove apps", "Appok hozzáadása vagy elvétele"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).tappable { picking = !picking }.padding(vertical = 6.dp),
-    )
-    androidx.compose.animation.AnimatedVisibility(picking) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { AppPicker(catalog, blocked, onToggleApp) }
+    // Worth adding: the most used and the usual social media, and every heavy one at once.
+    val suggested = catalog.suggested.filter { it.pkg !in blocked }
+    val heavy = AppCatalog.heavyToAdd(catalog.dailyMinutes, catalog.all.map { it.pkg }, blocked)
+    if (suggested.isNotEmpty() || heavy.size > 1) Group(tr("SUGGESTED", "JAVASOLT")) {
+        if (heavy.size > 1) {
+            SettingItem("plus", tr("All I use a lot", "Mindet, amit sokat használok"), tr("${heavy.size} apps, ${AppCatalog.HEAVY_MINUTES}+ minutes a day", "${heavy.size} app, napi ${AppCatalog.HEAVY_MINUTES}+ perc"), onClick = { heavy.forEach(onToggleApp) }) { Value(tr("Add", "Hozzáadás")) }
+            if (suggested.isNotEmpty()) Divider()
+        }
+        suggested.forEachIndexed { i, a -> if (i > 0) Divider(); AddRow(a.pkg, a.label) }
     }
+    // Everything else: search.
+    Group(tr("ALL APPS", "MINDEN APP")) {
+        androidx.compose.material3.OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            placeholder = { Text(tr("Search apps", "Keresés az appok között")) },
+            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        )
+        val matches = remember(query, blocked) {
+            catalog.others.filter { it.pkg !in blocked && (query.isBlank() || it.label.contains(query.trim(), ignoreCase = true)) }.take(if (query.isBlank()) 30 else 200)
+        }
+        matches.forEachIndexed { i, a -> if (i > 0) Divider(); AddRow(a.pkg, a.label) }
+        if (matches.isEmpty() && query.isNotBlank()) Text(tr("No app by that name.", "Nincs ilyen nevű app."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, modifier = Modifier.padding(vertical = 12.dp))
+    }
+
     // Only Reels and Shorts: it needs Android's accessibility switch for tend, said plainly first.
     askShorts?.let {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { askShorts = null },
             title = { Text(tr("One more step", "Még egy lépés")) },
             text = {
-                Text(tr("tend uses Android's accessibility service for this. It only checks whether the short-video player is showing; if it is, it goes back. Nothing on your screen is read, kept or sent, and no other app is looked at. It also makes the pause quicker, and Android's \"over other apps\" note goes away.", "A tend ehhez az Android akadálymentesítési szolgáltatását használja. Csak azt nézi, hogy a rövidvideó-lejátszó látszik-e; ha igen, visszalép. Semmit nem olvas, nem tárol és nem küld el a képernyődről, más appba nem néz bele. A Megállító is gyorsabb lesz tőle, és az Android „other apps” értesítése eltűnik."))
+                Text(tr("tend uses Android's accessibility service for this. It only checks whether the short-video player is showing; if it is, it goes back. Nothing on your screen is read, kept or sent, and no other app is looked at.", "A tend ehhez az Android akadálymentesítési szolgáltatását használja. Csak azt nézi, hogy a rövidvideó-lejátszó látszik-e; ha igen, visszalép. Semmit nem olvas, nem tárol és nem küld el a képernyődről, más appba nem néz bele."))
             },
             confirmButton = { androidx.compose.material3.TextButton(onClick = {
                 askShorts = null
@@ -563,32 +677,28 @@ private fun AppsCard(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (St
             containerColor = Brand.Card,
         )
     }
+    // What opening it does: the pause (the default), or only Reels and Shorts closed (where the app has them).
     editing?.let { pkg ->
+        val options = listOfNotNull(app.tend.core.AppMode.STOP, app.tend.core.AppMode.SHORTS.takeIf { app.tend.monitor.ShortsGuard.supports(pkg) })
+        val current = if (strict) app.tend.core.AppMode.STOP else modes[pkg] ?: app.tend.core.AppMode.STOP
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(catalog.label(pkg)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // What opening it does: the Megállító (the default), only counting, or only Reels and Shorts closed.
-                    Text(tr("When it opens", "Megnyitáskor"), style = MaterialTheme.typography.bodyMedium)
-                    val modeOptions = listOfNotNull(app.tend.core.AppMode.STOP, app.tend.core.AppMode.SHORTS.takeIf { app.tend.monitor.ShortsGuard.supports(pkg) })
-                    val current = modes[pkg] ?: app.tend.core.AppMode.STOP
-                    modeOptions.forEach { m ->
-                        OptionCard(
-                            when (m) { app.tend.core.AppMode.STOP -> tr("Pause", "Megállító"); app.tend.core.AppMode.COUNT -> tr("Only count", "Csak számol"); app.tend.core.AppMode.SHORTS -> tr("Only Reels and Shorts", "Csak Reels és Shorts") },
-                            when (m) {
-                                app.tend.core.AppMode.STOP -> tr("A few seconds before it opens: often enough to change your mind.", "Pár másodperc megnyitás előtt: sokszor ennyi is elég, hogy meggondold.")
-                                app.tend.core.AppMode.COUNT -> tr("Opens straight away; its time comes off your minutes.", "Azonnal nyílik; az ideje a keretedből fogy.")
-                                app.tend.core.AppMode.SHORTS -> tr("The app stays open; the endless videos close.", "Az app nyitva marad; a végtelen videók bezárnak.")
-                            },
-                            picked = !strict && current == m || strict && m == app.tend.core.AppMode.STOP,
-                        ) {
-                            if (strict) return@OptionCard
-                            store.setAppMode(pkg, m); modes = store.appModes
-                            if (m == app.tend.core.AppMode.SHORTS && !app.tend.monitor.ShortsGuard.enabled(ctx)) askShorts = pkg
-                        }
+                Column {
+                    Text(tr("When it opens", "Megnyitáskor"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(bottom = 6.dp))
+                    options.forEach { m ->
+                        SettingItem(
+                            if (m == app.tend.core.AppMode.STOP) "hourglass" else "camera",
+                            if (m == app.tend.core.AppMode.STOP) tr("The pause", "Megállító") else tr("Only Reels and Shorts", "Csak Reels és Shorts"),
+                            if (m == app.tend.core.AppMode.STOP) tr("A few seconds before it opens", "Pár másodperc megnyitás előtt") else tr("The app stays; the endless videos close", "Az app marad, a végtelen videók bezárnak"),
+                            onClick = if (strict) null else ({
+                                store.setAppMode(pkg, m); modes = store.appModes
+                                if (m == app.tend.core.AppMode.SHORTS && !app.tend.monitor.ShortsGuard.enabled(ctx)) askShorts = pkg
+                            }),
+                        ) { if (current == m) androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.Moss, modifier = Modifier.size(20.dp)) }
                     }
-                    if (strict) Text(tr("Strict: every picked app opens with the pause.", "Szigorú fokozatban minden kiválasztott app Megállítóval nyílik."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+                    if (strict) Text(tr("While strict mode holds, every picked app opens with the pause.", "Amíg a szigorú mód tart, minden kiválasztott app Megállítóval nyílik."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                 }
             },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { editing = null }) { Text(tr("Done", "Kész"), color = Brand.Moss) } },

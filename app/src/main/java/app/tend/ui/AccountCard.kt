@@ -98,7 +98,7 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
             }
         }
         val ago = if (lastBackup > 0) android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString() else null
-        Group(tr("BACKUP", "MENTÉS"), key = "backup", open = true, summary = ago?.let { tr("Backed up $it", "Mentve: $it") } ?: tr("Not backed up yet", "Még nincs mentés")) {
+        Group(tr("BACKUP", "MENTÉS")) {
             SettingItem(
                 "chest", tr("Your garden, backed up", "A kerted mentése"),
                 (ago?.let { tr("Backed up $it", "Mentve: $it") } ?: tr("Not backed up yet", "Még nincs mentés")) + tr(" · twice a day by itself", " · naponta kétszer magától"),
@@ -115,13 +115,13 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
         // What friends see of you (never your screen time or apps).
         val store = androidx.compose.runtime.remember { app.tend.data.TendStore(context) }
         var fire by androidx.compose.runtime.remember { mutableStateOf(store.shareFire) }
-        Group(tr("WHAT FRIENDS SEE", "MIT LÁTNAK A BARÁTAID"), key = "friendsSee", open = true, summary = if (fire) tr("When you're planting", "Amikor ültetsz") else tr("Only your garden", "Csak a kerted")) {
+        Group(tr("WHAT FRIENDS SEE", "MIT LÁTNAK A BARÁTAID")) {
             SwitchItem("friends", tr("When you're planting", "Amikor ültetsz"), tr("They see it growing, and can plant alongside", "Látják, hogy nő, és ültethetnek melléd"), fire) {
                 fire = it; store.shareFire = it; scope.launch { app.tend.data.Friends.saveSettings(context) }
             }
             Text(tr("Your name, Bo and your garden show. Your minutes and apps never do.", "A neved, Bo és a kerted látszik. A perceid és az appjaid soha."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(start = 48.dp, bottom = 10.dp))
         }
-        Group(tr("ACCOUNT", "FIÓK"), key = "account", open = true, summary = u.email) {
+        Group(tr("ACCOUNT", "FIÓK")) {
             SettingItem("person", tr("Sign out", "Kijelentkezés"), tr("Your garden stays on this phone", "A kerted ezen a telefonon marad"), onClick = { scope.launch { Account.signOut(context); user = null; onChanged() } }) { Chevron() }
             Divider()
             SettingItem("alert", tr("Delete account", "Fiók törlése"), tr("The account and its backup, from our server", "A fiók és a mentése, a szerverünkről"), onClick = { confirmDelete = true }, danger = true) { Chevron() }
@@ -173,7 +173,7 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (it == tr("Check your inbox for the code.", "Nézd meg a postaládád: küldtünk egy kódot.")) Brand.Moss else Brand.Coral) }
         }
         onStartOver?.let { start ->
-            Group(tr("THIS PHONE", "EZ A TELEFON"), key = "thisPhone", open = true, summary = tr("Start over", "Előről kezdem")) {
+            Group(tr("THIS PHONE", "EZ A TELEFON")) {
                 SettingItem("alert", tr("Start over", "Előről kezdem"), tr("Everything on this phone, gone", "Minden törlődik erről a telefonról"), onClick = start, danger = true) { Chevron() }
             }
         }
