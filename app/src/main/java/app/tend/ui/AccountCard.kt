@@ -51,7 +51,7 @@ fun AccountCard(onChanged: () -> Unit, onRestored: () -> Unit = {}, onSignedIn: 
 
     /** Right after logging in: offer the server's backup, or send this phone's if there's none. */
     suspend fun afterLogin() {
-        // Couldn't reach the server: nothing is sent (it might hold an older camp); the 12-hourly backup asks again later.
+        // Couldn't reach the server: nothing is sent (it might hold an older camp); the regular backup asks again later.
         val saved = try { app.tend.data.Backup.fetch(context) } catch (_: app.tend.data.Backup.Unreachable) { onSignedIn(); return }
         // A phone with next to nothing on it yet (a new phone, a reinstall): the old camp comes back by itself.
         val fresh = app.tend.data.TendStore(context).daysTended <= 1 &&

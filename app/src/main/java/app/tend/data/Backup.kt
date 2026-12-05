@@ -98,10 +98,31 @@ object Backup {
         return ok
     }
 
-    /** At most once every 12 hours, quietly, when signed in. */
+    /**
+     * What progress is: the plants, the coins and what they bought. When it differs from the last
+     * backup's, [uploadIfChanged] sends one at once (the rest, settings and the like, go every few hours).
+     */
+    private fun progress(c: Context): Int {
+        val p = c.getSharedPreferences("tend", Context.MODE_PRIVATE)
+        val files = listOf("garden.csv", "coins.csv").joinToString("|") { File(c.filesDir, it).takeIf { f -> f.exists() }?.readText().orEmpty() }
+        return (files + p.getInt("coins", -1) + p.getStringSet("seeds", emptySet())!!.sorted() + p.all.filterKeys { it.startsWith("owned") || it.startsWith("worn") }.toSortedMap()).hashCode()
+    }
+
+    /**
+     * Sends a backup when the progress changed since the last one (a plant grew or wilted, coins came
+     * or went): a lost or reset phone then loses nothing. Quietly does nothing offline or signed out.
+     */
+    suspend fun uploadIfChanged(c: Context) {
+        if (Account.user(c) == null || !checked(c)) return
+        val now = progress(c)
+        if (accountPrefs(c).getInt("backup_progress", 0) == now && lastBackupAt(c) > 0) return
+        if (upload(c)) accountPrefs(c).edit().putInt("backup_progress", now).apply()
+    }
+
+    /** At most once every 6 hours, quietly, when signed in; progress goes at once ([uploadIfChanged]). */
     suspend fun uploadIfDue(c: Context) {
         if (Account.user(c) == null) return
-        if (System.currentTimeMillis() - lastBackupAt(c) < 12 * 3_600_000L) return
+        if (System.currentTimeMillis() - lastBackupAt(c) < 6 * 3_600_000L) { uploadIfChanged(c); return }
         if (!checked(c)) {
             // Not looked yet: a camp on the server waits for the user's choice (the account card offers it).
             val saved = try { fetch(c) } catch (_: Unreachable) { return }

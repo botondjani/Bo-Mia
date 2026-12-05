@@ -332,6 +332,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         app.tend.data.Stats.flush(this)
+        // Leaving tend: what changed (a plant, coins) is backed up now, not hours later.
+        if (store.onboarded) lifecycleScope.launch { app.tend.data.Backup.uploadIfChanged(this@MainActivity) }
     }
 
     @Composable
@@ -374,8 +376,9 @@ class MainActivity : ComponentActivity() {
             val twin = fresh.any { it.species.together && it.start == last.start - 1 }
             news = Triple(last, fresh.count { !it.species.together } - 1, store.togetherWith.takeIf { twin && it.isNotEmpty() })
             if (last.grown) app.tend.ui.Sounds.coins(this@MainActivity)
-            // Friends see the week's new count (the shared goal) and the garden straight away.
+            // Friends see the week's new count (the shared goal) and the garden straight away; the backup has it too.
             saveProfile()
+            lifecycleScope.launch { app.tend.data.Backup.uploadIfChanged(this@MainActivity) }
         }
         LaunchedEffect(refresh) { if (store.onboarded) sync() }
         LaunchedEffect(Unit) {

@@ -13,8 +13,8 @@ class GardenTest {
         assertEquals(Bloom.BUSH, Bloom.BUNCH.next)
     }
 
-    @Test fun `a grown plant gives a coin a minute, a wilted one nothing`() {
-        assertEquals(25, Garden.coinsFor(Plant(0, 25, Species.TULIP, true)))
+    @Test fun `a grown plant gives coins by its bloom, a wilted one nothing`() {
+        assertEquals(15, Garden.coinsFor(Plant(0, 25, Species.TULIP, true)))
         assertEquals(0, Garden.coinsFor(Plant(0, 25, Species.TULIP, false)))
         val s = Garden.summary(listOf(Plant(0, 25, Species.DAISY, true), Plant(0, 45, Species.POPPY, true), Plant(0, 30, Species.DAISY, false)))
         assertEquals(Garden.Summary(2, 1, 70), s)

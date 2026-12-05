@@ -36,7 +36,7 @@ object Streak {
 object WeeklyGoal {
     const val PER_PERSON = 5
     /** Coins each of you gets once the goal is reached (once a week). */
-    const val REWARD = 40
+    const val REWARD = 30
 
     /** "2026-W49": the ISO week, as the server keeps it. */
     fun key(date: LocalDate): String = "%d-W%02d".format(date.get(IsoFields.WEEK_BASED_YEAR), date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR))

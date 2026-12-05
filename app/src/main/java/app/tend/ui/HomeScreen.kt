@@ -168,7 +168,8 @@ fun HomeScreen(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
     val screenH = maxHeight
     FillLastColumn(
-        Space.m, minLast = 300.dp,
+        // Small enough that the page fits the screen with the week row too (only a small phone scrolls).
+        Space.m, minLast = 200.dp,
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m).heightIn(min = screenH - Space.xs - Space.m),
     ) {

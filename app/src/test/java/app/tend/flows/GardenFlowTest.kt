@@ -18,17 +18,17 @@ class GardenFlowTest {
     @Test fun growingGivesCoinsAndBuysSeeds() {
         val start = s.coins
         s.plant(Plant(System.currentTimeMillis(), 90, Species.DAISY, grown = true))
-        assertEquals(start + 90, s.coins) // 90 minutes: a bush
+        assertEquals(start + 55, s.coins) // 90 minutes: a bush
         s.plant(Plant(System.currentTimeMillis(), 30, Species.DAISY, grown = false))
-        assertEquals(start + 90, s.coins)
+        assertEquals(start + 55, s.coins)
         assertEquals(2, s.garden().size)
         // The daisy is everyone's; lavender is bought once, then it can be planted.
         // Three are everyone's; the cactus is bought once, then it can be planted.
         assertEquals(setOf(Species.DAISY, Species.LAVENDER, Species.POPPY), s.seeds)
-        assertFalse(s.buySeed(Species.CACTUS)) // 110 coins, it's 180
-        s.addCoins(100, "test")
+        assertFalse(s.buySeed(Species.CACTUS)) // 75 coins, it's 180
+        s.addCoins(110, "test")
         assertTrue(s.buySeed(Species.CACTUS))
-        assertEquals(start + 190 - Species.CACTUS.price, s.coins)
+        assertEquals(start + 165 - Species.CACTUS.price, s.coins)
         assertFalse(s.buySeed(Species.CACTUS))
         s.focusSpecies = Species.CACTUS
         assertEquals(Species.CACTUS, s.focusSpecies)
@@ -53,7 +53,7 @@ class GardenFlowTest {
         val g = s.garden()
         assertEquals(Species.TWINFLOWER, g[g.size - 2].species)
         assertEquals(g.last().start - 1, g[g.size - 2].start)
-        assertEquals(before + 50 + Garden.togetherBonus(g.last()), s.coins) // a bunch pays 50, together a quarter more
+        assertEquals(before + 30 + Garden.togetherBonus(g.last()), s.coins) // a bunch pays 30, together a quarter more
         // A twinflower is never sold or planted on its own, and counts no extra minutes.
         assertFalse(Species.TWINFLOWER in s.seeds)
         assertFalse(Species.TWINFLOWER.forSale(java.time.LocalDate.now()))

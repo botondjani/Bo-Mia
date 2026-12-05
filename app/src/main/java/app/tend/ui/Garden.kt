@@ -36,6 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
+import app.tend.core.line
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -593,36 +595,31 @@ fun ShopScreen(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SpeciesSheet(sp: Species, coins: Int, owned: Boolean, forSale: Boolean, onBuy: () -> Unit, onClose: () -> Unit) =
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, containerColor = Brand.Sage) { SpeciesDetail(sp, coins, owned, forSale, onBuy) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, containerColor = Brand.Sage, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) { SpeciesDetail(sp, coins, owned, forSale, onBuy) }
 
 /** The sheet's content: the bloom picked, its picture, the blooms to pick from, the coins, buying. */
 @Composable
 internal fun SpeciesDetail(sp: Species, coins: Int, owned: Boolean, forSale: Boolean, onBuy: () -> Unit) {
-        var stage by rememberSaveable { mutableStateOf(app.tend.core.Bloom.BUNCH) }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // As on the plant card: the minutes on a slider, and the plant as it would grow in them.
+        var minutes by rememberSaveable { mutableStateOf(45) }
+        val stage = app.tend.core.Bloom.of(minutes)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(sp.title, style = MaterialTheme.typography.headlineSmall)
-            Text(tr("The longer the phone is down, the finer it grows.", "Minél tovább van letéve a telefon, annál szebb lesz."), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            Text(sp.line, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center)
             androidx.compose.animation.Crossfade(stage, label = "stage") { b ->
-                Canvas(Modifier.fillMaxWidth(0.8f).aspectRatio(1f).clearAndSetSemantics { contentDescription = "${sp.title}, ${b.title.lowercase()}" }) { plantOnIsland(sp, b.size, size.width, size.height, 3) }
-            }
-            // The blooms, each with its length: tap one to see it.
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                app.tend.core.Bloom.entries.forEach { b ->
-                    val on = b == stage
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Brand.Moss else Brand.Card)
-                            .semantics { selected = on }.tappable(role = Role.Tab) { stage = b }.padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(lengthText(maxOf(b.from, app.tend.core.Tasks.TIMER_MIN)), style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else Brand.Moss, maxLines = 1)
-                        Text(b.title.lowercase(), style = MaterialTheme.typography.bodySmall, color = if (on) Brand.OnMoss else Brand.Muted, maxLines = 1)
-                    }
-                }
+                Canvas(Modifier.fillMaxWidth(0.62f).aspectRatio(1f).clearAndSetSemantics { contentDescription = "${sp.title}, ${b.title.lowercase()}" }) { plantOnIsland(sp, b.size, size.width, size.height, 3) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
-                Text(tr("+${stage.coins} coins when it grows", "+${stage.coins} érme, ha kinő"), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink)
+                Text(lengthText(minutes), style = MaterialTheme.typography.titleLarge, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Text(" · ${stage.title.lowercase()}", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
+                Spacer(Modifier.width(12.dp))
+                CoinIcon(14.dp); Spacer(Modifier.width(4.dp))
+                Text("+${stage.coins}", style = MaterialTheme.typography.titleSmall, color = Brand.Ink)
             }
+            MinutesSlider(minutes, { minutes = it })
             when {
                 owned -> Text(tr("It's yours: pick it when you plant.", "Megvan: ültetéskor választhatod."), style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
                 !forSale -> Text(sp.whenSold?.let { tr("Sold: $it", "Kapható: $it") } ?: tr("Not sold now", "Most nem kapható"), style = MaterialTheme.typography.bodyMedium)
@@ -701,30 +698,7 @@ fun PlantCard(
         }
     }
     // How long.
-    Column {
-        val range = app.tend.core.Tasks.TIMER_MIN.toFloat()..app.tend.core.Tasks.TIMER_MAX.toFloat()
-        androidx.compose.material3.Slider(
-            value = minutes.toFloat(),
-            onValueChange = { onMinutes(app.tend.core.Tasks.clampTimer(it.toInt())) },
-            valueRange = range,
-            steps = (app.tend.core.Tasks.TIMER_MAX - app.tend.core.Tasks.TIMER_MIN) / app.tend.core.Tasks.TIMER_STEP - 1,
-            modifier = Modifier.semantics { contentDescription = tr("How long", "Mennyi ideig") },
-            thumb = {
-                Box(Modifier.size(28.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(Color.White).padding(5.dp).clip(CircleShape).background(Brand.Moss))
-            },
-            track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(10.dp)) {
-                    val f = (state.value - range.start) / (range.endInclusive - range.start)
-                    drawRoundRect(Brand.Mint.copy(alpha = 0.28f), cornerRadius = CornerRadius(size.height / 2))
-                    drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Brand.Mint, Brand.Moss)), size = Size(size.width * f, size.height), cornerRadius = CornerRadius(size.height / 2))
-                }
-            },
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
-            Text(lengthText(app.tend.core.Tasks.TIMER_MIN), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            Text(lengthText(app.tend.core.Tasks.TIMER_MAX), style = MaterialTheme.typography.bodySmall)
-        }
-    }
+    MinutesSlider(minutes, onMinutes)
     // The seed, round, beside Start: the same height, Start takes the rest.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -755,6 +729,35 @@ fun PlantCard(
         SeedSheet(seeds, chosen, bloom, { onPick(it); choosing = false }, onMore?.let { more -> { choosing = false; more() } })
     }
 }
+
+
+/** How long the phone goes down: 15 minutes to two hours, by 5 minutes, with the ends said under it. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun MinutesSlider(minutes: Int, onMinutes: (Int) -> Unit) = Column {
+        val range = app.tend.core.Tasks.TIMER_MIN.toFloat()..app.tend.core.Tasks.TIMER_MAX.toFloat()
+        androidx.compose.material3.Slider(
+            value = minutes.toFloat(),
+            onValueChange = { onMinutes(app.tend.core.Tasks.clampTimer(it.toInt())) },
+            valueRange = range,
+            steps = (app.tend.core.Tasks.TIMER_MAX - app.tend.core.Tasks.TIMER_MIN) / app.tend.core.Tasks.TIMER_STEP - 1,
+            modifier = Modifier.semantics { contentDescription = tr("How long", "Mennyi ideig") },
+            thumb = {
+                Box(Modifier.size(28.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(Color.White).padding(5.dp).clip(CircleShape).background(Brand.Moss))
+            },
+            track = { state ->
+                Canvas(Modifier.fillMaxWidth().height(10.dp)) {
+                    val f = (state.value - range.start) / (range.endInclusive - range.start)
+                    drawRoundRect(Brand.Mint.copy(alpha = 0.28f), cornerRadius = CornerRadius(size.height / 2))
+                    drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Brand.Mint, Brand.Moss)), size = Size(size.width * f, size.height), cornerRadius = CornerRadius(size.height / 2))
+                }
+            },
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+            Text(lengthText(app.tend.core.Tasks.TIMER_MIN), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            Text(lengthText(app.tend.core.Tasks.TIMER_MAX), style = MaterialTheme.typography.bodySmall)
+        }
+    }
 
 /** The seeds to choose from, each as it would grow now; the ones still in the shop below, with their price. */
 @Composable

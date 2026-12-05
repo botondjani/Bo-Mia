@@ -425,6 +425,8 @@ class MonitorService : Service() {
         if (!store.onboarded) return
         runCatching { app.tend.health.TaskSync.sync(this) }
         app.tend.widget.Widgets.refresh(this)
+        // A plant that finished while tend was closed is backed up too.
+        runCatching { app.tend.data.Backup.uploadIfChanged(this) }
     }
 
     private fun endSession(now: Long, askWorthIt: Boolean) {

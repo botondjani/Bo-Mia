@@ -34,7 +34,7 @@ enum class SpecialTime(val title: String, private val from: MonthDay, private va
  * seed is sold only in its season, a special time's only then; once bought, it can be planted any time.
  */
 enum class Species(val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null, val together: Boolean = false) {
-    // Three to start with; then prices for a buy every few days of use (a 45-minute plant pays 50).
+    // Three to start with; then prices for a buy every few days of use (a 45-minute plant pays 30).
     DAISY(tr("Daisy", "Százszorszép"), 0),
     LAVENDER(tr("Lavender", "Levendula"), 0),
     POPPY(tr("Poppy", "Pipacs"), 0),
@@ -94,11 +94,11 @@ data class Plant(val start: Long, val minutes: Int, val species: Species, val gr
  */
 enum class Bloom(val from: Int, val title: String, val coins: Int) {
     // The coins grow faster than the minutes: two hours at once is worth more than four half hours.
-    SMALL(0, tr("Small", "Kicsi"), 10),
-    BUDDING(25, tr("Budding", "Bimbós"), 25),
-    BUNCH(45, tr("A bunch", "Csokor"), 50),
-    BUSH(75, tr("A bush", "Bokor"), 90),
-    SPLENDID(120, tr("Splendid", "Pompás"), 150),
+    SMALL(0, tr("Small", "Kicsi"), 5),
+    BUDDING(25, tr("Budding", "Bimbós"), 15),
+    BUNCH(45, tr("A bunch", "Csokor"), 30),
+    BUSH(75, tr("A bush", "Bokor"), 55),
+    SPLENDID(120, tr("Splendid", "Pompás"), 90),
     ;
 
     val size: Int get() = ordinal + 1
