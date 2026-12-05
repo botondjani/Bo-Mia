@@ -421,7 +421,32 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
     androidx.compose.runtime.LaunchedEffect(half) { if (half && said == null && progress < 0.55f) said = tr("Halfway there!", "Félúton vagyunk!") }
     val nearEnd = secondsLeft in 1..120
     androidx.compose.runtime.LaunchedEffect(nearEnd) { if (nearEnd) { said = tr("Almost done. Hold on!", "Mindjárt kész, tarts ki!"); jump() } }
-    androidx.compose.runtime.LaunchedEffect(said, tap) { if (said != null) { kotlinx.coroutines.delay(4500); said = null } }
+    // A line stays just long enough to read; a new tap replaces it at once.
+    androidx.compose.runtime.LaunchedEffect(said, tap) { if (said != null) { kotlinx.coroutines.delay(2600); said = null } }
+    // Now and then, on his own, Bo goes over to the plant: waters it, or leans in to smell it (and sometimes
+    // says so), then back to his place. Not while he's dozing, nor in the middle of something else.
+    val lean = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val dozingNow by androidx.compose.runtime.rememberUpdatedState(dozing)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        var k = 0
+        while (true) {
+            kotlinx.coroutines.delay(30_000L + (k * 7_919L) % 25_000L)
+            if (dozingNow || watering || walk.value != 0f) continue
+            walk.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            if (k % 2 == 0) {
+                watering = true; shake(plantWiggle)
+                kotlinx.coroutines.delay(2200)
+                watering = false
+            } else {
+                lean.animateTo(1f, tween(400))
+                if (said == null && k % 4 == 1) said = listOf(tr("Mmm, it smells nice.", "Hmm, de jó illata van."), tr("Growing nicely.", "Szépen nő."), tr("A little taller already.", "Már egy kicsit magasabb."))[(k / 2) % 3]
+                kotlinx.coroutines.delay(1500)
+                lean.animateTo(0f, tween(400))
+            }
+            walk.animateTo(0f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            k++
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky.top, sky.bottom)))) {
         // The air: drifting motes by day, twinkling stars by night.
@@ -493,7 +518,7 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                         // The can, held out toward the plant, water falling.
                         if (watering) WateringCan(bo * 0.8f, -1f, drip, Modifier.align(Alignment.TopStart).offset(x = -bo * 0.62f, y = bo * 0.02f))
                         Box(
-                            Modifier.graphicsLayer { translationY = -14f * density * hop.value; rotationZ = 14f * wiggle.value }
+                            Modifier.graphicsLayer { translationY = -14f * density * hop.value; rotationZ = 14f * wiggle.value - 12f * lean.value }
                                 .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { pokeBo() },
                         ) { CharacterView(avatar, if (dozing) app.tend.core.Mood.SLEEPY else app.tend.core.Mood.HAPPY, bo) }
                         // A heart rising from him, fading.
@@ -505,7 +530,7 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                     androidx.compose.animation.AnimatedVisibility(
                         said != null, Modifier.align(Alignment.Center).offset(x = d * 0.12f, y = -d * 0.12f),
                         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
-                        exit = androidx.compose.animation.fadeOut(),
+                        exit = androidx.compose.animation.fadeOut(tween(150)),
                     ) {
                         Text(
                             said.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
