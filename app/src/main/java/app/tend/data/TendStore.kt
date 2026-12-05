@@ -424,14 +424,15 @@ class TendStore(private val context: Context) {
         return true
     }
 
-    /** Decorations bought for the garden. */
-    val decor: Set<app.tend.core.Decor> get() = enumSet("decor")
-
-    fun buyDecor(d: app.tend.core.Decor, today: LocalDate = LocalDate.now()): Boolean {
-        if (d in decor || !pay(d.price, d.forSale(today), "decor")) return false
-        edit { putStringSet("decor", decor.map { it.name }.toSet() + d.name) }
-        Stats.log(context, "decor_bought", mapOf("which" to d.name.lowercase()))
-        return true
+    /**
+     * Garden decorations are no longer sold or shown (the island stays calm): once, whatever was bought
+     * comes back as coins, and the list is cleared.
+     */
+    fun refundDecor() {
+        val had = enumSet<app.tend.core.Decor>("decor")
+        if (had.isEmpty()) return
+        addCoins(had.sumOf { it.price }, "decor_refund")
+        edit { remove("decor") }
     }
 
     /** What Bo wears today: the season's, or a special time's ([app.tend.core.Outfit.of]). */

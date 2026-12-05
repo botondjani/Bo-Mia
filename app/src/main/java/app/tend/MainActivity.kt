@@ -116,13 +116,14 @@ class MainActivity : ComponentActivity() {
         app.tend.reminder.MorningNote.schedule(this)
         app.tend.reminder.DayClock.schedule(this)
         store.moveSettings() // once: the old switches become the new settings
+        store.refundDecor() // once: garden decorations are gone; what they cost comes back as coins
         // Not again when Android brings the screen back, or reopens it from recents with the intent it once had.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIntent(intent)
         setContent {
             TendTheme {
-                // What the companion wears and what stands in the garden, everywhere they're drawn.
+                // What the companion wears, everywhere he's drawn.
                 @Suppress("UNUSED_VARIABLE") val changed = refresh
-                androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides store.wornAccessories, app.tend.ui.LocalDecor provides store.decor) {
+                androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides store.wornAccessories) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) { catalog?.let { Content(it) } }
                 }
             }
@@ -590,9 +591,10 @@ class MainActivity : ComponentActivity() {
 
             p == "FRIENDS" -> app.tend.ui.FriendsScreen(
                 { screen = Screen.SETTINGS }, { saveProfile(); refresh++ }, openInvite.also { if (it) openInvite = false },
+                coins = store.coins, onShop = { shopBack = Screen.FRIENDS; screen = Screen.SHOP },
                 // Planting with a friend: the quick picker, their name on it (unless one is already growing).
                 onPlantWith = { name -> if (store.focusStartedAt == 0L) { plantWith = name; quickPlant = true } },
-            ) { screen = Screen.HOME }
+            )
 
             p == "PERMISSIONS" -> PermissionsScreen(store.avatar, permissionActions()) {
                 MonitorService.start(this)
@@ -609,15 +611,15 @@ class MainActivity : ComponentActivity() {
             p == "GARDEN" || p == "INSIGHTS" -> app.tend.ui.OverviewScreen(
                 store.avatar, remember(refresh) { store.garden() }, store.coins, screenDays, remember(refresh) { appDays() },
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
-            ) { screen = Screen.HOME }
+            ) { screen = Screen.SETTINGS }
 
             p == "SHOP" -> {
                 val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
                 app.tend.ui.ShopScreen(
-                    store.avatar, store.coins, store.seeds, store.decor,
+                    store.avatar, store.coins, store.seeds,
                     // A new seed is the one planted next.
-                    onBuySeed = { bought(store.buySeed(it)).also { ok -> if (ok) store.focusSpecies = it } }, onBuyDecor = { bought(store.buyDecor(it)) },
-                ) { screen = shopBack }
+                    onBuySeed = { bought(store.buySeed(it)).also { ok -> if (ok) store.focusSpecies = it } },
+                ) { screen = Screen.SETTINGS }
             }
 
             else -> HomeScreen(

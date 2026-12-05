@@ -47,13 +47,15 @@ class GardenFlowTest {
         assertEquals(25, p.minutes)
     }
 
-    @Test fun decorationsAndOutfits() {
-        s.addCoins(1000, "test")
+    @Test fun decorationsRefundedAndOutfits() {
+        // Decorations are gone from the garden: once, whatever was bought comes back as coins.
+        val before = s.coins
+        ctx.getSharedPreferences("tend", android.content.Context.MODE_PRIVATE).edit().putStringSet("decor", setOf(Decor.FENCE.name, Decor.ADVENT_TREE.name)).commit()
+        s.refundDecor()
+        assertEquals(before + Decor.FENCE.price + Decor.ADVENT_TREE.price, s.coins)
+        s.refundDecor()
+        assertEquals(before + Decor.FENCE.price + Decor.ADVENT_TREE.price, s.coins)
         val today = java.time.LocalDate.of(2026, 12, 4) // Advent, winter
-        assertTrue(s.buyDecor(Decor.FENCE, today))
-        assertTrue(s.buyDecor(Decor.ADVENT_TREE, today))
-        assertFalse(s.buyDecor(Decor.JACK_O_LANTERN, today)) // only at Halloween
-        assertEquals(setOf(Decor.FENCE, Decor.ADVENT_TREE), s.decor)
         // Bo dresses for the time of year by himself: Advent's hat now, the scarf in autumn, the crown in spring.
         assertEquals(Outfit.SANTA_HAT, Outfit.of(today))
         assertEquals(Outfit.SCARF, Outfit.of(java.time.LocalDate.of(2026, 10, 10)))

@@ -180,8 +180,15 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m).heightIn(min = screenH - Space.xs - Space.m),
     ) {
-        TodayHeader(day.date, remaining to cfg.freeMinutes.coerceAtLeast(1), { explain = true }) {
-            IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onOpenSettings)
+        // The same header as every page; here the small line also says today's minutes (a tap: how they work).
+        PageHeader(greeting(), coins, onOpenShop, onOpenSettings) {
+            Row(Modifier.tappable(label = tr("How the minutes work", "Hogyan működnek a percek")) { explain = true }, verticalAlignment = Alignment.CenterVertically) {
+                Text(day.date.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · ", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Text(
+                    if (remaining > 0) tr("$remaining min left", "$remaining perc maradt") else tr("no minutes left", "elfogyott a keret"),
+                    style = MaterialTheme.typography.labelLarge, color = if (remaining > 0) Brand.Moss else Brand.Coral, maxLines = 1,
+                )
+            }
         }
 
         // Bo speaks up only when it matters: minutes running low or gone, or back after a while.
@@ -307,21 +314,6 @@ fun HomeScreen(
 }
 
 /** The header: the date, a greeting, today's minutes (left, of the day's), and one round button: [button]. */
-@Composable
-internal fun TodayHeader(date: java.time.LocalDate, minutes: Pair<Int, Int>?, onMinutes: () -> Unit, button: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(date.format(DateTimeFormatter.ofPattern(tr("EEEE, MMMM d", "MMMM d., EEEE"), app.tend.core.Lang.locale)), style = MaterialTheme.typography.bodyMedium)
-            Text(greeting(), style = MaterialTheme.typography.headlineMedium)
-        }
-        // Today's minutes, next to the greeting: what's left, a small bar, what's still to earn.
-        minutes?.let { (left, available) ->
-            MinutesSummary(left, available, Modifier.padding(end = 12.dp), onMinutes)
-        }
-        button()
-    }
-}
-
 private fun greeting(): String = when (java.time.LocalTime.now().hour) {
     in 5..11 -> tr("Good morning", "Jó reggelt")
     in 12..17 -> tr("Good afternoon", "Szép napot")
@@ -612,25 +604,6 @@ internal fun FaceDownPhone(modifier: Modifier = Modifier) {
         }
     }
 }
-
-/** Today's minutes in a header: what's left, and a small bar of it. */
-@Composable
-fun MinutesSummary(remaining: Int, available: Int, modifier: Modifier = Modifier, onClick: () -> Unit = {}) =
-    // A little wider in Hungarian: "perc maradt" is longer than "min left".
-    Column(
-        modifier.widthIn(min = if (app.tend.core.Lang.hu) 118.dp else 96.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max).heightIn(min = 48.dp).tappable(label = tr("How the minutes work", "Hogyan működnek a percek"), onClick = onClick),
-        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center,
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(if (remaining > 0) "$remaining" else "0", style = MaterialTheme.typography.headlineMedium, color = if (remaining > 0) Brand.Moss else Brand.Coral)
-            Spacer(Modifier.width(4.dp))
-            Text(tr("min left", "perc maradt"), style = MaterialTheme.typography.bodySmall, color = Brand.Ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 4.dp))
-        }
-        val left by animateFloatAsState((remaining.toFloat() / available.coerceAtLeast(1)).coerceIn(0f, 1f), tween(700), label = "left")
-        Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Brand.Card)) {
-            Box(Modifier.fillMaxWidth(left).height(5.dp).clip(RoundedCornerShape(50)).background(if (remaining > 0) Brand.Mint else Brand.Coral))
-        }
-    }
 
 /** What the weekend's extra hour is, before taking it. */
 @Composable

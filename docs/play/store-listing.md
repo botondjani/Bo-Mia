@@ -48,10 +48,9 @@ PUT THE PHONE DOWN, GROW A GARDEN
 • Your garden fills up day by day: today, this week, this month, all of it
 
 SHOP, SEASONS, SPECIAL TIMES
-• Seeds: daisy, lavender, poppy, cactus, strawberry, and one for each season: tulip, sunflower, aster, snowdrop
-• Things for the garden: a fence, a bench, a lantern, a birdhouse, a gnome, a scarecrow
+• Seeds: daisy, lavender, poppy, cornflower, bellflower, cactus, strawberry, rose, peony, and one for each season: tulip, sunflower, aster, snowdrop
 • Bo dresses for the season: a flower crown in spring, a bobble hat in winter, a Santa hat at Advent
-• Special times: at Advent a Christmas rose, a little fir with lights and a Santa hat; on pumpkin night a pumpkin and a witch's hat; at Midsummer fireflies
+• Special times: at Advent a Christmas rose and a Santa hat; on pumpkin night a pumpkin and a witch's hat; at Midsummer St John's wort and fireflies
 • The garden changes with the season: snow in winter, leaves in autumn, a meadow in spring
 
 APP LIMITS THAT MAKE SENSE
@@ -90,7 +89,7 @@ No ads, no tracking, no account needed. Log in only for a backup or friends. You
 | Personal info → Name | Yes | Yes (only with an account) | Account management, App functionality | From Google, or the e-mail's first part |
 | Personal info → Email address | Yes | Yes (only with an account) | Account management | Log-in |
 | App activity → App interactions | Yes | Yes | Analytics (opt-in stats), App functionality (backup) | Stats: anonymous counts; backup: minutes per day, pauses, coins, the garden |
-| App activity → Other user-generated content | Yes | Yes (only with an account) | App functionality | The garden, settings and "Worth it?" answers in the backup; friends see the garden's latest plants and decorations |
+| App activity → Other user-generated content | Yes | Yes (only with an account) | App functionality | The garden, settings and "Worth it?" answers in the backup; friends see the garden's latest plants |
 | App info and performance → Other | Yes | Yes | Analytics | App and Android version with the opt-in stats |
 
 - Not collected: location, health and fitness, the list of installed or used apps (the backup leaves out which apps are paused and their minutes; the stats never name an app), messages, contacts, photos, financial info.

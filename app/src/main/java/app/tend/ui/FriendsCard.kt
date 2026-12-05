@@ -214,7 +214,7 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val shared = remember(f.garden) { app.tend.core.GardenShare.decode(f.garden) }
-    Box(Modifier.width(110.dp)) { GardenBed(finest(shared.plants, 12), decor = shared.decor) }
+    Box(Modifier.width(110.dp)) { GardenBed(finest(shared.plants, 12)) }
     Spacer(Modifier.width(10.dp))
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -256,15 +256,14 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
 
 /** The friends page: what to do first at the top, what you can do together, then your friends. */
 @Composable
-fun FriendsScreen(onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite: Boolean, onPlantWith: (String) -> Unit = {}, onBack: () -> Unit) = Column(
-    Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.s, bottom = Space.xl),
+fun FriendsScreen(
+    onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite: Boolean, coins: Int, onShop: () -> Unit,
+    onPlantWith: (String) -> Unit = {},
+) = Column(
+    Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m),
     verticalArrangement = Arrangement.spacedBy(Space.m),
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
-        Spacer(Modifier.width(Space.m))
-        Text(tr("Friends", "Barátok"), style = MaterialTheme.typography.headlineMedium)
-    }
+    PageHeader(tr("Friends", "Barátok"), coins, onShop, onOpenSettings)
     FriendsCard(onOpenSettings, onChanged, openInvite, onPlantWith)
 }
 
@@ -304,7 +303,7 @@ private fun FriendGarden(f: Friends.Friend, onPlant: () -> Unit, onClose: () -> 
                 )
             }
         }
-        GardenBed(shared.plants, minRows = 2, decor = shared.decor)
+        GardenBed(shared.plants)
         val planting = (f.focusUntil ?: 0) > System.currentTimeMillis()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SecondaryButton(tr("Close", "Bezárás"), onClose, modifier = Modifier.weight(1f))

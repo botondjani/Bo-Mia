@@ -15,7 +15,7 @@ enum class Season(val title: String) {
 /** A few times in the year the garden celebrates, each with a seed sold only then (and kept once bought). */
 enum class SpecialTime(val title: String, private val from: MonthDay, private val to: MonthDay, val line: String) {
     HALLOWEEN(tr("Pumpkin night", "Töklámpás-este"), MonthDay.of(10, 25), MonthDay.of(11, 1), tr("Carved pumpkins glow in the garden.", "Faragott tökök világítanak a kertben.")),
-    ADVENT(tr("Advent", "Advent"), MonthDay.of(12, 1), MonthDay.of(12, 26), tr("Little lights over the garden until Christmas.", "Kis fények a kert fölött karácsonyig.")),
+    ADVENT(tr("Advent", "Advent"), MonthDay.of(12, 1), MonthDay.of(12, 26), tr("The Christmas rose blooms, and Bo wears his Santa hat until Christmas.", "Nyílik a karácsonyi rózsa, Bo pedig karácsonyig mikulássapkát hord.")),
     MIDSUMMER(tr("Midsummer", "Szent Iván-éj"), MonthDay.of(6, 19), MonthDay.of(6, 24), tr("The longest days: fireflies at dusk.", "A leghosszabb napok: szentjánosbogarak alkonyatkor.")),
     ;
 
@@ -47,6 +47,11 @@ enum class Species(val title: String, val price: Int, val season: Season? = null
     PUMPKIN(tr("Pumpkin", "Tök"), 380, special = SpecialTime.HALLOWEEN),
     HELLEBORE(tr("Christmas rose", "Karácsonyi rózsa"), 380, special = SpecialTime.ADVENT),
     ST_JOHNS_WORT(tr("St John's wort", "Orbáncfű"), 380, special = SpecialTime.MIDSUMMER),
+    // Sold all year: something to save up for once the first ones are bought.
+    CORNFLOWER(tr("Cornflower", "Búzavirág"), 200),
+    BLUEBELL(tr("Bellflower", "Harangvirág"), 240),
+    ROSE(tr("Rose", "Rózsa"), 320),
+    PEONY(tr("Peony", "Bazsarózsa"), 420),
     ;
 
     /** Can be bought on [date]: always, in its season, or during its special time. */

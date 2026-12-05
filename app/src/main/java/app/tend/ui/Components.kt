@@ -271,3 +271,34 @@ fun FillLastColumn(spacing: Dp, minLast: Dp, modifier: Modifier = Modifier, cont
             last?.place(0, y)
         }
     }
+
+/**
+ * Every main page's header, the same size and in the same place everywhere: a small line on top (the
+ * date, and on home today's minutes), the page's title under it; on the right the coins (a tap opens
+ * the shop) and the settings.
+ */
+@Composable
+fun PageHeader(
+    title: String,
+    coins: Int,
+    onCoins: (() -> Unit)?,
+    onSettings: () -> Unit,
+    overline: @Composable () -> Unit = { Text(dateLine(), style = MaterialTheme.typography.bodyMedium, maxLines = 1) },
+) = Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+        overline()
+        Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+    CoinPill(
+        coins,
+        Modifier.height(40.dp).then(
+            if (onCoins != null) Modifier.clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása"), onClick = onCoins) else Modifier,
+        ),
+    )
+    Spacer(Modifier.width(8.dp))
+    IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings)
+}
+
+/** Today, as the headers say it: "Saturday, December 5" / "december 5., szombat". */
+fun dateLine(date: java.time.LocalDate = java.time.LocalDate.now()): String =
+    date.format(java.time.format.DateTimeFormatter.ofPattern(tr("EEEE, MMMM d", "MMMM d., EEEE"), app.tend.core.Lang.locale))

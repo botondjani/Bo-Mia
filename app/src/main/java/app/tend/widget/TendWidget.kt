@@ -88,7 +88,6 @@ object Widgets {
         val text = if (night) NIGHT_TEXT else DAY_TEXT
         val muted = if (night) NIGHT_MUTED else DAY_MUTED
         val bg = if (night) R.drawable.widget_bg_night else R.drawable.widget_bg
-        val decor = store.decor.sortedBy { it.ordinal }
 
         if (wide.isNotEmpty()) manager.updateAppWidget(wide, RemoteViews(context.packageName, R.layout.widget).apply {
             setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (growing != null) app.tend.core.Mood.HAPPY else mood, 160, store.wornAccessories))
@@ -108,7 +107,7 @@ object Widgets {
             setTextColor(R.id.start_text, text)
         })
         if (garden.isNotEmpty()) manager.updateAppWidget(garden, RemoteViews(context.packageName, R.layout.widget_garden).apply {
-            setImageViewBitmap(R.id.island, app.tend.ui.gardenBitmap(context, plants, decor, today, 520))
+            setImageViewBitmap(R.id.island, app.tend.ui.gardenBitmap(context, plants, today, 520))
             setTextViewText(R.id.title, todayLine)
             setTextViewText(
                 R.id.sub,

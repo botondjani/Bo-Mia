@@ -76,12 +76,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** A decoration on its own, for the shop. */
-@Composable
-fun DecorIcon(d: app.tend.core.Decor, size: androidx.compose.ui.unit.Dp) = Canvas(Modifier.size(size).clip(CircleShape).background(Brand.Leaf)) {
-    drawDecor(d, this.size.width / 2, this.size.height * 0.84f, this.size.width * 1.12f)
-}
-
 /** A seed's look on its own (in the shop and the picker): grown, of a good size, on a little mound. */
 @Composable
 fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size).clip(CircleShape).background(Brand.Leaf)) {
@@ -102,9 +96,6 @@ private fun turfOf(s: Season) = when (s) {
     Season.AUTUMN -> Turf(Color(0xFFD9CF7E), Color(0xFFB9A855), Color(0xFF8E7A36))
     Season.WINTER -> Turf(Color(0xFFFFFFFF), Color(0xFFDCE8F0), Color(0xFFB4C8D6))
 }
-
-/** The garden's decorations, so every garden picture shows them without passing them through. */
-val LocalDecor = androidx.compose.runtime.compositionLocalOf<Set<app.tend.core.Decor>> { emptySet() }
 
 /** Where things stand on the island, as fractions of its width: x, y, and how big (a plant's unit). */
 private class Spot(val x: Float, val y: Float, val unit: Float)
@@ -127,19 +118,19 @@ private fun tallness(p: Plant): Float = if (!p.grown) 0.6f + p.size * 0.1f else 
 
 /** How much ground it needs around it, as a share of the plant unit: a clump spreads as it grows. */
 private fun footprint(p: Plant): Float = if (!p.grown) 0.3f else (0.26f + 0.07f * p.size) * when (p.species) {
-    Species.PUMPKIN -> 1.3f
+    Species.PUMPKIN, Species.PEONY -> 1.3f
     Species.SUNFLOWER, Species.SNOWDROP -> 0.8f
     else -> 1f
 }
 
 /**
- * Where each plant stands (in the same order as [plants]), and the decorations along the front rim.
+ * Where each plant stands (in the same order as [plants]).
  * A loose hex grid over the top (seen from above, the top is a circle), the points nearest the middle,
  * centred. The tallest take the spots at the back with the most room, so they hide nothing; the low
  * ones come forward. Then each is eased apart from its neighbours by how much room it needs, so a big
  * clump gets an emptier patch. Every step is fixed by the plants, so the island looks the same each time.
  */
-private fun spots(plants: List<Plant>, decor: Int): Pair<List<Spot>, List<Spot>> {
+private fun spots(plants: List<Plant>): List<Spot> {
     val n = plants.size.coerceAtLeast(1)
     val r = 0.82f
     fun grid(d: Float) = buildList {
@@ -195,15 +186,11 @@ private fun spots(plants: List<Plant>, decor: Int): Pair<List<Spot>, List<Spot>>
         // Further back, a touch smaller.
         Spot(ISLAND_CX + u * ISLAND_RX, y, unit * (0.88f + 0.12f * ((y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY))))
     }
-    val dd = (0 until decor).map { i ->
-        val a = (PI / 2).toFloat() + (i - (decor - 1) / 2f) * 0.42f
-        Spot(ISLAND_CX + cos(a) * ISLAND_RX * 0.86f, ISLAND_CY + sin(a) * ISLAND_RY * 0.86f, 0.17f)
-    }
-    return p to dd
+    return p
 }
 
 /** Where the shown plants stand, as fractions of the island's width (x, y of the foot): for Bo to walk to. */
-internal fun islandSpots(plants: List<Plant>): List<Offset> = spots(finest(plants), 0).first.map { Offset(it.x, it.y) }
+internal fun islandSpots(plants: List<Plant>): List<Offset> = spots(finest(plants)).map { Offset(it.x, it.y) }
 
 /** The island's middle, its half-width and half-depth of the top, as fractions of the width. */
 internal val IslandTop = floatArrayOf(ISLAND_CX, ISLAND_CY, ISLAND_RX, ISLAND_RY)
@@ -221,17 +208,16 @@ private inline fun DrawScope.hazed(f: Float, tint: Color, block: DrawScope.() ->
 
 /**
  * The garden: a small round island seen from above at an angle, its grass top lit from the upper left,
- * its sides layered soil and stones tapering below; [plants] spread over it in a spiral, the decorations
- * on the front rim, the season on the grass and in the air. More plants, each a little smaller: the
- * island stays the same. A tap on a plant calls [onTap]. ([minRows] is kept for callers; the island
- * no longer has rows.)
+ * its sides layered soil and stones tapering below; [plants] placed by size (tall ones at the back), the
+ * season on the grass and in the air. More plants, each a little smaller: the island stays the same. A
+ * tap on a plant calls [onTap].
  */
 @Composable
-fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDate = LocalDate.now(), @Suppress("UNUSED_PARAMETER") minRows: Int = 2, decor: Collection<app.tend.core.Decor> = LocalDecor.current, onTap: ((Plant) -> Unit)? = null) {
+fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDate = LocalDate.now(), onTap: ((Plant) -> Unit)? = null) {
     // An island holds [ISLAND_MAX] plants well; beyond that, the finest of them, and "+N" for the rest.
     val shown = remember(plants) { finest(plants) }
     Box(modifier) {
-        IslandBed(shown, Modifier, date, decor, onTap)
+        IslandBed(shown, Modifier, date, onTap)
         if (plants.size > shown.size) Text(
             "+${plants.size - shown.size}", style = MaterialTheme.typography.labelMedium, color = Brand.Moss,
             modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Brand.Card).padding(horizontal = 10.dp, vertical = 4.dp)
@@ -248,11 +234,10 @@ fun finest(plants: List<Plant>, max: Int = ISLAND_MAX): List<Plant> =
     if (plants.size <= max) plants else plants.sortedWith(compareByDescending<Plant> { it.grown }.thenByDescending { it.minutes }).take(max).sortedBy { it.start }
 
 @Composable
-private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, decor: Collection<app.tend.core.Decor>, onTap: ((Plant) -> Unit)?) {
+private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, onTap: ((Plant) -> Unit)?) {
     val season = Season.of(date)
     val special = SpecialTime.on(date)
-    val shownDecor = decor.sortedBy { it.ordinal }
-    val (pSpots, dSpots) = remember(plants, shownDecor.size) { spots(plants, shownDecor.size) }
+    val pSpots = remember(plants) { spots(plants) }
     Canvas(
         modifier.fillMaxWidth().aspectRatio(1f / ISLAND_HEIGHT)
             .then(if (onTap != null) Modifier.pointerInput(plants) {
@@ -264,14 +249,14 @@ private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, 
                         ?.let { (i, _) -> plants.getOrNull(i)?.let(onTap) }
                 }
             } else Modifier)
-            .semantics { contentDescription = gardenDescription(plants, decor, season, special) },
+            .semantics { contentDescription = gardenDescription(plants, season, special) },
     ) {
-        drawGarden(plants, shownDecor, date)
+        drawGarden(plants, date)
     }
 }
 
 /** The garden island itself, on any canvas (the app's screens and the home-screen widgets). */
-internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend.core.Decor>, date: LocalDate) {
+internal fun DrawScope.drawGarden(plants: List<Plant>, date: LocalDate) {
     val season = Season.of(date)
     val special = SpecialTime.on(date)
     val w = size.width
@@ -385,9 +370,7 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     drawArc(Color.White.copy(alpha = if (season == Season.WINTER) 0.6f else 0.28f), 15f, 150f, false, top.topLeft, top.size, style = Stroke(w * 0.0035f))
     // What stands on it, back to front; the ones at the back a little hazed.
     val haze = if (season == Season.WINTER) Color(0xFFEFF5FA) else Color(0xFFEEF4E6)
-    val (pSpots, dSpots) = spots(plants, shownDecor.size)
-    val things = plants.mapIndexedNotNull { i, p -> pSpots.getOrNull(i)?.let { it to (p as Any) } } +
-        shownDecor.mapIndexedNotNull { i, d -> dSpots.getOrNull(i)?.let { it to (d as Any) } }
+    val things = plants.zip(spots(plants)).map { (p, s) -> s to p }
     if (plants.isEmpty()) {
         // Nothing yet: a little wooden sign in the middle, a sprout painted on it.
         drawSign(cx, cy + ry * 0.15f, w)
@@ -395,11 +378,8 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     // One butterfly to an island is enough: only the first splendid one has its butterfly and sparkles.
     val flourishing = plants.firstOrNull { it.grown && it.size >= 5 }
     for ((s, thing) in things.sortedBy { it.first.y }) {
-        when (thing) {
-            is Plant -> hazed(0.16f * (1f - (s.y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY)).coerceIn(0f, 1f), haze) {
-                drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing), flourish = thing === flourishing)
-            }
-            is app.tend.core.Decor -> drawDecor(thing, s.x * w, s.y * w, s.unit * w * 1.3f)
+        hazed(0.16f * (1f - (s.y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY)).coerceIn(0f, 1f), haze) {
+            drawPlant(thing.species, thing.size, thing.grown, s.x * w, s.y * w, s.unit * w, seed = (thing.start % 100_000).toInt() + plants.indexOf(thing), flourish = thing === flourishing)
         }
     }
     // The air: snow, fireflies, a dusk tint at pumpkin night.
@@ -418,13 +398,12 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
 
 private fun Color.darker() = androidx.compose.ui.graphics.lerp(this, Color.Black, 0.18f)
 
-/** The garden in words, for screen readers: "Winter garden, Advent. 2 plants · 1 h 10 min · 1 wilted. Daisy 2. Decorations: fence." */
-private fun gardenDescription(plants: List<Plant>, decor: Collection<app.tend.core.Decor>, season: Season, special: SpecialTime?): String {
+/** The garden in words, for screen readers: "Winter garden, Advent. 2 plants · 1 h 10 min · 1 wilted. Daisy 2." */
+private fun gardenDescription(plants: List<Plant>, season: Season, special: SpecialTime?): String {
     val head = tr("${season.title} garden", "Kert, ${season.title.lowercase()}") + (special?.let { ", ${it.title}" } ?: "") + ". "
     val body = if (plants.isEmpty()) tr("Nothing planted yet.", "Még nincs ültetve semmi.") else gardenLine(plants) + ". " +
         plants.groupBy { it.species }.entries.joinToString(", ") { (sp, l) -> "${sp.title} ${l.size}" } + "."
-    val things = if (decor.isEmpty()) "" else tr(" Decorations: ", " Díszek: ") + decor.sortedBy { it.ordinal }.joinToString(", ") { it.title.lowercase() } + "."
-    return head + body + things
+    return head + body
 }
 
 /** A few words for a stretch of the garden: "4 plants · 95 min · 1 wilted". */
@@ -524,55 +503,51 @@ private fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Unit
 @Composable
 fun ShopScreen(
     avatar: app.tend.core.Avatar, coins: Int,
-    seeds: Set<Species>, decor: Set<app.tend.core.Decor>,
-    onBuySeed: (Species) -> Boolean, onBuyDecor: (app.tend.core.Decor) -> Boolean,
-    onBack: () -> Unit,
+    seeds: Set<Species>,
+    onBuySeed: (Species) -> Boolean,
+    onSettings: () -> Unit,
 ) {
     val today = LocalDate.now()
-    var tab by rememberSaveable { mutableStateOf(if (SpecialTime.on(today) != null) 2 else 0) }
+    // Seeds first, always; what's only now has its own tab, marked.
+    var tab by rememberSaveable { mutableStateOf(0) }
     var note by remember { mutableStateOf<String?>(null) }
     // A seed opened: how it grows, bloom by bloom.
     var detail by remember { mutableStateOf<Species?>(null) }
     fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)
-    // Any mix of seeds and decorations, as tiles in one grid.
-    @Composable fun Tile(item: Any, m: Modifier) = when (item) {
-        is Species -> ShopTile(item.title, item.whenSold, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 52.dp) }
-        is app.tend.core.Decor -> ShopTile(item.title, item.whenSold, item.price, coins, item in decor, item.forSale(today), m, ownedLabel = tr("In the garden", "Kertben"), onBuy = { buy(item.price, onBuyDecor(item)) }) { DecorIcon(item, 52.dp) }
-        else -> Unit
+    @Composable fun Items(list: List<Species>) = TileGrid(list) { item, m ->
+        ShopTile(item.title, item.whenSold, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 52.dp) }
     }
-    @Composable fun Items(list: List<Any>) = TileGrid(list) { item, m -> Tile(item, m) }
-    @Composable fun Seeds(list: List<Species>) = Items(list)
-    @Composable fun Decors(list: List<app.tend.core.Decor>) = Items(list)
     // Not owned and on sale now first; then the rest of the year's; owned last.
     fun <T> sorted(list: List<T>, owned: (T) -> Boolean, sale: (T) -> Boolean) = list.sortedBy { if (owned(it)) 2 else if (sale(it)) 0 else 1 }
     Column(
-        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m),
         verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
-            Spacer(Modifier.width(12.dp))
-            Text(tr("Shop", "Bolt"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            CoinPill(coins)
-        }
+        PageHeader(tr("Shop", "Bolt"), coins, null, onSettings)
         Text(tr("The longer a plant grows, the more coins. What you buy stays yours.", "Minél tovább nő egy növény, annál több érme. Amit veszel, megmarad."), style = MaterialTheme.typography.bodySmall)
+        // Seeds, and what's only now: that one marked, a little gold, with a dot while a special time is on.
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(tr("Seeds", "Magok"), tr("Garden", "Kert"), tr("Special", "Különleges")).forEachIndexed { i, label ->
-                Text(
-                    label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
-                    color = if (tab == i) Brand.OnMoss else Brand.Moss,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Brand.Moss else Color.Transparent)
-                        .semantics { selected = tab == i }.tappable(role = Role.Tab) { tab = i; note = null }.heightIn(min = 48.dp).wrapContentHeight(),
-                )
+            listOf(tr("Seeds", "Magok"), tr("Special", "Különleges")).forEachIndexed { i, label ->
+                val on = tab == i
+                val gold = i == 1
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (on) Brand.Moss else if (gold) Color(0xFFF2B51E).copy(alpha = 0.16f) else Color.Transparent)
+                        .semantics { selected = on }.tappable(role = Role.Tab) { tab = i; note = null }.heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (gold) { Text("✦", style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else Color(0xFFC98A0E)); Spacer(Modifier.width(6.dp)) }
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) Brand.OnMoss else if (gold) Color(0xFF9A6A08) else Brand.Moss, maxLines = 1)
+                    if (gold && special != null && !on) { Spacer(Modifier.width(6.dp)); Box(Modifier.size(7.dp).clip(CircleShape).background(Brand.Coral)) }
+                }
             }
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         when (tab) {
-            // What you can still get: on sale now first. (Your seeds are where you plant; your things in the garden.)
-            0 -> Seeds(sorted(Species.entries.filter { it !in seeds }, { false }, { it.forSale(today) }))
-            1 -> Decors(sorted(app.tend.core.Decor.entries.filter { it !in decor }, { false }, { it.forSale(today) }))
+            // What you can still get: on sale now first. (Your seeds are where you plant.)
+            0 -> Items(sorted(Species.entries.filter { it !in seeds }, { false }, { it.forSale(today) }))
             else -> {
                 // What's only now: the special time (and how long it lasts), then the season's.
                 if (special != null) {
@@ -583,7 +558,7 @@ fun ShopScreen(
                         }
                         Text(tr("${special.daysLeft(today)} days left", "még ${special.daysLeft(today)} nap"), style = MaterialTheme.typography.labelMedium, color = Brand.Warn)
                     }
-                    Items(Species.entries.filter { it.special == special } + app.tend.core.Decor.entries.filter { it.special == special })
+                    Items(Species.entries.filter { it.special == special })
                 } else {
                     val next = SpecialTime.entries.minByOrNull { st -> (1..366).first { st.on(today.plusDays(it.toLong())) } }
                     next?.let { st ->
@@ -592,7 +567,7 @@ fun ShopScreen(
                     }
                 }
                 Text(tr("THIS SEASON: ${season.title.uppercase()}", "EZ AZ ÉVSZAK: ${season.title.uppercase()}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
-                Items(Species.entries.filter { it.season == season } + app.tend.core.Decor.entries.filter { it.season == season })
+                Items(Species.entries.filter { it.season == season })
             }
         }
     }
@@ -829,12 +804,12 @@ private fun DrawScope.drawSign(cx: Float, ground: Float, w: Float) {
 }
 
 /** The garden island as a bitmap [px] wide, for the home-screen widget. */
-fun gardenBitmap(context: android.content.Context, plants: List<Plant>, decor: List<app.tend.core.Decor>, date: LocalDate, px: Int): android.graphics.Bitmap {
+fun gardenBitmap(context: android.content.Context, plants: List<Plant>, date: LocalDate, px: Int): android.graphics.Bitmap {
     val h = (px * ISLAND_HEIGHT).toInt()
     val bmp = android.graphics.Bitmap.createBitmap(px, h, android.graphics.Bitmap.Config.ARGB_8888)
     androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
         androidx.compose.ui.unit.Density(context), androidx.compose.ui.unit.LayoutDirection.Ltr,
         androidx.compose.ui.graphics.Canvas(android.graphics.Canvas(bmp)), Size(px.toFloat(), h.toFloat()),
-    ) { drawGarden(finest(plants), decor, date) }
+    ) { drawGarden(finest(plants), date) }
     return bmp
 }

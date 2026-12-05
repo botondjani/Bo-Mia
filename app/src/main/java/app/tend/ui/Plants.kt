@@ -341,9 +341,167 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
                 for (i in 0 until 16) { val a = i * 2 * PI.toFloat() / 16; drawLine(Color(0xFFE59A1E), top, top + Offset(cos(a) * r * 0.5f, sin(a) * r * 0.4f), unit * 0.004f); drawCircle(Color(0xFFC77A10), unit * 0.006f, top + Offset(cos(a) * r * 0.5f, sin(a) * r * 0.4f)) }
             }
         }
+        Species.CORNFLOWER -> {
+            // Narrow grey-green leaves, wiry stems, and the blue heads: a ring of frilled florets round a dark heart.
+            for (i in 0 until 5) leaf(at, -48f + i * 24f + rng.pm(5f), unit * (0.13f + rng.pm(0.02f)), unit * 0.024f, Color(0xFFA9C2A4), Color(0xFF54735A))
+            spots(heads).sortedBy { -it.y }.forEach { s ->
+                val top = Offset(cx + s.x * 1.5f, ground - h * s.y)
+                stem(at + Offset(s.x * 0.2f, 0f), top, sw * 0.75f, rng.pm(unit * 0.06f), Color(0xFF54735A), Color(0xFFA0BB9C))
+                leaf(Offset((at.x + top.x) / 2, (at.y + top.y) / 2), if (s.x < 0) -55f else 55f, unit * 0.07f, unit * 0.018f, Color(0xFFA9C2A4), Color(0xFF54735A))
+                if (size == 1) bud(top, r * 0.5f, Color(0xFF4A6FD0)) else cornflowerHead(top, r * 1.1f, rng)
+            }
+        }
+        Species.BLUEBELL -> {
+            // A rosette of round leaves, then arching stems with nodding bells along their tips.
+            for (i in 0 until 5) leaf(at, -60f + i * 30f + rng.pm(6f), unit * 0.1f, unit * 0.06f, spoon = true)
+            val stems = when (size) { 1, 2 -> 1; 3, 4 -> 2; else -> 3 }
+            for (k in 0 until stems) {
+                val kx = if (stems == 1) 0.3f else (k - (stems - 1) / 2f) / ((stems - 1) / 2f)
+                val dir = if (kx < 0) -1f else 1f
+                val top = Offset(cx + kx * unit * 0.12f + rng.pm(unit * 0.015f), ground - h * (1.02f - kotlin.math.abs(kx) * 0.15f))
+                val tip = Offset(top.x + dir * unit * 0.09f, top.y + h * 0.12f)
+                val arch = Path().apply { moveTo(at.x, at.y); quadraticTo(at.x + kx * unit * 0.03f, (at.y + top.y) / 2, top.x, top.y); quadraticTo(top.x + dir * unit * 0.06f, top.y - h * 0.04f, tip.x, tip.y) }
+                drawPath(arch, StemDark, style = Stroke(sw * 0.8f, cap = StrokeCap.Round))
+                withTransform({ translate(-sw * 0.2f, 0f) }) { drawPath(arch, StemLight, style = Stroke(sw * 0.32f, cap = StrokeCap.Round)) }
+                // The bells: the biggest at the tip, smaller ones lower down the stem.
+                val bells = (size + 1).coerceAtMost(4) - if (k > 0) 1 else 0
+                for (b in 0 until bells) {
+                    val t = b / bells.toFloat()
+                    val p = if (b == 0) tip else Offset(top.x + (at.x - top.x) * t * 0.55f + dir * unit * 0.02f, top.y + (at.y - top.y) * t * 0.55f)
+                    val hang = p + Offset(dir * unit * 0.02f, unit * 0.025f)
+                    drawLine(StemDark, p, hang, sw * 0.45f, StrokeCap.Round)
+                    bell(hang, r * (0.8f - b * 0.08f), dir * (14f - b * 4f))
+                }
+            }
+        }
+        Species.ROSE -> {
+            // A thorny woody stem, toothed leaflets in threes, and the rose: a bud while small, then open,
+            // petals spiralling into the heart. Red, pink or peach.
+            val c = listOf(Color(0xFFD7263D), Color(0xFFF07FA0), Color(0xFFF2A07B))[(seed and 0x7fffffff) % 3]
+            val n = when (size) { 1, 2 -> 1; 3, 4 -> 2; else -> 3 }
+            spots(n).sortedBy { -it.y }.forEach { s ->
+                val top = Offset(cx + s.x * 1.3f, ground - h * s.y)
+                stem(at + Offset(s.x * 0.2f, 0f), top, sw * 1.05f, rng.pm(unit * 0.04f), Color(0xFF3E6534), Color(0xFF739E58))
+                for (k in 1..3) {
+                    val t = k / 4f
+                    val p = Offset(at.x + (top.x - at.x) * t, at.y + (top.y - at.y) * t)
+                    val side = if (k % 2 == 0) 1f else -1f
+                    drawPath(Path().apply { moveTo(p.x, p.y - sw * 0.7f); lineTo(p.x + side * sw * 1.5f, p.y - sw * 1.3f); lineTo(p.x, p.y + sw * 0.4f); close() }, Color(0xFF8A6A45))
+                }
+                val node = Offset(at.x + (top.x - at.x) * 0.55f, at.y + (top.y - at.y) * 0.55f)
+                val side = if (s.x < 0) -1f else 1f
+                for (d in listOf(35f, 70f, 105f)) leaf(node, side * d - side * 30f, unit * 0.09f, unit * 0.055f, Color(0xFF6FA35A), Color(0xFF2E5C2D), serrate = true)
+                roseHead(top, r * (if (size == 1) 0.8f else 1.3f), c, open = size >= 2, rng)
+            }
+            if (size >= 4) {
+                val b = Offset(cx - unit * 0.12f, ground - h * 0.62f)
+                stem(at, b, sw * 0.8f, -unit * 0.03f, Color(0xFF3E6534), Color(0xFF739E58))
+                roseHead(b, r * 0.7f, c, open = false, rng)
+            }
+        }
+        Species.PEONY -> {
+            // Big lobed leaves, a sturdy stem, and the bloom: a round ruffled ball of petals (a fat bud at first).
+            val c = listOf(Color(0xFFF29BB5), Color(0xFFF7D2DC), Color(0xFFE8697F))[(seed and 0x7fffffff) % 3]
+            for (d in listOf(-62f, -30f, 28f, 58f)) for (k in -1..1) leaf(at + Offset(0f, -unit * 0.02f), d + k * 16f + rng.pm(4f), unit * (0.12f - kotlin.math.abs(k) * 0.025f), unit * 0.045f, Color(0xFF5E9A55), Color(0xFF2B5A2C))
+            val n = when (size) { 1, 2, 3 -> 1; 4 -> 2; else -> 3 }
+            spots(n).sortedBy { -it.y }.forEach { s ->
+                val top = Offset(cx + s.x * 1.4f, ground - h * 0.95f * s.y)
+                stem(at + Offset(s.x * 0.2f, 0f), top, sw * 1.2f, rng.pm(unit * 0.04f))
+                // A lobed leaf on the stem, the way peonies hold theirs.
+                val mid = Offset((at.x + top.x) / 2, (at.y + top.y) / 2 + h * 0.08f)
+                val side = if (s.x < 0) -1f else 1f
+                for (k in -1..1) leaf(mid, side * (55f + k * 18f), unit * (0.09f - kotlin.math.abs(k) * 0.02f), unit * 0.04f, Color(0xFF5E9A55), Color(0xFF2B5A2C))
+                if (size == 1) {
+                    for (d in listOf(-40f, 40f)) leaf(top + Offset(0f, r * 0.2f), d, r * 0.4f, r * 0.2f)
+                    ball(c, r * 0.42f, top)
+                } else peonyHead(top, r * (1.25f + 0.08f * size), c, rng)
+            }
+        }
     }
     // Low ones keep their butterfly close.
     if (size >= 5 && flourish) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
+}
+
+/** A closed bud: a small ball of [c] held by green sepals. */
+private fun DrawScope.bud(at: Offset, r: Float, c: Color) {
+    for (d in listOf(-35f, 0f, 35f)) leaf(at + Offset(0f, r * 0.5f), d, r * 1.1f, r * 0.45f)
+    ball(c, r * 0.7f, at)
+}
+
+/** A cornflower head seen a little from above: frilled blue florets round a dark violet heart, on a scaly cup. */
+private fun DrawScope.cornflowerHead(c: Offset, r: Float, rng: Rng) {
+    drawOval(Brush.verticalGradient(listOf(Color(0xFF9DB59A), Color(0xFF55745A)), c.y, c.y + r * 0.45f), c - Offset(r * 0.22f, -r * 0.05f), Size(r * 0.44f, r * 0.42f))
+    withTransform({ scale(1f, 0.8f, c) }) {
+        val turn = rng.next() * 40f
+        for (i in 0 until 9) withTransform({ rotate(turn + i * 40f + rng.pm(5f), c) }) {
+            // A funnel: narrow at the heart, flaring out, its rim cut into teeth.
+            val l = r * (0.95f + rng.pm(0.06f))
+            val p = Path().apply {
+                moveTo(c.x - r * 0.05f, c.y); lineTo(c.x - r * 0.2f, c.y - l * 0.82f)
+                for (k in 0..4) { val x = c.x - r * 0.2f + r * 0.1f * k; lineTo(x, c.y - l * (if (k % 2 == 0) 0.82f else 1f)) }
+                lineTo(c.x + r * 0.2f, c.y - l * 0.82f); lineTo(c.x + r * 0.05f, c.y); close()
+            }
+            drawPath(p, Brush.linearGradient(listOf(Color(0xFF2B46A8), Color(0xFF4F7FE6), Color(0xFF9CC0FF)), c, c - Offset(0f, l)))
+            drawLine(Color(0xFF223A8E).copy(alpha = 0.35f), c - Offset(0f, l * 0.15f), c - Offset(0f, l * 0.75f), r * 0.03f)
+        }
+        for (i in 0 until 12) { val a = i * 2 * PI.toFloat() / 12; drawCircle(Color(0xFF3A2878), r * 0.045f, c + Offset(cos(a) * r * 0.2f, sin(a) * r * 0.2f)) }
+        ball(Color(0xFF4A3A8E), r * 0.15f, c)
+    }
+}
+
+/** A nodding bell, its mouth down (turned [tilt] degrees): violet-blue, lighter at the lip, five flared points. */
+private fun DrawScope.bell(top: Offset, r: Float, tilt: Float) = withTransform({ rotate(tilt, top) }) {
+    val lip = top.y + r * 1.25f
+    val p = Path().apply {
+        moveTo(top.x - r * 0.22f, top.y)
+        cubicTo(top.x - r * 0.5f, top.y + r * 0.3f, top.x - r * 0.45f, lip - r * 0.35f, top.x - r * 0.62f, lip)
+        for (k in 1..4) lineTo(top.x - r * 0.62f + r * 0.31f * k, lip + (if (k % 2 == 1) -r * 0.12f else r * 0.06f))
+        cubicTo(top.x + r * 0.45f, lip - r * 0.35f, top.x + r * 0.5f, top.y + r * 0.3f, top.x + r * 0.22f, top.y)
+        close()
+    }
+    drawPath(p, Brush.horizontalGradient(listOf(Color(0xFFB7A4F0), Color(0xFF7C62D2), Color(0xFF5A43AE)), top.x - r * 0.6f, top.x + r * 0.6f))
+    drawOval(Color(0xFF3E2C86).copy(alpha = 0.55f), Offset(top.x - r * 0.48f, lip - r * 0.1f), Size(r * 0.96f, r * 0.2f))
+    drawLine(Color.White.copy(alpha = 0.35f), Offset(top.x - r * 0.25f, top.y + r * 0.25f), Offset(top.x - r * 0.38f, lip - r * 0.25f), r * 0.07f, StrokeCap.Round)
+    ball(Color(0xFF6E9A55), r * 0.16f, top)
+}
+
+/** A rose, a little from above: a closed bud, or open, outer petals cupped round a spiralled heart. */
+private fun DrawScope.roseHead(c: Offset, r: Float, col: Color, open: Boolean, rng: Rng) {
+    // The sepals behind it.
+    for (d in listOf(120f, 180f, 240f)) leaf(c + Offset(0f, r * 0.2f), d, r * 0.55f, r * 0.2f, Color(0xFF6FA35A), Color(0xFF2E5C2D))
+    if (!open) {
+        val p = Path().apply { moveTo(c.x, c.y - r * 0.75f); cubicTo(c.x + r * 0.5f, c.y - r * 0.3f, c.x + r * 0.4f, c.y + r * 0.35f, c.x, c.y + r * 0.35f); cubicTo(c.x - r * 0.4f, c.y + r * 0.35f, c.x - r * 0.5f, c.y - r * 0.3f, c.x, c.y - r * 0.75f); close() }
+        drawPath(p, Brush.linearGradient(listOf(col.lighter(0.25f), col, col.darker(0.3f)), c - Offset(r * 0.4f, r * 0.6f), c + Offset(r * 0.4f, r * 0.3f)))
+        drawPath(Path().apply { moveTo(c.x - r * 0.05f, c.y - r * 0.7f); quadraticTo(c.x + r * 0.3f, c.y - r * 0.2f, c.x - r * 0.1f, c.y + r * 0.3f) }, col.darker(0.35f).copy(alpha = 0.6f), style = Stroke(r * 0.05f, cap = StrokeCap.Round))
+        for (d in listOf(-30f, 30f)) leaf(c + Offset(0f, r * 0.3f), d, r * 0.6f, r * 0.22f, Color(0xFF6FA35A), Color(0xFF2E5C2D))
+        return
+    }
+    withTransform({ scale(1f, 0.78f, c) }) {
+        val turn = rng.next() * 72f
+        // Outer petals: broad, cupped, darker at the base.
+        for (i in 0 until 5) petal(c + Offset(0f, r * 0.08f), turn + i * 72f, r, r * 1.05f, col.darker(0.3f), col.lighter(0.08f), crease = false)
+        for (i in 0 until 5) petal(c, turn + 36f + i * 72f, r * 0.74f, r * 0.85f, col.darker(0.2f), col.lighter(0.15f), crease = false)
+        // The cup, and the petals spiralling in.
+        drawCircle(Brush.radialGradient(listOf(col.darker(0.1f), col.darker(0.35f)), c, r * 0.45f), r * 0.42f, c)
+        for (k in 0 until 4) {
+            val rr = r * (0.36f - k * 0.08f)
+            drawArc(col.lighter(0.12f + k * 0.05f), turn + k * 70f, 230f, false, c - Offset(rr, rr), Size(rr * 2, rr * 2), style = Stroke(r * 0.07f, cap = StrokeCap.Round))
+            drawArc(col.darker(0.4f).copy(alpha = 0.5f), turn + k * 70f + 230f, 60f, false, c - Offset(rr, rr), Size(rr * 2, rr * 2), style = Stroke(r * 0.035f, cap = StrokeCap.Round))
+        }
+    }
+}
+
+/** A peony in full bloom: a round, ruffled ball of petals, paler at the heart, a few stamens peeking out. */
+private fun DrawScope.peonyHead(c: Offset, r: Float, col: Color, rng: Rng) = withTransform({ scale(1f, 0.85f, c) }) {
+    val turn = rng.next() * 45f
+    for (i in 0 until 8) petal(c + Offset(0f, r * 0.1f), turn + i * 45f, r, r * 0.95f, col.darker(0.18f), col.lighter(0.12f), crease = true, notch = true)
+    for (i in 0 until 8) petal(c, turn + 22f + i * 45f, r * 0.8f, r * 0.85f, col.darker(0.1f), col.lighter(0.2f), crease = false, notch = true)
+    for (i in 0 until 14) {
+        val a = rng.next() * 360f
+        petal(c + Offset(rng.pm(r * 0.08f), rng.pm(r * 0.08f)), a, r * (0.42f + rng.next() * 0.14f), r * 0.42f, col, col.lighter(0.35f), crease = false, notch = true)
+    }
+    drawCircle(Brush.radialGradient(listOf(col.lighter(0.55f), Color.Transparent), c, r * 0.4f), r * 0.4f, c)
+    for (i in 0 until 7) { val a = i * 0.9f; drawCircle(Color(0xFFF2C94C), r * 0.035f, c + Offset(cos(a) * r * 0.14f, sin(a) * r * 0.12f)) }
 }
 
 /** What a splendid one has around it: a butterfly, and a few sparkles. */
@@ -377,6 +535,9 @@ private fun petalColor(species: Species) = when (species) {
     Species.SUNFLOWER, Species.ST_JOHNS_WORT -> Color(0xFFF2B51E)
     Species.PUMPKIN -> Color(0xFFE9822E)
     Species.CACTUS -> Color(0xFF5E9E6B)
+    Species.CORNFLOWER, Species.BLUEBELL -> Color(0xFF5B7FD8)
+    Species.ROSE -> Color(0xFFD7263D)
+    Species.PEONY -> Color(0xFFF29BB5)
 }.let { lerp(it, Dry, 0.5f) }
 
 // The dry palette, lit from the upper left like everything else.

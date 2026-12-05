@@ -29,10 +29,9 @@ TEDD LE A TELEFONT, NŐJÖN A KERT
 • A kerted napról napra telik: ma, a héten, a hónapban, mindig
 
 BOLT, ÉVSZAKOK, KÜLÖNLEGES IDŐK
-• Magok: százszorszép, levendula, pipacs, kaktusz, eper, és évszakonként a sajátja: tulipán, napraforgó, őszirózsa, hóvirág
-• Díszek a kertbe: kerítés, pad, lámpás, madárodú, kerti törpe, madárijesztő
+• Magok: százszorszép, levendula, pipacs, búzavirág, harangvirág, kaktusz, eper, rózsa, bazsarózsa, és évszakonként a sajátja: tulipán, napraforgó, őszirózsa, hóvirág
 • Bo az évszakhoz öltözik: tavasszal virágkoszorú, télen bojtos sapka, adventkor mikulássapka
-• Különleges idők: adventkor karácsonyi rózsa, kis fenyő fényekkel és mikulássapka; töklámpás-estén tök és boszorkánykalap; Szent Iván-éjkor szentjánosbogarak
+• Különleges idők: adventkor karácsonyi rózsa és mikulássapka; töklámpás-estén tök és boszorkánykalap; Szent Iván-éjkor orbáncfű és szentjánosbogarak
 • A kert az évszakkal változik: télen hó, ősszel avar, tavasszal virágos rét
 
 APPKORLÁT, AMINEK VAN ÉRTELME

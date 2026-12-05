@@ -102,7 +102,7 @@ fun OverviewScreen(
     screen: Map<LocalDate, Int>,
     apps: Map<LocalDate, Int>,
     onShop: () -> Unit,
-    onBack: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val today = LocalDate.now()
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
@@ -113,16 +113,17 @@ fun OverviewScreen(
     val prev = remember(period, anchor, plants, screen, apps) { PeriodStats.of(period.range(period.shift(day, -1)), plants, screen, apps, today) }
     val shown = remember(range, plants) { app.tend.core.Garden.between(plants, range.start, range.endInclusive) }
     var picked by remember { mutableStateOf<Plant?>(null) }
-    Column(
-        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.s, bottom = Space.xl),
-        verticalArrangement = Arrangement.spacedBy(Space.m),
+    // Paging: which way the island (and the chart) slide.
+    var direction by remember { mutableStateOf(1) }
+    // Like home: the page fits the screen (the chart takes what's left) and only gives a little when pulled.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
+    val screenH = maxHeight
+    FillLastColumn(
+        Space.m, minLast = 190.dp,
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m)
+            .heightIn(min = screenH - Space.xs - Space.m),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
-            Spacer(Modifier.width(Space.m))
-            Text(tr("Stats", "Statisztika"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            CoinPill(coins)
-        }
+        PageHeader(tr("Stats", "Statisztika"), coins, onShop, onSettings)
         // Week, month, year.
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(Period.WEEK to tr("Week", "Hét"), Period.MONTH to tr("Month", "Hónap"), Period.YEAR to tr("Year", "Év")).forEach { (p, text) ->
@@ -138,7 +139,6 @@ fun OverviewScreen(
 
         // The garden of the stretch, on its own little stage, with the way back and forth above it; the island
         // slides out to the side and the next one in (a swipe pages too).
-        var direction by remember { mutableStateOf(1) }
         fun page(n: Long) { direction = n.toInt(); anchor = period.shift(day, n).toEpochDay(); picked = null }
         val atEnd = period.range(period.shift(day, 1)).start > today
         var drag by remember { mutableStateOf(0f) }
@@ -215,16 +215,10 @@ fun OverviewScreen(
                 tapped?.let { pl ->
                     val at = java.time.Instant.ofEpochMilli(pl.start).atZone(java.time.ZoneId.systemDefault())
                     "${pl.species.title} · " + at.toLocalDate().format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · " + InsightsOf.hours(pl.minutes) + if (pl.grown) "" else tr(" · wilted", " · elhervadt")
-                } ?: tr("${cur.grown} grown · ${cur.wilted} wilted", "${cur.grown} kinőtt · ${cur.wilted} elhervadt"),
+                } ?: (tr("${cur.grown} grown", "${cur.grown} kinőtt") + (if (cur.wilted > 0) tr(" · ${cur.wilted} wilted", " · ${cur.wilted} elhervadt") else "") +
+                    tr(" · ${InsightsOf.hours(cur.phoneDown)} phone down", " · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül")),
                 style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1,
             )
-        }
-
-        // The numbers, against the stretch before: three, centred.
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            Stat(tr("phone down", "telefon nélkül"), InsightsOf.hours(cur.phoneDown), cur.phoneDown, prev.phoneDown, moreIsBetter = true, Modifier.weight(1f))
-            Stat(tr("plants grown", "kinőtt növény"), "${cur.grown}", cur.grown, prev.grown, moreIsBetter = true, Modifier.weight(1f))
-            Stat(tr("on the phone a day", "telefonon naponta"), cur.screenPerDay?.let { InsightsOf.hours(it) } ?: "–", cur.screenPerDay, prev.screenPerDay, moreIsBetter = false, Modifier.weight(1f))
         }
 
         // One chart: how long you were on the phone each day (a year: each month's daily average).
@@ -235,18 +229,43 @@ fun OverviewScreen(
             val days = generateSequence(b.start) { it.plusDays(1) }.takeWhile { it <= b.endInclusive }.mapNotNull { screen[it] }.toList()
             if (days.isEmpty()) null else if (period == Period.YEAR) days.sum() / days.size else days.sum()
         }
-        Card {
+        // It fills what's left of the screen, and slides with the island when paging.
+        Column(Modifier.fillMaxWidth().surface().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 if (period == Period.YEAR) tr("On the phone, a day, month by month", "Telefonon töltött idő naponta, havonta") else tr("On the phone, day by day", "Telefonon töltött idő naponta"),
                 style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                if (cur.screenPerDay != null) tr("Hours, every app counted. The dashed line is your average: ${InsightsOf.hours(cur.screenPerDay!!)} a day.", "Órában, minden app számít. A szaggatott vonal az átlagod: napi ${InsightsOf.hours(cur.screenPerDay!!)}.")
-                else tr("Shows once tend can see screen time.", "Akkor látszik, ha a tend látja a képernyőidőt."),
-                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-            )
-            Bars(screenBars, labels, todayAt, Brand.Moss, Modifier.padding(top = 10.dp), average = cur.screenPerDay, valueLabels = period != Period.MONTH)
+            androidx.compose.animation.AnimatedContent(
+                targetState = Triple(period, anchor, screenBars),
+                transitionSpec = {
+                    if (initialState.first != targetState.first || initialState.second == targetState.second) androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(160))
+                    else (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
+                },
+                modifier = Modifier.weight(1f),
+                label = "chart",
+            ) { (p, _, bars) ->
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // The average, and how it compares with the stretch before (green when it went down).
+                    val avg = cur.screenPerDay; val before = prev.screenPerDay
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            avg?.let { tr("Average: ${InsightsOf.hours(it)} a day", "Átlag: napi ${InsightsOf.hours(it)}") } ?: tr("Shows once tend can see screen time.", "Akkor látszik, ha a tend látja a képernyőidőt."),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (avg != null && before != null && before > 0 && avg != before) {
+                            val pct = ((avg - before) * 100f / before).toInt()
+                            Text(
+                                (if (pct > 0) "  ▲ " else "  ▼ ") + "${kotlin.math.abs(pct)}%", style = MaterialTheme.typography.labelMedium, color = if (pct < 0) Brand.Moss else Brand.Warn,
+                                modifier = Modifier.semantics { contentDescription = (if (pct > 0) tr("up ", "nőtt ") else tr("down ", "csökkent ")) + "${kotlin.math.abs(pct)}%" },
+                            )
+                        }
+                    }
+                    Bars(bars, labels, todayAt, Brand.Moss, Modifier.weight(1f).padding(top = 6.dp), average = avg, valueLabels = p != Period.MONTH)
+                }
+            }
         }
+    }
     }
 }
 
@@ -259,24 +278,6 @@ private fun Arrow(back: Boolean, enabled: Boolean, onClick: () -> Unit) = Box(
     Icon(TendIcons.vector(if (back) "back" else "chevron"), null, tint = if (enabled) Brand.Ink else Brand.Muted.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
 }
 
-/** One number, its name under it, and its change against the stretch before (green when it's the good way); centred. */
-@Composable
-private fun Stat(title: String, value: String, now: Int?, before: Int?, moreIsBetter: Boolean, modifier: Modifier) = Column(
-    modifier.surface(radius = 20.dp).padding(horizontal = 8.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-) {
-    Text(value, style = MaterialTheme.typography.titleLarge, color = Brand.Ink, maxLines = 1, textAlign = TextAlign.Center)
-    Text(title, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 2, minLines = 2)
-    if (now != null && before != null && before > 0 && now != before) {
-        val pct = ((now - before) * 100f / before).toInt()
-        val good = (now > before) == moreIsBetter
-        Text(
-            (if (pct > 0) "▲ " else "▼ ") + "${kotlin.math.abs(pct)}%",
-            style = MaterialTheme.typography.labelMedium, color = if (good) Brand.Moss else Brand.Warn,
-            modifier = Modifier.semantics { contentDescription = (if (pct > 0) tr("up ", "nőtt ") else tr("down ", "csökkent ")) + "${kotlin.math.abs(pct)}%" },
-        )
-    } else Text(" ", style = MaterialTheme.typography.labelMedium)
-}
-
 /** Bars, one a bucket; [today] stands out; an optional dashed line at [average]. */
 @Composable
 private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Color, modifier: Modifier = Modifier, average: Int? = null, valueLabels: Boolean = false) = Column(modifier) {
@@ -287,7 +288,7 @@ private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Co
     val max = (values.filterNotNull().maxOrNull() ?: 0).coerceAtLeast(1)
     val track = Brand.Mint.copy(alpha = 0.18f)
     Canvas(
-        Modifier.fillMaxWidth().height(96.dp).clearAndSetSemantics {
+        Modifier.fillMaxWidth().weight(1f).heightIn(min = 72.dp).clearAndSetSemantics {
             contentDescription = values.mapIndexedNotNull { i, v -> v?.takeIf { it > 0 }?.let { "${labels.getOrNull(i).orEmpty()} ${InsightsOf.hours(it)}" } }.joinToString(", ").ifEmpty { tr("No data yet", "Még nincs adat") }
         },
     ) {

@@ -139,7 +139,7 @@ object Account {
         val args = JSONObject().put("p_name", u.name).put("p_companion", store.avatar.name).put("p_level", 1)
             .put("p_placed", "").put("p_week", "").put("p_week_count", 0).put("p_bridge", false)
         rpc(c, "tend_save_profile", args)
-        rpc(c, "tend_save_garden", JSONObject().put("p_garden", app.tend.core.GardenShare.encode(store.garden(), store.decor, store.worn)))
+        rpc(c, "tend_save_garden", JSONObject().put("p_garden", app.tend.core.GardenShare.encode(store.garden(), emptySet(), store.worn)))
         // What friends see, as chosen here (also when chosen before signing in).
         Friends.saveSettings(c)
     }
