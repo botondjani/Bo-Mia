@@ -309,16 +309,31 @@ class TendStore(private val context: Context) {
         get() = prefs.getStringSet("blocked", emptySet())!!
         set(v) = edit { putStringSet("blocked", v) }
 
-    /** The day's budget: the minutes set, all of them from the morning. */
-    val config: BudgetConfig get() = baseConfig
+    /** Today's budget: what's open so far (the morning's minutes and what the phone down opened since). */
+    val config: BudgetConfig get() = baseConfig.let { it.copy(freeMinutes = Budget.unlocked(it, earnedToday)) }
+
+    /** Minutes with the phone down today (grown plants): each opens one more minute in the picked apps. */
+    val earnedToday: Int get() {
+        val today = LocalDate.now()
+        if (prefs.getString("earned_day", "") == today.toString()) return prefs.getInt("earned_min", 0)
+        // Once a day (and after each plant), from the garden itself; then kept, as this is read often.
+        val n = garden().filter { it.grown && !it.species.together && it.date() == today }.sumOf { it.minutes }
+        prefs.edit().putString("earned_day", today.toString()).putInt("earned_min", n).apply()
+        return n
+    }
+
+    /** Still to be opened today with the phone down. */
+    val unlockable: Int get() = (baseConfig.freeMinutes - config.freeMinutes).coerceAtLeast(0)
 
     /** The budget as set in Settings. */
     var baseConfig: BudgetConfig
-        get() = BudgetConfig(
-            freeMinutes = prefs.getInt("cfg_free", BudgetConfig().freeMinutes).coerceIn(BudgetConfig.MIN_MINUTES, BudgetConfig.MAX_MINUTES),
-            // Only the picked apps count, unless other kinds were turned on (after this change) in Settings.
-        )
-        set(v) = edit { putInt("cfg_free", v.freeMinutes) }
+        get() {
+            val free = prefs.getInt("cfg_free", BudgetConfig().freeMinutes).coerceIn(BudgetConfig.MIN_MINUTES, BudgetConfig.MAX_MINUTES)
+            val c = BudgetConfig(freeMinutes = free)
+            // The morning's minutes: as set (never over half the day's), else half the day's.
+            return c.copy(morningMinutes = prefs.getInt("cfg_morning", Budget.morningMax(c)).coerceIn(0, Budget.morningMax(c)))
+        }
+        set(v) = edit { putInt("cfg_free", v.freeMinutes); putInt("cfg_morning", v.morningMinutes.coerceIn(0, Budget.morningMax(v))) }
 
     /** Start of the running reading session (wall clock), 0 when none. Survives the app being closed. */
     var focusStartedAt: Long
@@ -370,6 +385,8 @@ class TendStore(private val context: Context) {
     /** A session ended: its plant goes into the garden, and a grown one gives its coins. */
     fun plant(p: app.tend.core.Plant) {
         append("garden.csv", p.line())
+        // A grown one opens as many minutes in the picked apps today: counted again from the garden.
+        prefs.edit().remove("earned_day").apply()
         val coins = app.tend.core.Garden.coinsFor(p)
         if (coins > 0) addCoins(coins, "focus")
         Stats.log(context, if (p.grown) "plant_grown" else "plant_wilted", mapOf("minutes" to p.minutes, "species" to p.species.name.lowercase()))

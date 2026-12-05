@@ -130,6 +130,8 @@ fun HomeScreen(
     fireCall: String? = null,
     onAnswerCall: () -> Unit = {},
     onDismissCall: () -> Unit = {},
+    /** Minutes still to open today with the phone down (each minute down opens one). */
+    unlockable: Int = 0,
     /** The first week: days left of the gentle start (null after). */
     gentleDaysLeft: Int? = null,
     onGentleSeen: () -> Unit = {},
@@ -178,8 +180,13 @@ fun HomeScreen(
             Row(Modifier.tappable(label = tr("How the minutes work", "Hogyan működnek a percek")) { explain = true }, verticalAlignment = Alignment.CenterVertically) {
                 Text(day.date.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · ", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 Text(
-                    if (remaining > 0) tr("$remaining min left", "$remaining perc maradt") else tr("no minutes left", "elfogyott a keret"),
-                    style = MaterialTheme.typography.labelLarge, color = if (remaining > 0) Brand.Moss else Brand.Coral, maxLines = 1,
+                    when {
+                        remaining > 0 -> tr("$remaining min left", "$remaining perc maradt")
+                        // More opens with the phone down: not "gone".
+                        unlockable > 0 -> tr("more opens with the phone down", "a letett telefon nyit többet")
+                        else -> tr("no minutes left", "elfogyott a keret")
+                    },
+                    style = MaterialTheme.typography.labelLarge, color = if (remaining > 0 || unlockable > 0) Brand.Moss else Brand.Coral, maxLines = 1,
                 )
             }
         }
@@ -191,7 +198,7 @@ fun HomeScreen(
         ) {
             CharacterView(avatar, app.tend.core.Moods.atNight(Moods.of(cfg, day), isEvening), 48.dp)
             Spacer(Modifier.width(10.dp))
-            Text(Moods.line(cfg, day, welcomeBack, canClose = permissions.overlay), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, modifier = Modifier.weight(1f))
+            Text(Moods.line(cfg, day, welcomeBack, canClose = permissions.overlay, unlockable = unlockable), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, modifier = Modifier.weight(1f))
         }
 
         // One main thing to do, by the moment: a day off, a friend at the fire, or putting the phone down.
@@ -207,7 +214,7 @@ fun HomeScreen(
             // Phone down for as long as you like (15 to 120 minutes), and every app waits.
             if (focusSecondsLeft == null) {
                 var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(app.tend.core.Tasks.clampTimer(timerMinutes)) }
-                PlantCard(seeds, seed, onSeed, onOpenShop, minutes, { minutes = it; onTimerMinutes(it) }) { onStartFocus(app.tend.core.Tasks.timer(minutes)) }
+                PlantCard(seeds, seed, onSeed, onOpenShop, minutes, { minutes = it; onTimerMinutes(it) }, unlocks = minOf(minutes, unlockable)) { onStartFocus(app.tend.core.Tasks.timer(minutes)) }
             }
         }
         when (main) {

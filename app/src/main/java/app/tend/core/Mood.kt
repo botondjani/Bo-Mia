@@ -33,10 +33,12 @@ object Moods {
     }
 
     /** Companion line for home: what today's minutes mean, never shaming. */
-    fun line(cfg: BudgetConfig, day: DayState, welcomeBack: Boolean = false, canClose: Boolean = true): String {
+    fun line(cfg: BudgetConfig, day: DayState, welcomeBack: Boolean = false, canClose: Boolean = true, unlockable: Int = 0): String {
         val left = Budget.remainingMinutes(cfg, day)
         return when {
             welcomeBack -> tr("Welcome back! I missed you. Let's start small today.", "Jó újra látni! Hiányoztál. Kezdjük ma valami kicsivel.")
+            // More opens with the phone down: said so, not "until tomorrow".
+            left <= 0 && unlockable > 0 -> tr("What's open is used up. Put the phone down: every minute it rests opens one more (up to $unlockable today).", "Elfogyott, ami nyitva volt. Tedd le a telefont: minden letett perc egy újat nyit (ma még $unlockable).")
             left <= 0 && canClose -> tr("Out of minutes: your apps rest until tomorrow. Put the phone down with me?", "Elfogytak a percek: az appjaid holnapig pihennek. Leteszed velem a telefont?")
             left <= 0 -> tr("Out of minutes for today. Put the phone down with me?", "Mára elfogytak a percek. Leteszed velem a telefont?")
             left < LOW_BUDGET_MINUTES -> tr("Only $left minutes left. Let's keep them for something good.", "Már csak $left perc maradt. Tartsuk meg valami jóra.")

@@ -53,4 +53,14 @@ class BudgetTest {
         assertEquals("Bo is happy", Moods.status("Bo", Mood.HAPPY))
         assertEquals("Mia is reading", Moods.status("Mia", Mood.TIRED))
     }
+
+    @Test fun `the morning opens some, the phone down opens the rest minute for minute`() {
+        val c = BudgetConfig(freeMinutes = 120, morningMinutes = 40)
+        assertEquals(40, Budget.unlocked(c, 0))
+        assertEquals(85, Budget.unlocked(c, 45))
+        assertEquals(120, Budget.unlocked(c, 500))
+        // Never more than half in the morning.
+        assertEquals(60, Budget.unlocked(c.copy(morningMinutes = 100), 0))
+        assertEquals(20, BudgetConfig(freeMinutes = 45).morningMinutes)
+    }
 }

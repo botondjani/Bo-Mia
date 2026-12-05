@@ -511,7 +511,7 @@ class MainActivity : ComponentActivity() {
                 onRestored = ::restartFresh,
                 onConfig = {
                     val now = store.baseConfig
-                    if (store.isStrict && it.freeMinutes > now.freeMinutes) strictNo() else { store.baseConfig = it; refresh++ }
+                    if (store.isStrict && (it.freeMinutes > now.freeMinutes || it.morningMinutes > now.morningMinutes)) strictNo() else { store.baseConfig = it; refresh++ }
                 },
                 onToggleApp = toggleApp,
                 missCount = store.missCount(),
@@ -659,6 +659,7 @@ class MainActivity : ComponentActivity() {
                 fireCall = remember(refresh, now / 60_000) { app.tend.data.Friends.fireCall(this@MainActivity)?.name },
                 onAnswerCall = answerCall,
                 onDismissCall = { app.tend.data.Friends.doneFireCall(this@MainActivity); refresh++ },
+                unlockable = store.unlockable,
                 gentleDaysLeft = store.dayOfUse.takeIf { store.gentleDays && !store.gentleSeen }?.let { TendStore.GENTLE_DAYS + 1 - it },
                 onGentleSeen = { store.gentleSeen = true; refresh++ },
                 // Right after setup; after a "Not now", the important ones once more a week later.

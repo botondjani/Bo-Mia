@@ -4,8 +4,13 @@ import java.time.LocalDate
 
 /** User-set limits. All minutes. */
 data class BudgetConfig(
-    /** Minutes a day in the picked apps. */
+    /** Minutes a day in the picked apps, at most. */
     val freeMinutes: Int = 45,
+    /**
+     * Open from the morning; the rest of [freeMinutes] opens with the phone down, minute for minute.
+     * At most half the day's (5-minute steps).
+     */
+    val morningMinutes: Int = freeMinutes / 10 * 5,
     /** Delay before the first open of a blocked app. */
     val baseDelaySeconds: Int = 5,
     /** Every further open today waits this much longer. */
@@ -30,6 +35,16 @@ data class DayState(
 )
 
 object Budget {
+
+    /** The most the morning can open: half the day's minutes, in 5-minute steps. */
+    fun morningMax(cfg: BudgetConfig): Int = cfg.freeMinutes / 10 * 5
+
+    /**
+     * What's open today: the morning's minutes, and as many more as the phone was down today (minutes
+     * of grown plants), up to the day's.
+     */
+    fun unlocked(cfg: BudgetConfig, earnedMinutes: Int): Int =
+        minOf(cfg.freeMinutes, cfg.morningMinutes.coerceIn(0, morningMax(cfg)) + earnedMinutes.coerceAtLeast(0))
 
     /** Minutes still usable today. Can go negative (overuse). */
     fun remainingMinutes(cfg: BudgetConfig, day: DayState): Int =

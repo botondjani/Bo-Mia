@@ -169,7 +169,7 @@ fun Onboarding(
                     var signIn by rememberSaveable { mutableStateOf(false) }
                     Says(avatar, tr("Hi, I'm ${avatar.displayName}!", "Szia, ${avatar.displayName} vagyok!"), tr("I'll help you scroll less.", "Segítek kevesebbet görgetni."), figure = 0.dp)
                     Point("sparkle", tr("Pick the apps that take your time.", "Kiválasztod az appokat, amik elviszik az idődet."))
-                    Point("sun", tr("They get a few minutes a day. Then they rest until tomorrow.", "Naponta pár percet kapnak, utána holnapig pihennek."))
+                    Point("sun", tr("They get a few minutes in the morning; putting the phone down opens more.", "Reggel kapnak pár percet; a letett telefon újabbakat nyit meg."))
                     Point("heart", tr("Put the phone down, and a plant grows: the longer, the finer.", "Tedd le a telefont, és nő egy növény: minél tovább, annál szebb."))
                     LanguagePicker(Modifier.padding(top = 4.dp))
                     if (!signedIn) LinkText(tr("I have an account", "Van már fiókom"), { signIn = true })

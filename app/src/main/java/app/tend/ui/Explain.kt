@@ -37,8 +37,9 @@ fun MinutesDialog(cfg: BudgetConfig, canClose: Boolean = true, onDayOff: (() -> 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 if (store.isPaused) Rule("sun", tr("Day off", "Szabadnap"), tr("Today nothing is paused, locked or counted.", "Ma semmi nem állít meg, nem zár és nem számol."))
-                Rule("hourglass", tr("${app.tend.core.InsightsOf.hours(cfg.freeMinutes)} a day", "Napi ${app.tend.core.InsightsOf.hours(cfg.freeMinutes)}"),
-                    if (canClose) tr("For the apps you picked, together. At 0 they stay closed until tomorrow.", "A kiválasztott appokra, együtt. Nullánál holnapig zárva maradnak.")
+                val base = store.baseConfig
+                Rule("hourglass", tr("Up to ${app.tend.core.InsightsOf.hours(base.freeMinutes)} a day", "Legfeljebb napi ${app.tend.core.InsightsOf.hours(base.freeMinutes)}"),
+                    if (canClose) tr("For the apps you picked, together. ${app.tend.core.InsightsOf.hours(base.morningMinutes)} open in the morning; each minute with the phone down opens one more. At 0 they stay closed until more opens.", "A kiválasztott appokra, együtt. Reggel ${app.tend.core.InsightsOf.hours(base.morningMinutes)} nyitva, minden letett perc egy újat nyit. Nullánál zárva maradnak, amíg újabb nem nyílik.")
                     else tr("At 0 you get a note, but tend can't close the apps without \"display over other apps\".", "Nullánál szólunk, de a „más appok fölött” engedély nélkül a tend nem tudja bezárni őket."))
                 Rule("dial", tr("A $wait-second pause", "$wait másodperc szünet"), tr("Before a picked app opens: then \"Not now\" or \"Open\". Often the pause is enough.", "Mielőtt egy kiválasztott app megnyílik: utána „Most nem” vagy „Megnyitás”. Gyakran ennyi is elég."))
                 if (store.eveningMode == app.tend.core.EveningMode.LOCK) Rule("moon", tr("Night rest from ${store.eveningFrom}:00", "Éjszakai pihenő ${store.eveningFrom}:00-tól"), tr("The picked apps are closed until 7:00.", "A kiválasztott appok reggel 7-ig zárva."))

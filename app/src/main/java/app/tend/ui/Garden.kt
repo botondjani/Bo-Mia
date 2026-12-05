@@ -671,6 +671,8 @@ fun PlantCard(
     minutes: Int, onMinutes: (Int) -> Unit,
     /** Without its own card: inside a sheet that already is one. */
     flat: Boolean = false,
+    /** Minutes it opens in the picked apps when it grows (0: nothing left to open today). */
+    unlocks: Int = 0,
     onStart: () -> Unit,
 ) = Column(Modifier.fillMaxWidth().then(if (flat) Modifier else Modifier.surface(radius = 26.dp).padding(horizontal = 16.dp, vertical = 12.dp)), verticalArrangement = Arrangement.spacedBy(if (flat) 12.dp else 6.dp)) {
     // On home it's a little smaller, so today's garden below has more room.
@@ -695,7 +697,10 @@ fun PlantCard(
             Text("${chosen.title} · ${bloom.title.lowercase()}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
-                Text(tr("+${bloom.coins} coins if it grows", "+${bloom.coins} érme, ha kinő"), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (unlocks > 0) tr("+${bloom.coins} coins · +$unlocks min open", "+${bloom.coins} érme · +$unlocks perc nyílik") else tr("+${bloom.coins} coins if it grows", "+${bloom.coins} érme, ha kinő"),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                )
             }
         }
     }

@@ -410,37 +410,52 @@ internal fun SettingItem(icon: String, title: String, sub: String? = null, onCli
 internal fun Chevron() = androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(20.dp))
 
 /**
- * The day's minutes for the picked apps, to the 5 minutes: from half an hour to four hours, on a
- * slider with a step either side. In strict mode they can only go down.
+ * The day's minutes for the picked apps (half an hour to four hours), and how many of them are open
+ * from the morning (up to half); each to the 5 minutes. In strict mode they can only go down.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun MinutesSetting(cfg: BudgetConfig, strict: Boolean, onConfig: (BudgetConfig) -> Unit) {
-    val min = BudgetConfig.MIN_MINUTES; val max = BudgetConfig.MAX_MINUTES
-    var v by remember(cfg.freeMinutes) { androidx.compose.runtime.mutableIntStateOf(cfg.freeMinutes) }
-    fun allowed(n: Int) = (n / 5 * 5).coerceIn(min, max).let { if (strict && it > cfg.freeMinutes) cfg.freeMinutes else it }
-    fun save(n: Int) { v = allowed(n); if (v != cfg.freeMinutes) onConfig(cfg.copy(freeMinutes = v)) }
+    // The day's most; then how much of it is open from the morning (the rest opens with the phone down).
+    MinutesRow(
+        "hourglass", tr("Minutes a day", "Napi keret"), tr("At most, for the picked apps together", "Legfeljebb ennyi, a kiválasztott appokra együtt"),
+        cfg.freeMinutes, BudgetConfig.MIN_MINUTES, BudgetConfig.MAX_MINUTES, canRaise = !strict,
+    ) { n -> onConfig(cfg.copy(freeMinutes = n).let { c -> c.copy(morningMinutes = cfg.morningMinutes.coerceAtMost(app.tend.core.Budget.morningMax(c))) }) }
+    MinutesRow(
+        "sun", tr("Open in the morning", "Reggel elérhető"),
+        tr("The rest opens with the phone down, minute for minute", "A többi a letett telefonnal oldódik fel, percre pontosan"),
+        cfg.morningMinutes, 0, app.tend.core.Budget.morningMax(cfg), canRaise = !strict,
+    ) { n -> onConfig(cfg.copy(morningMinutes = n)) }
+}
+
+/** One amount of minutes, to the 5 minutes: a slider with a step either side. In strict mode it only goes down. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun MinutesRow(icon: String, title: String, sub: String, value: Int, min: Int, max: Int, canRaise: Boolean, onSave: (Int) -> Unit) {
+    var v by remember(value, max) { androidx.compose.runtime.mutableIntStateOf(value.coerceIn(min, max)) }
+    fun allowed(n: Int) = (n / 5 * 5).coerceIn(min, max).let { if (!canRaise && it > value) value else it }
+    fun save(n: Int) { v = allowed(n); if (v != value) onSave(v) }
     // The same line in strict mode too (strict only stops the plus): nothing jumps when it's switched.
-    SettingItem("hourglass", tr("Minutes a day", "Napi keret"), tr("For the picked apps, together", "A kiválasztott appokra, együtt")) {
+    SettingItem(icon, title, sub) {
         Text(app.tend.core.InsightsOf.hours(v), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         StepButton(false, tr("5 minutes fewer", "5 perccel kevesebb"), v > min, diameter = 36.dp) { save(v - 5) }
         androidx.compose.material3.Slider(
             value = v.toFloat(), onValueChange = { v = allowed(it.roundToInt()) }, onValueChangeFinished = { save(v) },
-            valueRange = min.toFloat()..max.toFloat(),
-            modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = tr("Minutes a day", "Napi keret") },
+            valueRange = min.toFloat()..maxOf(max, min + 5).toFloat(),
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = title },
             // The same slider as the plant card's: a filled track, a round thumb, no tick marks.
             thumb = { Box(Modifier.size(24.dp).shadow(3.dp, androidx.compose.foundation.shape.CircleShape).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White).padding(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Brand.Moss)) },
             track = { state ->
                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-                    val f = (state.value - min) / (max - min).toFloat()
+                    val f = ((state.value - min) / (maxOf(max, min + 5) - min).toFloat()).coerceIn(0f, 1f)
                     drawRoundRect(Brand.Mint.copy(alpha = 0.28f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
                     drawRoundRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Brand.Mint, Brand.Moss)), size = androidx.compose.ui.geometry.Size(size.width * f, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
                 }
             },
         )
-        StepButton(true, tr("5 minutes more", "5 perccel több"), v < max && !(strict && v >= cfg.freeMinutes), diameter = 36.dp) { save(v + 5) }
+        StepButton(true, tr("5 minutes more", "5 perccel több"), v < max && (canRaise || v < value), diameter = 36.dp) { save(v + 5) }
     }
 }
 

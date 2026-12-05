@@ -251,8 +251,10 @@ class InterstitialActivity : ComponentActivity() {
     private fun ColumnScope.Locked(pkg: String, v: View) = PauseLayout(
         pkg, v.label, note = tr("out of minutes", "elfogytak a percek"),
         figure = { PauseBo(store.avatar, Mood.TIRED) },
-        title = AnnotatedString(tr("That's all for today.", "Mára ennyi volt.")),
-        body = tr("Tomorrow starts fresh. Till then, the time can grow something.", "Holnap tiszta lappal indulsz. Addig nőhet belőle valami."),
+        title = AnnotatedString(if (store.unlockable > 0) tr("That's all that's open now.", "Most ennyi volt nyitva.") else tr("That's all for today.", "Mára ennyi volt.")),
+        // More can open with the phone down: minute for minute, up to the day's.
+        body = if (store.unlockable > 0) tr("Put the phone down: every minute it rests opens one more (up to ${store.unlockable} today).", "Tedd le a telefont: minden letett perc egy újat nyit (ma még ${store.unlockable}).")
+            else tr("Tomorrow starts fresh. Till then, the time can grow something.", "Holnap tiszta lappal indulsz. Addig nőhet belőle valami."),
     ) {
         PrimaryButton(tr("Plant something instead", "Ültess inkább valamit"), {
             decide("instead")
