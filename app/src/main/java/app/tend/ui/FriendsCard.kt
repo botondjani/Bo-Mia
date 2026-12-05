@@ -54,12 +54,13 @@ import app.tend.data.Friends
 import kotlinx.coroutines.launch
 
 /**
- * Friends: who they are (companion, name), calling them to the fire, buddies, inviting someone
+ * Friends: who they are (companion, name, their island), planting together (calling them, or joining
+ * one planting now, both opening the quick picker), their calls with a "Plant" button, inviting someone
  * (link, QR code, 6-letter code), typing a friend's code, and accepting an invite that was opened.
  * Without an account it says what an account gives and links to Settings.
  */
 @Composable
-fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvite: Boolean = false) {
+fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvite: Boolean = false, onPlantWith: (String) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val signedIn = Account.user(context) != null
@@ -95,7 +96,8 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     }
 
     // What's new since you last looked (then it's seen): a few lines, not a history.
-    val notes = remember { Friends.unseenNotes(context).take(4) }
+    // Only calls to plant together now (older kinds of notes are gone from the app).
+    val notes = remember { Friends.unseenNotes(context).filter { it.kind == Friends.Kind.FIRE }.take(4) }
     LaunchedEffect(signedIn) {
         if (!signedIn) return@LaunchedEffect
         Friends.markSeen(context)
@@ -132,7 +134,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
         }
         if (signedIn) {
             val list = friends.orEmpty()
-            if (notes.isNotEmpty()) Card { notes.forEach { n -> NoteRow(n) } }
+            if (notes.isNotEmpty()) Card { notes.forEach { n -> NoteRow(n) { onPlantWith(n.name) } } }
             Text(if (list.isEmpty()) tr("YOUR FRIENDS", "A BARÁTAID") else tr("YOUR FRIENDS · ${list.size}", "A BARÁTAID · ${list.size}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             if (list.isEmpty()) Text(
                 if (offline) tr("Can't reach the server right now.", "Most nem érjük el a szervert.") else tr("No friends yet. Invite someone: when they accept, they show up here.", "Még nincs barátod. Hívj meg valakit: ha elfogadja, itt jelenik meg."),
@@ -142,13 +144,16 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 FriendRow(
                     f, onVisit = { visiting = f },
                     called = f.id in called,
+                    // Planting together: they get a call, and you choose what to plant right away.
                     onCall = {
                         called = called + f.id
                         scope.launch {
-                            if (Friends.send(context, f.id, Friends.Kind.FIRE)) { note = tr("${f.name} got your call. Put your phone down: your plant starts now.", "${f.name} megkapta a hívást. Tedd le a telefont: a növényed most indul."); app.tend.data.Stats.log(context, "fire_call") }
+                            if (Friends.send(context, f.id, Friends.Kind.FIRE)) { note = tr("${f.name} got your call.", "${f.name} megkapta a hívást."); app.tend.data.Stats.log(context, "fire_call"); onPlantWith(f.name) }
                             else { called = called - f.id; note = tr("Couldn't call ${f.name} right now (once an hour to each friend).", "Most nem sikerült hívni: ${f.name} (egy barátot óránként egyszer lehet).") }
                         }
                     },
+                    // Already planting: no call needed, just join.
+                    onJoin = { onPlantWith(f.name) },
                     onBlock = { blocking = f },
                 ) { removing = f }
             }
@@ -157,7 +162,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     }
 
     if (inviting) InviteDialog { inviting = false }
-    visiting?.let { f -> FriendGarden(f) { visiting = null } }
+    visiting?.let { f -> FriendGarden(f, onPlant = { visiting = null; onPlantWith(f.name) }) { visiting = null } }
     if (typing) EnterCodeDialog(onDismiss = { typing = false }) { code -> typing = false; note = null; scope.launch { lookUp(code) } }
     asking?.let { (code, owner) ->
         androidx.compose.material3.AlertDialog(
@@ -204,7 +209,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
 
 /** A friend: their week's island, how they're doing, and asking them to plant together; the rest behind ⋮. */
 @Composable
-private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(
+private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onJoin: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(
     Modifier.fillMaxWidth().surface(radius = 22.dp).tappable(label = tr("See ${f.name}'s garden", "${f.name} kertje"), onClick = onVisit).padding(10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -232,21 +237,26 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
                 ?: tr("${shared.plants.count { it.grown }} plants lately", "${shared.plants.count { it.grown }} növény mostanában"),
             style = MaterialTheme.typography.bodySmall, color = if (until != null) Brand.Moss else Brand.Muted, maxLines = 1,
         )
+        // Planting now: join them. Otherwise: call them (once an hour), and plant yourself.
+        val asked = called && until == null
         Row(
-            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(if (called) Brand.Sage else Brand.Moss)
-                .then(if (called) Modifier else Modifier.tappable(onClick = onCall)).padding(horizontal = 14.dp),
+            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(if (asked) Brand.Sage else Brand.Moss)
+                .then(if (asked) Modifier else Modifier.tappable(onClick = if (until != null) onJoin else onCall)).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TendIcons.Glyph("sprout", 16.dp, tint = if (called) Brand.Muted else Brand.OnMoss)
+            TendIcons.Glyph("sprout", 16.dp, tint = if (asked) Brand.Muted else Brand.OnMoss)
             Spacer(Modifier.width(6.dp))
-            Text(if (called) tr("Asked", "Hívva") else tr("Plant together", "Ültessünk együtt"), style = MaterialTheme.typography.labelMedium, color = if (called) Brand.Muted else Brand.OnMoss, maxLines = 1)
+            Text(
+                when { until != null -> tr("Plant alongside", "Ültess mellé"); asked -> tr("Called", "Hívva"); else -> tr("Plant together", "Ültessünk együtt") },
+                style = MaterialTheme.typography.labelMedium, color = if (asked) Brand.Muted else Brand.OnMoss, maxLines = 1,
+            )
         }
     }
 }
 
 /** The friends page: what to do first at the top, what you can do together, then your friends. */
 @Composable
-fun FriendsScreen(onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite: Boolean, onBack: () -> Unit) = Column(
+fun FriendsScreen(onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite: Boolean, onPlantWith: (String) -> Unit = {}, onBack: () -> Unit) = Column(
     Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.s, bottom = Space.xl),
     verticalArrangement = Arrangement.spacedBy(Space.m),
 ) {
@@ -255,24 +265,30 @@ fun FriendsScreen(onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite:
         Spacer(Modifier.width(Space.m))
         Text(tr("Friends", "Barátok"), style = MaterialTheme.typography.headlineMedium)
     }
-    FriendsCard(onOpenSettings, onChanged, openInvite)
+    FriendsCard(onOpenSettings, onChanged, openInvite, onPlantWith)
 }
 
-/** "Anna calls you to the campfire · 2 hours ago" */
+/** "Anna asks you to plant together · 5 minutes ago", and planting with her right there. */
 @Composable
-private fun NoteRow(n: Friends.Note) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-    Face(n.companion, 28)
+private fun NoteRow(n: Friends.Note, onPlant: () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Face(n.companion, 32)
     Spacer(Modifier.width(10.dp))
-    Text(n.kind.received(n.name), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-    Text(
-        android.text.format.DateUtils.getRelativeTimeSpanString(n.at, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
-        style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
-    )
+    Column(Modifier.weight(1f)) {
+        Text(n.kind.received(n.name), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            android.text.format.DateUtils.getRelativeTimeSpanString(n.at, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
+            style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
+        )
+    }
+    Spacer(Modifier.width(8.dp))
+    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(Brand.Moss).tappable(onClick = onPlant).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Text(tr("Plant", "Ültetek"), style = MaterialTheme.typography.labelMedium, color = Brand.OnMoss, maxLines = 1)
+    }
 }
 
 /** A friend's garden: their companion as they're dressed, and their latest plants with their decorations. */
 @Composable
-private fun FriendGarden(f: Friends.Friend, onClose: () -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+private fun FriendGarden(f: Friends.Friend, onPlant: () -> Unit, onClose: () -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
     val shared = remember(f.garden) { app.tend.core.GardenShare.decode(f.garden) }
     Column(Modifier.fillMaxWidth().surface(radius = 28.dp).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -289,7 +305,11 @@ private fun FriendGarden(f: Friends.Friend, onClose: () -> Unit) = androidx.comp
             }
         }
         GardenBed(shared.plants, minRows = 2, decor = shared.decor)
-        SecondaryButton(tr("Close", "Bezárás"), onClose)
+        val planting = (f.focusUntil ?: 0) > System.currentTimeMillis()
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(tr("Close", "Bezárás"), onClose, modifier = Modifier.weight(1f))
+            PrimaryButton(if (planting) tr("Plant alongside", "Ültess mellé") else tr("Plant", "Ültetek"), onPlant, modifier = Modifier.weight(1f))
+        }
     }
 }
 

@@ -588,7 +588,11 @@ class MainActivity : ComponentActivity() {
                 },
             )
 
-            p == "FRIENDS" -> app.tend.ui.FriendsScreen({ screen = Screen.SETTINGS }, { saveProfile(); refresh++ }, openInvite.also { if (it) openInvite = false }) { screen = Screen.HOME }
+            p == "FRIENDS" -> app.tend.ui.FriendsScreen(
+                { screen = Screen.SETTINGS }, { saveProfile(); refresh++ }, openInvite.also { if (it) openInvite = false },
+                // Planting with a friend: the quick picker, their name on it (unless one is already growing).
+                onPlantWith = { name -> if (store.focusStartedAt == 0L) { plantWith = name; quickPlant = true } },
+            ) { screen = Screen.HOME }
 
             p == "PERMISSIONS" -> PermissionsScreen(store.avatar, permissionActions()) {
                 MonitorService.start(this)

@@ -499,7 +499,7 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                     val bo = d * 0.2f
                     Box(Modifier.align(Alignment.Center).offset(x = d * 0.2f, y = d * 0.13f - bo / 2).graphicsLayer { translationX = -d.toPx() * 0.09f * walk.value }) {
                         // The can, held out toward the plant, water falling.
-                        if (watering) WateringCan(bo * 0.6f, -1f, drip, Modifier.align(Alignment.TopStart).offset(x = -bo * 0.42f, y = bo * 0.18f))
+                        if (watering) WateringCan(bo * 0.8f, -1f, drip, Modifier.align(Alignment.TopStart).offset(x = -bo * 0.62f, y = bo * 0.02f))
                         Box(
                             Modifier.graphicsLayer { translationY = -14f * density * hop.value; rotationZ = 14f * wiggle.value }
                                 .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { pokeBo() },

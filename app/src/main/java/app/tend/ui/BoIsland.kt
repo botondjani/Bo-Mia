@@ -83,25 +83,41 @@ internal fun seasonLine(s: Season): String = when (s) {
 }
 
 /**
- * A watering can, tipped toward [facing] (-1 left, 1 right), water drops falling from its rose: [phase]
- * (0 to 1, repeating) moves the drops.
+ * A watering can held out toward [facing] (-1 left, 1 right) and tipped forward: the spout points down
+ * at the plant, and water falls from its rose in a short arc ([phase], 0 to 1 repeating, moves the drops).
+ * The can sits in the upper part; the water falls through the lower part, so give it room below.
  */
 @Composable
 internal fun WateringCan(size: Dp, facing: Float, phase: Float, modifier: Modifier = Modifier) = Canvas(modifier.size(size).graphicsLayer { scaleX = facing }) {
     val w = this.size.width
-    rotate(28f, Offset(w * 0.45f, w * 0.5f)) {
-        // The handle, then the body (painted tin, lit from the upper left), the spout and its rose.
-        drawArc(Color(0xFF5E86A8), 200f, 140f, false, Offset(w * 0.22f, w * 0.18f), Size(w * 0.42f, w * 0.36f), style = Stroke(w * 0.06f, cap = StrokeCap.Round))
-        drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFA9CDE6), Color(0xFF6F9CC2), Color(0xFF557FA6)), w * 0.2f, w * 0.66f), Offset(w * 0.2f, w * 0.34f), Size(w * 0.46f, w * 0.4f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f))
-        drawLine(Color.White.copy(alpha = 0.45f), Offset(w * 0.27f, w * 0.42f), Offset(w * 0.27f, w * 0.64f), w * 0.035f, StrokeCap.Round)
-        drawLine(Color(0xFF557FA6), Offset(w * 0.24f, w * 0.68f), Offset(w * 0.04f, w * 0.4f), w * 0.06f, StrokeCap.Round)
-        drawOval(Color(0xFF6F9CC2), Offset(w * 0.0f, w * 0.33f), Size(w * 0.1f, w * 0.14f))
+    // Drawn facing right: body on the left, spout reaching up and right; then tipped forward.
+    val pivot = Offset(w * 0.36f, w * 0.3f)
+    val tilt = 52f
+    val tipLocal = Offset(w * 0.84f, w * 0.27f)
+    rotate(tilt, pivot) {
+        // The handle over the back, the body (painted tin, lit from the upper left), a band, the spout and its rose.
+        drawArc(Color(0xFF4F7699), 180f, 180f, false, Offset(w * 0.12f, w * 0.1f), Size(w * 0.36f, w * 0.3f), style = Stroke(w * 0.055f, cap = StrokeCap.Round))
+        drawRoundRect(
+            Brush.horizontalGradient(listOf(Color(0xFFB4D6EE), Color(0xFF79A6CC), Color(0xFF557FA6)), w * 0.1f, w * 0.52f),
+            Offset(w * 0.1f, w * 0.22f), Size(w * 0.42f, w * 0.3f), androidx.compose.ui.geometry.CornerRadius(w * 0.07f),
+        )
+        drawLine(Color(0xFF4F7699).copy(alpha = 0.5f), Offset(w * 0.1f, w * 0.3f), Offset(w * 0.52f, w * 0.3f), w * 0.02f)
+        drawLine(Color.White.copy(alpha = 0.5f), Offset(w * 0.16f, w * 0.34f), Offset(w * 0.16f, w * 0.46f), w * 0.03f, StrokeCap.Round)
+        val spout = Path().apply {
+            moveTo(w * 0.48f, w * 0.44f); lineTo(w * 0.83f, w * 0.255f); lineTo(w * 0.85f, w * 0.29f); lineTo(w * 0.52f, w * 0.5f); close()
+        }
+        drawPath(spout, Brush.linearGradient(listOf(Color(0xFF79A6CC), Color(0xFF4F7699)), Offset(w * 0.5f, w * 0.45f), Offset(w * 0.85f, w * 0.27f)))
+        rotate(-25f, tipLocal) { drawOval(Brush.verticalGradient(listOf(Color(0xFF8DB6D8), Color(0xFF4F7699)), tipLocal.y - w * 0.07f, tipLocal.y + w * 0.07f), tipLocal - Offset(w * 0.03f, w * 0.07f), Size(w * 0.06f, w * 0.14f)) }
     }
-    // Drops, falling from the rose (it ends up at the lower left once tipped).
-    for (i in 0 until 4) {
-        val t = (phase + i * 0.25f) % 1f
-        val p = Offset(w * (0.06f - t * 0.06f), w * (0.52f + t * 0.46f))
-        drawCircle(Color(0xFF8CC8F0).copy(alpha = 1f - t * 0.6f), w * 0.035f, p)
+    // The rose, where it ends up once tipped; the water leaves it forward and falls.
+    val a = Math.toRadians(tilt.toDouble())
+    val d = tipLocal - pivot
+    val tip = pivot + Offset((d.x * kotlin.math.cos(a) - d.y * kotlin.math.sin(a)).toFloat(), (d.x * kotlin.math.sin(a) + d.y * kotlin.math.cos(a)).toFloat())
+    for (stream in 0 until 3) for (i in 0 until 4) {
+        val t = (phase + i * 0.25f + stream * 0.12f) % 1f
+        val spread = (stream - 1) * w * 0.03f
+        val p = tip + Offset(w * 0.02f + spread + t * w * 0.08f, t * t * w * 0.36f + t * w * 0.06f)
+        drawOval(Color(0xFF8CC8F0).copy(alpha = 0.95f - t * 0.55f), p - Offset(w * 0.014f, w * 0.022f), Size(w * 0.028f, w * 0.044f))
     }
 }
 
@@ -181,8 +197,8 @@ fun BoOnIsland(avatar: Avatar, plants: List<Plant>, width: Dp, line: () -> Strin
         CharacterView(avatar, Mood.HAPPY, bo, Modifier.graphicsLayer { scaleX = if (facing < 0) 1f else -1f })
     }
     if (doing == Doing.WATER) WateringCan(
-        bo * 0.62f, facing, drip,
-        Modifier.offset(x = width * x.value + (if (facing < 0) -bo * 0.95f else bo * 0.33f), y = width * y.value - bo * 0.78f),
+        bo * 0.72f, facing, drip,
+        Modifier.offset(x = width * x.value + (if (facing < 0) -bo * 1.0f else bo * 0.28f), y = width * y.value - bo * 0.92f),
     )
     AnimatedVisibility(
         said != null,
