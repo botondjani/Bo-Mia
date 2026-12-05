@@ -251,3 +251,23 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Row(
         }
     }
 }
+
+/**
+ * A column whose last child takes whatever height is left (at least [minLast]), so a page fills the
+ * screen when it's short and simply scrolls when it's long.
+ */
+@Composable
+fun FillLastColumn(spacing: Dp, minLast: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(content, modifier) { items, c ->
+        val gap = spacing.roundToPx()
+        val width = c.maxWidth
+        val heads = items.dropLast(1).map { it.measure(androidx.compose.ui.unit.Constraints(minWidth = width, maxWidth = width)) }
+        val used = heads.sumOf { it.height } + gap * (items.size - 1).coerceAtLeast(0)
+        val lastHeight = maxOf(minLast.roundToPx(), c.minHeight - used)
+        val last = items.lastOrNull()?.measure(androidx.compose.ui.unit.Constraints.fixed(width, lastHeight))
+        layout(width, used + (last?.height ?: 0)) {
+            var y = 0
+            heads.forEach { it.place(0, y); y += it.height + gap }
+            last?.place(0, y)
+        }
+    }

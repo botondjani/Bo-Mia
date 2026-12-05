@@ -46,7 +46,7 @@ HETI ÖSSZESÍTÉS
 A heted egy pillantással: mennyit voltál telefon nélkül, mi nőtt ki, mennyit telefonoztál naponta, a múlt héthez képest. Hónapokra és évekre visszamenőleg is.
 
 EGYÜTT KÖNNYEBB
-Vedd fel a barátaidat, nézd meg a kertjüket, hívd őket a tűzhöz, és tegyétek le egyszerre a telefont. Nincs chat, nincs hírfolyam, nincsenek lájkok.
+Vedd fel a barátaidat, nézd meg a kertjüket, és ültessetek együtt: egyszerre teszitek le a telefont, és mindkettőtöknél nő valami. Nincs chat, nincs hírfolyam, nincsenek lájkok.
 
 A TE ADATAID
 Nincs reklám, nincs követés, fiók sem kell. Csak mentéshez vagy a barátokhoz kell belépni. Az appjaid listája soha nem hagyja el a telefonod.

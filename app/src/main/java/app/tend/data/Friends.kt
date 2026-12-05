@@ -187,8 +187,8 @@ object Friends {
         nm.notify(
             23,
             android.app.Notification.Builder(c, CHANNEL).setSmallIcon(app.tend.R.drawable.ic_notification)
-                .setContentTitle(tr("${f.name} put the phone down", "${f.name} letette a telefont"))
-                .setContentText(tr("Phone-free for $minutes more minutes. Join?", "Még $minutes percig telefon nélkül. Csatlakozol?"))
+                .setContentTitle(tr("${f.name} is planting", "${f.name} most ültet"))
+                .setContentText(tr("Phone down for $minutes more minutes. Plant alongside?", "Még $minutes percig nő a növénye. Ültetsz mellé?"))
                 .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(f.until - System.currentTimeMillis()).build(),
         )
         Stats.log(c, "fire_note")
@@ -244,7 +244,7 @@ object Friends {
 
         /** How it reads for whoever got it: "Anna waved at you". */
         fun received(name: String) = when (this) {
-            FIRE -> tr("$name calls you to the fire", "$name a tűzhöz hív")
+            FIRE -> tr("$name asks you to plant together", "$name hív, hogy ültessetek együtt")
             BUDDY_ASK -> tr("$name asks you to be their buddy", "$name a pajtásának kér")
             BUDDY_ALERT -> tr("Your buddy $name could use you now", "$name pajtásod most rád számít")
         }
@@ -365,7 +365,7 @@ object Friends {
         nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL, tr("Friends", "Barátok"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
         val first = fresh.firstOrNull { it.kind == Kind.FIRE } ?: fresh.first()
         val text = when (first.kind) {
-            Kind.FIRE -> tr("Put your phones down together. Tap to join.", "Tegyétek le együtt a telefont. Koppints, és csatlakozol.")
+            Kind.FIRE -> tr("Put your phones down at the same time, and something grows for both of you. Tap to start.", "Tegyétek le egyszerre a telefont, és mindkettőtöknél nő valami. Koppints az indításhoz.")
             Kind.BUDDY_ASK -> tr("Say yes or no under Friends.", "A Barátoknál mondhatsz igent vagy nemet.")
             Kind.BUDDY_ALERT -> if (first.thing == STRICT_OFF) tr("They turned Strict off. A cheer might help.", "Kikapcsolta a Szigorút. Egy taps jól jöhet neki.") else tr("Over their minutes 3 times this week. A cheer might help.", "A héten háromszor túllépte a keretét. Egy taps jól jöhet neki.")
         } + if (fresh.size > 1) tr(" And ${fresh.size - 1} more from friends.", " És még ${fresh.size - 1} a barátaidtól.") else ""

@@ -113,7 +113,7 @@ private const val ISLAND_CY = 0.44f
 private const val ISLAND_RX = 0.44f
 private const val ISLAND_RY = 0.2f
 private const val ISLAND_DEPTH = 0.12f
-private const val ISLAND_HEIGHT = 0.84f
+internal const val ISLAND_HEIGHT = 0.84f
 
 /** Plants spread over the top in a sunflower's spiral (even, never in rows), decorations along the front rim. */
 private fun spots(plants: Int, decor: Int): Pair<List<Spot>, List<Spot>> {
@@ -143,6 +143,27 @@ private fun spots(plants: Int, decor: Int): Pair<List<Spot>, List<Spot>> {
  */
 @Composable
 fun GardenBed(plants: List<Plant>, modifier: Modifier = Modifier, date: LocalDate = LocalDate.now(), @Suppress("UNUSED_PARAMETER") minRows: Int = 2, decor: Collection<app.tend.core.Decor> = LocalDecor.current, onTap: ((Plant) -> Unit)? = null) {
+    // An island holds [ISLAND_MAX] plants well; beyond that, the finest of them, and "+N" for the rest.
+    val shown = remember(plants) { finest(plants) }
+    Box(modifier) {
+        IslandBed(shown, Modifier, date, decor, onTap)
+        if (plants.size > shown.size) Text(
+            "+${plants.size - shown.size}", style = MaterialTheme.typography.labelMedium, color = Brand.Moss,
+            modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Brand.Card).padding(horizontal = 10.dp, vertical = 4.dp)
+                .semantics { contentDescription = tr("${plants.size - shown.size} more plants", "még ${plants.size - shown.size} növény") },
+        )
+    }
+}
+
+/** How many plants an island shows before it gets crowded. */
+const val ISLAND_MAX = 21
+
+/** The finest [ISLAND_MAX] plants (grown ones first, the longest), in the order they were planted. */
+fun finest(plants: List<Plant>, max: Int = ISLAND_MAX): List<Plant> =
+    if (plants.size <= max) plants else plants.sortedWith(compareByDescending<Plant> { it.grown }.thenByDescending { it.minutes }).take(max).sortedBy { it.start }
+
+@Composable
+private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, decor: Collection<app.tend.core.Decor>, onTap: ((Plant) -> Unit)?) {
     val season = Season.of(date)
     val special = SpecialTime.on(date)
     val shownDecor = decor.sortedBy { it.ordinal }
@@ -336,9 +357,11 @@ fun SeasonLine(date: LocalDate) {
 @Composable
 private fun ShopTile(
     title: String, whenSold: String?, price: Int, coins: Int, owned: Boolean, forSale: Boolean, modifier: Modifier,
-    ownedLabel: String = tr("Yours", "Megvan"), onOwned: (() -> Unit)? = null, onBuy: () -> Unit, picture: @Composable () -> Unit,
+    ownedLabel: String = tr("Yours", "Megvan"), onOwned: (() -> Unit)? = null, onBuy: () -> Unit, onOpen: (() -> Unit)? = null, picture: @Composable () -> Unit,
 ) = Column(
-    modifier.surface(radius = 18.dp).then(if (owned && onOwned != null) Modifier.tappable(label = ownedLabel, onClick = onOwned) else Modifier).padding(horizontal = 6.dp, vertical = 10.dp),
+    modifier.surface(radius = 18.dp)
+        .then(if (onOpen != null) Modifier.tappable(label = tr("See how it grows", "Hogyan nő"), onClick = onOpen) else if (owned && onOwned != null) Modifier.tappable(label = ownedLabel, onClick = onOwned) else Modifier)
+        .padding(horizontal = 6.dp, vertical = 10.dp),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
     picture()
@@ -388,12 +411,14 @@ fun ShopScreen(
     val today = LocalDate.now()
     var tab by rememberSaveable { mutableStateOf(if (SpecialTime.on(today) != null) 2 else 0) }
     var note by remember { mutableStateOf<String?>(null) }
+    // A seed opened: how it grows, bloom by bloom.
+    var detail by remember { mutableStateOf<Species?>(null) }
     fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)
     // Any mix of seeds and decorations, as tiles in one grid.
     @Composable fun Tile(item: Any, m: Modifier) = when (item) {
-        is Species -> ShopTile(item.title, item.whenSold, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }) { SpeciesIcon(item, 52.dp) }
+        is Species -> ShopTile(item.title, item.whenSold, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 52.dp) }
         is app.tend.core.Decor -> ShopTile(item.title, item.whenSold, item.price, coins, item in decor, item.forSale(today), m, ownedLabel = tr("In the garden", "Kertben"), onBuy = { buy(item.price, onBuyDecor(item)) }) { DecorIcon(item, 52.dp) }
         else -> Unit
     }
@@ -425,8 +450,9 @@ fun ShopScreen(
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         when (tab) {
-            0 -> Seeds(sorted(Species.entries, { it in seeds }, { it.forSale(today) }))
-            1 -> Decors(sorted(app.tend.core.Decor.entries, { it in decor }, { it.forSale(today) }))
+            // What you can still get: on sale now first. (Your seeds are where you plant; your things in the garden.)
+            0 -> Seeds(sorted(Species.entries.filter { it !in seeds }, { false }, { it.forSale(today) }))
+            1 -> Decors(sorted(app.tend.core.Decor.entries.filter { it !in decor }, { false }, { it.forSale(today) }))
             else -> {
                 // What's only now: the special time (and how long it lasts), then the season's.
                 if (special != null) {
@@ -450,7 +476,55 @@ fun ShopScreen(
             }
         }
     }
+    detail?.let { sp -> SpeciesSheet(sp, coins, owned = sp in seeds, forSale = sp.forSale(today), onBuy = { buy(sp.price, onBuySeed(sp)); detail = null }) { detail = null } }
 }
+
+/**
+ * A seed, as it grows: the bloom it reaches at each length (15 minutes to 2 hours), each shown on its
+ * island with the coins it pays, and buying it.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun SpeciesSheet(sp: Species, coins: Int, owned: Boolean, forSale: Boolean, onBuy: () -> Unit, onClose: () -> Unit) =
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, containerColor = Brand.Sage) { SpeciesDetail(sp, coins, owned, forSale, onBuy) }
+
+/** The sheet's content: the bloom picked, its picture, the blooms to pick from, the coins, buying. */
+@Composable
+internal fun SpeciesDetail(sp: Species, coins: Int, owned: Boolean, forSale: Boolean, onBuy: () -> Unit) {
+        var stage by rememberSaveable { mutableStateOf(app.tend.core.Bloom.BUNCH) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(sp.title, style = MaterialTheme.typography.headlineSmall)
+            Text(tr("The longer the phone is down, the finer it grows.", "Minél tovább van letéve a telefon, annál szebb lesz."), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            androidx.compose.animation.Crossfade(stage, label = "stage") { b ->
+                Canvas(Modifier.fillMaxWidth(0.8f).aspectRatio(1f).clearAndSetSemantics { contentDescription = "${sp.title}, ${b.title.lowercase()}" }) { plantOnIsland(sp, b.size, size.width, size.height, 3) }
+            }
+            // The blooms, each with its length: tap one to see it.
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                app.tend.core.Bloom.entries.forEach { b ->
+                    val on = b == stage
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Brand.Moss else Brand.Card)
+                            .semantics { selected = on }.tappable(role = Role.Tab) { stage = b }.padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(lengthText(maxOf(b.from, app.tend.core.Tasks.TIMER_MIN)), style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else Brand.Moss, maxLines = 1)
+                        Text(b.title.lowercase(), style = MaterialTheme.typography.bodySmall, color = if (on) Brand.OnMoss else Brand.Muted, maxLines = 1)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
+                Text(tr("+${stage.coins} coins when it grows", "+${stage.coins} érme, ha kinő"), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink)
+            }
+            when {
+                owned -> Text(tr("It's yours: pick it when you plant.", "Megvan: ültetéskor választhatod."), style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
+                !forSale -> Text(sp.whenSold?.let { tr("Sold: $it", "Kapható: $it") } ?: tr("Not sold now", "Most nem kapható"), style = MaterialTheme.typography.bodyMedium)
+                coins >= sp.price -> PrimaryButton(tr("Buy · ${sp.price} coins", "Megveszem · ${sp.price} érme"), onBuy)
+                else -> Text(tr("${sp.price - coins} more coins needed", "Még ${sp.price - coins} érme kell"), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+
 
 /** The plant growing during a session: from a sprout to full size as the minutes pass. */
 @Composable
@@ -558,7 +632,7 @@ fun PlantCard(
     // The seed, round, beside Start: the same height, Start takes the rest.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(56.dp).clip(CircleShape).background(Brand.Sage).border(1.5.dp, Brand.Mint.copy(alpha = 0.6f), CircleShape)
+            Modifier.size(56.dp).clip(CircleShape).background(Brand.Sage)
                 .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,
@@ -593,26 +667,22 @@ internal fun SeedSheet(seeds: List<Species>, chosen: Species, bloom: app.tend.co
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Text(tr("What will you plant?", "Mit ültetsz?"), style = MaterialTheme.typography.headlineSmall)
-    Text(tr("As it would grow now: ${bloom.title.lowercase()}.", "Ahogy most nőne: ${bloom.title.lowercase()}."), style = MaterialTheme.typography.bodySmall)
-    val today = LocalDate.now()
-    val more = Species.entries.filter { it !in seeds && it.forSale(today) }
-    @Composable fun Tile(sp: Species, owned: Boolean, m: Modifier) = Column(
-        m.clip(RoundedCornerShape(20.dp)).background(Brand.Card)
-            .border(2.dp, if (sp == chosen) Brand.Moss else Color.Transparent, RoundedCornerShape(20.dp))
-            .semantics { if (owned) selected = sp == chosen }
-            .tappable(role = if (owned) Role.RadioButton else Role.Button, label = if (owned) null else tr("In the shop", "A boltban")) { if (owned) onPick(sp) else onShop?.invoke() }
-            .padding(bottom = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Canvas(Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { alpha = if (owned) 1f else 0.5f }) { plantOnIsland(sp, bloom.size, size.width, size.height, sp.ordinal) }
-        Text(sp.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, color = if (owned) Brand.Ink else Brand.Muted)
-        if (!owned) Row(verticalAlignment = Alignment.CenterVertically) { CoinIcon(12.dp); Spacer(Modifier.width(3.dp)); Text("${sp.price}", style = MaterialTheme.typography.bodySmall) }
+    Text(tr("Your seeds, as each would grow now: ${bloom.title.lowercase()}.", "A magjaid, ahogy most nőnének: ${bloom.title.lowercase()}."), style = MaterialTheme.typography.bodySmall)
+    // The seeds you have; the chosen one on a soft green, with a tick (no frame).
+    TileGrid(seeds) { sp, m ->
+        val on = sp == chosen
+        Box(m.clip(RoundedCornerShape(20.dp)).background(if (on) Brand.Picked else Brand.Card).semantics { selected = on }.tappable(role = Role.RadioButton) { onPick(sp) }) {
+            Column(Modifier.padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) { plantOnIsland(sp, bloom.size, size.width, size.height, sp.ordinal) }
+                Text(sp.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, color = if (on) Brand.Moss else Brand.Ink)
+            }
+            if (on) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp).clip(CircleShape).background(Brand.Moss), contentAlignment = Alignment.Center) {
+                Icon(TendIcons.vector("check"), null, tint = Brand.OnMoss, modifier = Modifier.size(14.dp))
+            }
+        }
     }
-    TileGrid(seeds) { sp, m -> Tile(sp, true, m) }
-    if (more.isNotEmpty() && onShop != null) {
-        Text(tr("IN THE SHOP", "A BOLTBAN"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-        TileGrid(more) { sp, m -> Tile(sp, false, m) }
-    }
+    // More seeds: the shop.
+    if (onShop != null) SecondaryButton(tr("Visit the shop", "Bolt megnyitása"), onShop, modifier = Modifier.padding(top = 4.dp))
 }
 
 /** The garden island as a bitmap [px] wide, for the home-screen widget. */

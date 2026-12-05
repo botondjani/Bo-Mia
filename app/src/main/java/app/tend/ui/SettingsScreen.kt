@@ -600,6 +600,6 @@ private fun FriendsPrivacy() = Card {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun save() { scope.launch { app.tend.data.Friends.saveSettings(ctx) } }
     var fire by remember { androidx.compose.runtime.mutableStateOf(store.shareFire) }
-    SwitchRow(tr("You at the fire", "Te a tűznél"), tr("While you're phone-free", "Amíg telefon nélkül vagy"), fire) { fire = it; store.shareFire = it; save() }
+    SwitchRow(tr("When you're planting", "Amikor ültetsz"), tr("Friends see your plant growing, and can plant alongside", "A barátaid látják, hogy nő a növényed, és ültethetnek melléd"), fire) { fire = it; store.shareFire = it; save() }
     Text(tr("Your minutes and apps are never shown.", "A perceid és az appjaid soha nem látszanak."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }

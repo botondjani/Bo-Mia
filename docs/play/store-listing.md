@@ -65,7 +65,7 @@ YOUR WEEK
 Your week at a glance: how long you were off the phone, what grew, how long you were on it a day, against last week. Months and years back, too.
 
 BETTER TOGETHER
-Add friends, visit their gardens, call them to the fire and put your phones down at the same time. No chat, no feed, no likes.
+Add friends, visit their gardens, and plant together: put your phones down at the same time, and something grows for both of you. No chat, no feed, no likes.
 
 PRIVATE
 No ads, no tracking, no account needed. Log in only for a backup or friends. Your app list never leaves your phone.

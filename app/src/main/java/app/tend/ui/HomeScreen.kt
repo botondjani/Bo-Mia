@@ -171,10 +171,13 @@ fun HomeScreen(
     if (explain) MinutesDialog(cfg, canClose = permissions.overlay, onDayOff = onDayOff, onChange = onChangeRules) { explain = false }
     val remaining = Budget.remainingMinutes(cfg, day)
     val context = androidx.compose.ui.platform.LocalContext.current
-    Column(
-        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.xl),
-        verticalArrangement = Arrangement.spacedBy(Space.m),
+    // The page fills the screen (the week's garden takes the rest) and still gives a little when pulled.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
+    val screenH = maxHeight
+    FillLastColumn(
+        Space.m, minLast = 300.dp,
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m).heightIn(min = screenH - Space.xs - Space.m),
     ) {
         TodayHeader(day.date, remaining to cfg.freeMinutes.coerceAtLeast(1), { explain = true }) {
             IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onOpenSettings)
@@ -227,18 +230,18 @@ fun HomeScreen(
                 // A friend at the fire: join them.
                 val until = java.time.Instant.ofEpochMilli(f.until).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
                 Notice(
-                    "friends", tr("${f.name}${if (atFire.size > 1) " and ${atFire.size - 1} more" else ""} at the fire", "${f.name}${if (atFire.size > 1) " és még ${atFire.size - 1} barátod" else ""} a tűznél ül"),
-                    tr("Phone-free until ${"%d:%02d".format(until.hour, until.minute)}. Put yours down too.", "${"%d:%02d".format(until.hour, until.minute)}-ig telefon nélkül. Tedd le te is."), { onJoin(f) },
+                    "friends", tr("${f.name}${if (atFire.size > 1) " and ${atFire.size - 1} more" else ""} planting now", "${f.name}${if (atFire.size > 1) " és még ${atFire.size - 1} barátod" else ""} most ültet"),
+                    tr("Until ${"%d:%02d".format(until.hour, until.minute)}. Plant alongside them.", "${"%d:%02d".format(until.hour, until.minute)}-ig nő a növénye. Ültess mellé."), { onJoin(f) },
                 )
             }
             "call" -> if (fireCall != null) Column(
                 // A friend calling to the fire (nobody's there yet): one tap puts your phone down too.
                 Modifier.fillMaxWidth().surface(radius = 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(tr("$fireCall calls you to the fire", "$fireCall a tűzhöz hív"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("$fireCall asks you to plant together", "$fireCall hív, hogy ültessetek együtt"), style = MaterialTheme.typography.titleMedium)
                 Text(tr("Put your phones down together.", "Tegyétek le együtt a telefont."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChipButton(tr("Join", "Csatlakozom"), onAnswerCall)
+                    ChipButton(tr("Plant", "Ültetek"), onAnswerCall)
                     ChipButton(tr("Not now", "Most nem"), onDismissCall, filled = false)
                 }
             }
@@ -265,7 +268,7 @@ fun HomeScreen(
             Notice("sparkle", tr("The phone came back a little early", "A telefon kicsit korán került elő"), tr("Tap to put this away, and try again later.", "Koppints, és eltűnik. Később újra megpróbálhatod."), onDismissBroken)
         }
         if (main != "fire" && focusSecondsLeft == null) atFire.firstOrNull()?.let { f ->
-            todo += { Notice("friends", tr("${f.name} is at the fire", "${f.name} a tűznél ül"), tr("Put your phone down too.", "Tedd le te is a telefont."), { onJoin(f) }) }
+            todo += { Notice("friends", tr("${f.name} is planting", "${f.name} most ültet"), tr("Plant alongside them.", "Ültess mellé."), { onJoin(f) }) }
         }
         // The trial's last days: said once a day on home, never in the way.
         if (plusDaysLeft != null && plusDaysLeft <= 3) todo += {
@@ -310,9 +313,8 @@ fun HomeScreen(
 
         if (main != "phone") PhoneDown()
 
-        WeekGardenCard(garden, screenDays, appDays, onOpenGarden)
-
-
+        WeekGardenCard(garden, screenDays, appDays, onOpen = onOpenGarden)
+    }
     }
 }
 

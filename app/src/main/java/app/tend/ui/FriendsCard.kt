@@ -42,6 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.sp
@@ -101,6 +104,20 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+        // What friends are for here, at the top: planting together.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(if (Brand.dark) listOf(Color(0xFF1F3A2C), Color(0xFF16261D)) else listOf(Color(0xFFDDEFD6), Color(0xFFF1F8EC))))
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Canvas(Modifier.size(84.dp)) { plantOnIsland(app.tend.core.Species.DAISY, 3, size.width, size.height, 2) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Plant together", "Ültessetek együtt"), style = MaterialTheme.typography.titleLarge)
+                Text(tr("Ask a friend: you put your phones down at the same time, and something grows for both of you.", "Hívj egy barátot: egyszerre teszitek le a telefont, és mindkettőtöknél nő valami."), style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (!signedIn) Card {
             Text(
                 if (Friends.pendingCode(context) != null) tr("Someone invited you. Log in to accept.", "Valaki meghívott. Lépj be, hogy elfogadhasd.")
@@ -108,18 +125,10 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 style = MaterialTheme.typography.bodyMedium,
             )
             PrimaryButton(tr("Log in", "Belépés"), onOpenSettings)
-        } else {
-            // What to do first, at the top: invite, or type the code someone sent.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton(tr("Invite a friend", "Meghívás"), { inviting = true }, modifier = Modifier.weight(1f))
-                SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f))
-            }
-        }
-        // What friends can do together, said once, plainly.
-        Card {
-            Text(tr("TOGETHER", "EGYÜTT"), style = MaterialTheme.typography.labelSmall)
-            Together("fire", tr("Call to the fire", "Hívás a tűzhöz"), tr("They get a note; put your phones down at the same time.", "Értesítést kap, és egyszerre teszitek le a telefont."))
-            Together("flower", tr("Visit their garden", "Kertlátogatás"), tr("See what grew for them this week.", "Megnézed, mi nőtt nála a héten."))
+        } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Adding someone: invite, or type the code someone sent.
+            SecondaryButton(tr("Invite a friend", "Meghívás"), { inviting = true }, modifier = Modifier.weight(1f))
+            SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f))
         }
         if (signedIn) {
             val list = friends.orEmpty()
@@ -136,7 +145,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                     onCall = {
                         called = called + f.id
                         scope.launch {
-                            if (Friends.send(context, f.id, Friends.Kind.FIRE)) { note = tr("${f.name} hears the call. Put your phone down and meet at the fire.", "${f.name} hallja a hívást. Tedd le a telefont, és találkoztok a tűznél."); app.tend.data.Stats.log(context, "fire_call") }
+                            if (Friends.send(context, f.id, Friends.Kind.FIRE)) { note = tr("${f.name} got your call. Put your phone down: your plant starts now.", "${f.name} megkapta a hívást. Tedd le a telefont: a növényed most indul."); app.tend.data.Stats.log(context, "fire_call") }
                             else { called = called - f.id; note = tr("Couldn't call ${f.name} right now (once an hour to each friend).", "Most nem sikerült hívni: ${f.name} (egy barátot óránként egyszer lehet).") }
                         }
                     },
@@ -193,63 +202,44 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
 }
 
 
-/** One thing friends can do together: an icon, what it is, what it does. */
+/** A friend: their week's island, how they're doing, and asking them to plant together; the rest behind ⋮. */
 @Composable
-private fun Together(icon: String, title: String, what: String) = Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-    TendIcons.Badge(icon, 36.dp)
-    Spacer(Modifier.width(12.dp))
-    Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        Text(what, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-/** A friend: their face, how they're doing, and the two things to do with them; the rest behind ⋮. */
-@Composable
-private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Column(
-    Modifier.fillMaxWidth().surface(radius = 20.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(
+    Modifier.fillMaxWidth().surface(radius = 22.dp).tappable(label = tr("See ${f.name}'s garden", "${f.name} kertje"), onClick = onVisit).padding(10.dp),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Face(f.companion, 44)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            val now = System.currentTimeMillis()
-            val grown = app.tend.core.GardenShare.decode(f.garden).plants.count { it.grown }
-            val line = listOfNotNull(
-                tr("Phone down now", "Most leteszi a telefont").takeIf { (f.focusUntil ?: 0) > now },
-                tr("$grown plants", "$grown növény"),
-            ).joinToString(" · ")
-            Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-        }
-        Box {
-            var more by remember { mutableStateOf(false) }
-            Box(Modifier.size(44.dp).clip(CircleShape).tappable(label = tr("More", "Egyebek")) { more = true }.semantics { contentDescription = tr("More", "Egyebek") }, contentAlignment = Alignment.Center) {
-                Text("\u22EE", style = MaterialTheme.typography.titleLarge, color = Brand.Muted)
-            }
-            androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = Brand.Card) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Remove ${f.name}", "Eltávolítás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onRemove() })
-                androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Block ${f.name}", "Tiltás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onBlock() })
+    val shared = remember(f.garden) { app.tend.core.GardenShare.decode(f.garden) }
+    Box(Modifier.width(110.dp)) { GardenBed(finest(shared.plants, 12), decor = shared.decor) }
+    Spacer(Modifier.width(10.dp))
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+            Box {
+                var more by remember { mutableStateOf(false) }
+                Box(Modifier.size(40.dp).clip(CircleShape).tappable(label = tr("More", "Egyebek")) { more = true }.semantics { contentDescription = tr("More", "Egyebek") }, contentAlignment = Alignment.Center) {
+                    Text("\u22EE", style = MaterialTheme.typography.titleLarge, color = Brand.Muted)
+                }
+                androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = Brand.Card) {
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Remove ${f.name}", "Eltávolítás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onRemove() })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Block ${f.name}", "Tiltás: ${f.name}"), color = Brand.Warn) }, onClick = { more = false; onBlock() })
+                }
             }
         }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val now = System.currentTimeMillis()
+        val until = f.focusUntil?.takeIf { it > now }
+        Text(
+            until?.let { tr("Planting now · ${((it - now) / 60_000).coerceAtLeast(1)} min to go", "Most ültet · még ${((it - now) / 60_000).coerceAtLeast(1)} perc") }
+                ?: tr("${shared.plants.count { it.grown }} plants lately", "${shared.plants.count { it.grown }} növény mostanában"),
+            style = MaterialTheme.typography.bodySmall, color = if (until != null) Brand.Moss else Brand.Muted, maxLines = 1,
+        )
         Row(
-            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(if (called) Brand.Sage else Brand.Moss)
-                .then(if (called) Modifier else Modifier.tappable(onClick = onCall)),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(if (called) Brand.Sage else Brand.Moss)
+                .then(if (called) Modifier else Modifier.tappable(onClick = onCall)).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            TendIcons.Glyph("fire", 16.dp, tint = if (called) Brand.Muted else Brand.OnMoss)
+            TendIcons.Glyph("sprout", 16.dp, tint = if (called) Brand.Muted else Brand.OnMoss)
             Spacer(Modifier.width(6.dp))
-            Text(if (called) tr("Called", "Hívva") else tr("Call to the fire", "Hívás a tűzhöz"), style = MaterialTheme.typography.labelMedium, color = if (called) Brand.Muted else Brand.OnMoss, maxLines = 1)
-        }
-        Row(
-            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Sage).tappable(onClick = onVisit),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-        ) {
-            TendIcons.Glyph("flower", 16.dp, tint = Brand.Moss)
-            Spacer(Modifier.width(6.dp))
-            Text(tr("Their garden", "A kertje"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1)
+            Text(if (called) tr("Asked", "Hívva") else tr("Plant together", "Ültessünk együtt"), style = MaterialTheme.typography.labelMedium, color = if (called) Brand.Muted else Brand.OnMoss, maxLines = 1)
         }
     }
 }

@@ -237,7 +237,7 @@ class InterstitialActivity : ComponentActivity() {
         }
         // A friend at the fire right now: the one suggestion worth a button.
         app.tend.data.Friends.atFire(this@InterstitialActivity).firstOrNull()?.let { f ->
-            SecondaryButton(tr("Join ${f.name} at the fire", "Ülj le a tűzhöz: ${f.name} már ott van"), {
+            SecondaryButton(tr("Plant alongside ${f.name}", "Ültess ${f.name} mellé"), {
                 decide("instead")
                 startActivity(Intent(this@InterstitialActivity, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.data.Friends.OPEN_JOIN)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
@@ -340,7 +340,7 @@ class InterstitialActivity : ComponentActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             finish()
         }
-        app.tend.data.Friends.atFire(this).firstOrNull()?.let { f -> return tr("Join ${f.name} at the fire", "Ülj le a tűzhöz: ${f.name} már ott van") to { open(app.tend.data.Friends.OPEN_JOIN) } }
+        app.tend.data.Friends.atFire(this).firstOrNull()?.let { f -> return tr("Plant alongside ${f.name}", "Ültess ${f.name} mellé") to { open(app.tend.data.Friends.OPEN_JOIN) } }
         return tr("Put the phone down with ${store.avatar.displayName}", "Tedd le a telefont ${store.avatar.displayName} társaságában") to { open(app.tend.reminder.RecapReminder.OPEN_HOME) }
     }
 
