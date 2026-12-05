@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import app.tend.ui.tappable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +33,8 @@ import app.tend.data.TendStore
 import app.tend.ui.Brand
 import app.tend.ui.CharacterView
 import app.tend.ui.PopupSheet
+import app.tend.ui.PauseLayout
+import app.tend.ui.PauseBo
 import app.tend.ui.TendIcons
 import app.tend.ui.TendTheme
 
@@ -43,7 +48,7 @@ class WorthItActivity : ComponentActivity() {
         val seconds = intent.getLongExtra(EXTRA_SECONDS, 0)
         val minutes = ((seconds + 59) / 60).coerceAtLeast(1)
         val label = runCatching { packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString() }.getOrNull()
-        val what = (if (minutes == 1L) tr("that minute", "az az egy perc") else tr("those $minutes minutes", "az a $minutes perc")) + (label?.let { tr(" on $it", " ($it)") } ?: "")
+        val what = if (minutes == 1L) tr("that minute", "az az egy perc") else tr("those $minutes minutes", "az a $minutes perc")
 
         // Ignore back presses and scrim taps for a moment: they were meant for the app being closed.
         val shownAt = android.os.SystemClock.uptimeMillis()
@@ -56,36 +61,33 @@ class WorthItActivity : ComponentActivity() {
             TendTheme {
                 androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalAccessories provides worn) {
                 PopupSheet(onDismiss = dismiss, centered = true) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CharacterView(store.avatar, Mood.HAPPY, 72.dp, lightweight = true)
-                        Spacer(Modifier.width(12.dp))
-                        Text(tr("Was $what worth it?", "Megérte $what?"), style = MaterialTheme.typography.titleLarge)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(
-                            Triple("face_yes", "Yes", Brand.Mint),
-                            Triple("face_meh", "Kind of", Brand.Sunny),
-                            Triple("face_no", "Not really", Brand.Coral),
-                        ).forEach { (icon, answer, tint) ->
-                            // The answer is kept as it is (the patterns count it); only what's shown is translated.
-                            val shown = when (answer) { "Yes" -> tr("Yes", "Igen"); "Kind of" -> tr("Kind of", "Valamennyire"); else -> tr("Not really", "Nem igazán") }
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(tint.copy(alpha = 0.25f))
-                                    .clickable { if (android.os.SystemClock.uptimeMillis() - shownAt > GUARD_MS) { store.logAnswer("worth_it", pkg, answer, seconds); finish() } }
-                                    .padding(vertical = 14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                TendIcons.Glyph(icon, 34.dp)
-                                Text(shown, style = MaterialTheme.typography.labelLarge, color = Brand.Ink, maxLines = 1)
+                    PauseLayout(
+                        pkg, label, note = tr("$minutes min", "$minutes perc"),
+                        figure = { PauseBo(store.avatar, Mood.HAPPY) },
+                        title = androidx.compose.ui.text.AnnotatedString(tr("Was $what worth it?", "Megérte $what?")),
+                        body = tr("Just for you: it shapes your weekly patterns.", "Csak neked szól: ebből áll össze a heti mintázatod."),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(
+                                Triple("face_yes", "Yes", Brand.Mint),
+                                Triple("face_meh", "Kind of", Brand.Sunny),
+                                Triple("face_no", "Not really", Brand.Coral),
+                            ).forEach { (icon, answer, tint) ->
+                                // The answer is kept as it is (the patterns count it); only what's shown is translated.
+                                val shown = when (answer) { "Yes" -> tr("Yes", "Igen"); "Kind of" -> tr("Kind of", "Valamennyire"); else -> tr("Not really", "Nem igazán") }
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Brand.Card)
+                                        .tappable(label = shown) { if (android.os.SystemClock.uptimeMillis() - shownAt > GUARD_MS) { store.logAnswer("worth_it", pkg, answer, seconds); finish() } }
+                                        .padding(vertical = 14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { TendIcons.Glyph(icon, 30.dp) }
+                                    Text(shown, style = MaterialTheme.typography.labelLarge, color = Brand.Ink, maxLines = 1)
+                                }
                             }
                         }
                     }
-                    Text(
-                        tr("Just for you: it shapes your weekly patterns.", "Csak neked szól: ebből áll össze a heti mintázatod."),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
                 }
             }

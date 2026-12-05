@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
     private enum class Launched { NONE, TRIP, APP_INFO, OVERLAY, USAGE }
 
-    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, PLUS, GARDEN, SHOP, FRIENDS }
+    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, GARDEN, SHOP, FRIENDS }
 
     /** Set when the evening notification was tapped. */
     private var openRecap by mutableStateOf(false)
@@ -164,17 +164,6 @@ class MainActivity : ComponentActivity() {
         store.reminderEnabled = enabled
         RecapReminder.schedule(this)
         refresh++
-    }
-
-    /**
-     * Google Play's review sheet, once, at a good moment: saying good night after a day within its
-     * minutes, from the third day on. Play itself decides whether it shows.
-     */
-    private fun maybeAskReview() {
-        if (store.reviewAsked || store.daysTended < 3 || Budget.remainingMinutes(store.config, store.today()) <= 0) return
-        store.reviewAsked = true
-        app.tend.data.Stats.log(this, "review_asked")
-        Review.ask(this)
     }
 
     /** An e-mail to the support address with the version and phone, nothing else. */
@@ -362,21 +351,8 @@ class MainActivity : ComponentActivity() {
         // The shop goes back where it was opened from: the garden or home.
         var shopBack by rememberSaveable { mutableStateOf(Screen.GARDEN) }
         LaunchedEffect(screen) {
-            if (screen == Screen.SETTINGS && lastScreen != Screen.SETTINGS && lastScreen != Screen.PLUS) settingsBack = lastScreen
+            if (screen == Screen.SETTINGS && lastScreen != Screen.SETTINGS) settingsBack = lastScreen
             lastScreen = screen
-        }
-        // tend Plus: where it was opened from (for the counts), and where to go back to.
-        var plusFrom by rememberSaveable { mutableStateOf(app.tend.ui.PlusFrom.SETTINGS) }
-        var plusBack by rememberSaveable { mutableStateOf(Screen.HOME) }
-        val openPlus: (app.tend.ui.PlusFrom) -> Unit = { from ->
-            plusFrom = from
-            plusBack = if (screen == Screen.PLUS) Screen.HOME else screen
-            app.tend.data.Stats.log(this, "plus_shown", mapOf("from" to from.name.lowercase(), "trial_days_left" to store.trialDaysLeft))
-            screen = Screen.PLUS
-        }
-        // The trial just ended: Plus once, with a way to go on free.
-        LaunchedEffect(store.onboarded, refresh) {
-            if (store.onboarded && !store.isPlus && !store.trialEndShown) { store.trialEndShown = true; openPlus(app.tend.ui.PlusFrom.TRIAL_END) }
         }
         var settingsSection by remember { mutableStateOf<String?>(null) }
         // Signing up from a next step: right there, in a popup.
@@ -410,7 +386,7 @@ class MainActivity : ComponentActivity() {
         }
         // System back always leads home from inner pages.
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
-            screen = when (screen) { Screen.PLUS -> plusBack; Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; else -> Screen.HOME }
+            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; else -> Screen.HOME }
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
@@ -567,40 +543,13 @@ class MainActivity : ComponentActivity() {
                 onNotes = ::setNotes,
                 theme = app.tend.ui.ThemeChoice.mode ?: store.themeMode,
                 onTheme = { store.themeMode = it; app.tend.ui.ThemeChoice.mode = it },
-                lockSchedules = store.lockSchedules,
-                onLockSchedule = { new ->
-                    val was = store.lockSchedules.firstOrNull { it.id == new.id }
-                    // Strict mode: a lock can be turned on, not off or shortened.
-                    if (store.isStrict && was?.on == true) strictNo() else { store.setLockSchedule(new); refresh++ }
-                },
                 pausedUntil = store.pausedUntil,
                 onPause = { if (it == 0) store.resume() else if (store.isStrict) strictNo() else store.pause(it); refresh++ },
                 strict = store.isStrict,
                 strictEndsAt = store.strictEndsAt,
                 onStrict = { on, days -> store.setStrict(on, days); refresh++ },
-                plus = store.isPlus,
-                trialDaysLeft = store.trialDaysLeft.takeIf { store.plusTrialRunning },
-                plusPaid = store.plusPaid,
-                onPlus = openPlus,
-                onTestTrial = if (BuildConfig.PLAY) null else { days -> store.setTrialStart(days); refresh++ },
                 onDone = { settingsSection = null; screen = settingsBack },
                 openSection = settingsSection,
-            )
-
-            p == "PLUS" -> app.tend.ui.PlusScreen(
-                store.avatar,
-                trialDaysLeft = store.trialDaysLeft.takeIf { store.plusTrialRunning },
-                paid = store.plusPaid,
-                wonBack = remember(refresh) {
-                    app.tend.core.InsightsOf.of(store.daySummaries(), store.normalMinutes, 0, LocalDate.now()).wonBack.takeIf { store.normalMinutes != null }
-                },
-                included = !TendStore.PLUS_ON_SALE,
-                canBuy = false, // Google Play billing: next
-                onBuy = {},
-                onClose = {
-                    if (!store.isPlus) app.tend.data.Stats.log(this, "plus_free", mapOf("from" to plusFrom.name.lowercase()))
-                    screen = plusBack
-                },
             )
 
             p == "FRIENDS" -> app.tend.ui.FriendsScreen(
@@ -680,8 +629,6 @@ class MainActivity : ComponentActivity() {
                 onSettingsMoved = { store.settingsMovedNote = false; screen = Screen.SETTINGS; refresh++ },
                 atFire = atFire,
                 onJoin = join,
-                plusDaysLeft = store.trialDaysLeft.takeIf { store.plusTrialRunning },
-                onPlus = { openPlus(app.tend.ui.PlusFrom.SETTINGS) },
                 strict = store.isStrict,
                 onOpenInsights = { screen = Screen.GARDEN },
                 askStats = app.tend.data.Stats.consent(this@MainActivity) == null && store.daysTended >= 1,
@@ -699,28 +646,6 @@ class MainActivity : ComponentActivity() {
                 onDismissCall = { app.tend.data.Friends.doneFireCall(this@MainActivity); refresh++ },
                 gentleDaysLeft = store.dayOfUse.takeIf { store.gentleDays && !store.gentleSeen }?.let { TendStore.GENTLE_DAYS + 1 - it },
                 onGentleSeen = { store.gentleSeen = true; refresh++ },
-                ask = remember(refresh) { firstWeekAsk() },
-                onAnswer = { a, answer ->
-                    when (a) {
-                        app.tend.ui.Ask.Evening -> {
-                            store.eveningAsked = true
-                            store.eveningMode = listOf(app.tend.core.EveningMode.OFF, app.tend.core.EveningMode.SLOW, app.tend.core.EveningMode.LOCK)[answer]
-                        }
-                        app.tend.ui.Ask.Invite -> { store.inviteAsked = true; if (answer == 1) { openInvite = true; openFriends = true } }
-                        is app.tend.ui.Ask.Level -> {
-                            store.levelAsked = true
-                            if (answer == 1) {
-                                // Balanced is set right here; Strict (Plus) is shown in Settings, with what it means.
-                                if (a.to == app.tend.core.StrictLevel.BALANCED) store.strictLevel = a.to
-                                else { settingsSection = "minutes"; screen = Screen.SETTINGS }
-                            }
-                        }
-                    }
-                    app.tend.data.Stats.log(this@MainActivity, "first_week_ask", mapOf("which" to a.javaClass.simpleName.lowercase(), "answer" to answer))
-                    refresh++
-                },
-                weekendExtra = store.weekendExtraOffered,
-                onWeekendExtra = { store.takeWeekendExtra(); app.tend.data.Stats.log(this, "weekend_extra", mapOf("from" to "home")); refresh++ },
                 // Right after setup; after a "Not now", the important ones once more a week later.
                 showNextSteps = store.tourDone && (!store.widgetTipDone || store.nextStepsAgainAt in 1..now),
                 nextStepsImportantOnly = store.widgetTipDone,
@@ -799,28 +724,6 @@ class MainActivity : ComponentActivity() {
         android.widget.Toast.makeText(this, tr("Strict mode is on: things can only get tighter until it ends.", "Szigorú fokozatban vagy: amíg tart, csak szigorítani lehet."), android.widget.Toast.LENGTH_LONG).show()
 
     /** Name, companion and level on the server, when signed in (friends will see them). */
-    /**
-     * Bo's one question for now in the first week, if any: on the first evening, what the evenings
-     * should do; after a first good day (an activity, and minutes left over), who to invite; after a
-     * week on Easy or Balanced, one step stricter.
-     */
-    private fun firstWeekAsk(): app.tend.ui.Ask? {
-        val day = store.dayOfUse
-        if (day == 0) return null
-        val evening = app.tend.core.Budget.isEvening(store.eveningFrom, LocalTime.now().hour)
-        if (!store.eveningAsked && day <= 2 && evening) return app.tend.ui.Ask.Evening
-        val goodDay = store.daySummaries().any { it.date.isBefore(java.time.LocalDate.now()) && it.unusedMinutes > 0 }
-        if (!store.inviteAsked && goodDay && store.friendsCelebrated.isEmpty()) return app.tend.ui.Ask.Invite
-        if (!store.levelAsked && day >= 8 && !store.isStrict) {
-            return when (store.strictLevel) {
-                app.tend.core.StrictLevel.EASY -> app.tend.ui.Ask.Level(app.tend.core.StrictLevel.BALANCED)
-                app.tend.core.StrictLevel.BALANCED -> app.tend.ui.Ask.Level(app.tend.core.StrictLevel.STRICT)
-                else -> null
-            }
-        }
-        return null
-    }
-
     private fun saveProfile() {
         if (app.tend.data.Account.user(this) == null) return
         lifecycleScope.launch { app.tend.data.Account.saveProfile(this@MainActivity) }

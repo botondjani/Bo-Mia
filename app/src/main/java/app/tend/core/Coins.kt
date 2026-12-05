@@ -10,8 +10,6 @@ object Coins {
     const val BORROW = 20
     const val BORROW_MINUTES = 5
 
-    fun forNotNows(count: Int): Int = (count * PER_NOT_NOW).coerceIn(0, NOT_NOW_CAP)
-
     /**
      * At day close: +5 for staying within the day's budget, and +1 per 20 minutes below your own
      * normal (null while it isn't known yet).
@@ -22,7 +20,4 @@ object Coins {
         return within + below
     }
 
-    /** Your normal from days with tend, when nothing from before is known: needs a week. */
-    fun normalFrom(usedMinutesPerDay: List<Int>): Int? =
-        usedMinutesPerDay.takeIf { it.size >= 7 }?.take(7)?.average()?.toInt()
 }

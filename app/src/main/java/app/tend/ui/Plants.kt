@@ -28,7 +28,6 @@ private val StemDark = Color(0xFF477A3E)
 private val LeafLight = Color(0xFF8FC874)
 private val LeafDark = Color(0xFF3F7A3C)
 private val Dry = Color(0xFFA2825C)
-private val DryDark = Color(0xFF7A6045)
 
 private fun Color.lighter(f: Float) = lerp(this, Color.White, f)
 private fun Color.darker(f: Float) = lerp(this, Color.Black, f)

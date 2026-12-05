@@ -633,16 +633,6 @@ internal fun SpeciesDetail(sp: Species, coins: Int, owned: Boolean, forSale: Boo
     }
 
 
-/** The plant growing during a session: from a sprout to full size as the minutes pass. */
-@Composable
-fun GrowingPlant(species: Species, minutes: Int, progress: Float, modifier: Modifier = Modifier) = Canvas(modifier) {
-    val unit = size.width
-    val ground = size.height * 0.9f
-    drawOval(Soil, Offset(unit * 0.18f, ground - unit * 0.06f), Size(unit * 0.64f, unit * 0.14f))
-    drawOval(SoilDark, Offset(unit * 0.26f, ground - unit * 0.01f), Size(unit * 0.48f, unit * 0.06f))
-    drawPlant(species, Plant(0, minutes, species, true).size, true, unit / 2, ground, unit, growth = 0.3f + 0.7f * progress)
-}
-
 
 /** "45 min", "1 h 30 min", "2 hours": a phone-down length in words. */
 internal fun lengthText(m: Int) = when {

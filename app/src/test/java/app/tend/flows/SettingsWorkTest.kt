@@ -30,9 +30,7 @@ class SettingsWorkTest {
         assertTrue(bed.on); assertEquals(22, bed.from); assertEquals(7, bed.to)
         s.eveningMode = EveningMode.OFF
         assertFalse(s.lockSchedules.first { it.id == "bed" }.on)
-        // Work hours are gone, whatever was saved.
-        s.setLockSchedule(LockSchedule.WORK.copy(on = true))
-        assertFalse(s.lockSchedules.first { it.id == "work" }.on)
+        assertEquals(1, s.lockSchedules.size) // work hours are gone
     }
 
     @Test fun appModes() {

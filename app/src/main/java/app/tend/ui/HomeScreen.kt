@@ -108,9 +108,6 @@ fun HomeScreen(
     /** Friends phone-free right now, and joining them. */
     atFire: List<app.tend.data.Friends.AtFire> = emptyList(),
     onJoin: (app.tend.data.Friends.AtFire) -> Unit = {},
-    /** Days left of the Plus trial (null when bought or over), and opening Plus. */
-    plusDaysLeft: Int? = null,
-    onPlus: () -> Unit = {},
     /** Strict mode: good night can't be undone before 7:00. */
     strict: Boolean = false,
     /** Opens the full picture: time won back, the weeks, each app. */
@@ -133,14 +130,9 @@ fun HomeScreen(
     fireCall: String? = null,
     onAnswerCall: () -> Unit = {},
     onDismissCall: () -> Unit = {},
-    /** The first week: days left of the gentle start (null after), and Bo's questions, each asked once. */
+    /** The first week: days left of the gentle start (null after). */
     gentleDaysLeft: Int? = null,
     onGentleSeen: () -> Unit = {},
-    ask: Ask? = null,
-    onAnswer: (Ask, Int) -> Unit = { _, _ -> },
-    /** Saturday or Sunday with the minutes gone: one more hour on offer, for today only. */
-    weekendExtra: Boolean = false,
-    onWeekendExtra: () -> Unit = {},
     /** Show the next steps; called when they're put away. */
     showNextSteps: Boolean = false,
     /** Once, on Android 15+: how to hide Android's "displaying over other apps" note; [onOverlayNoteTip] when seen. */
@@ -243,12 +235,9 @@ fun HomeScreen(
             else -> PhoneDown()
         }
 
-        // Bo asks one thing at a time in the first week: what the evening should do, who to invite, a stricter level.
-
-        // What needs a look (a permission, a crash, the trial's end…): one directly, more under "To do (n)".
+        // What needs a look (a permission, a crash…): one directly, more under "To do (n)".
         val todo = mutableListOf<@Composable () -> Unit>()
         var overlayHelp by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        var weekendAsk by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
         if (onShareCrash != null) todo += { Notice("alert", tr("tend crashed last time", "A tend legutóbb összeomlott"), tr("Sorry! Tap to share the crash report.", "Bocsánat! Koppints, és megoszthatod a hibajelentést."), onShareCrash) }
         when {
             !permissions.usageAccess -> todo += { Notice("alert", tr("Limited mode", "Korlátozott mód"), tr("${avatar.displayName} can't see screen time. Tap to turn it on.", "${avatar.displayName} nem látja a képernyőidőt. Koppints, és bekapcsolhatod."), onFixPermissions) }
@@ -264,13 +253,6 @@ fun HomeScreen(
         }
         if (main != "fire" && focusSecondsLeft == null) atFire.firstOrNull()?.let { f ->
             todo += { Notice("friends", tr("${f.name} is planting", "${f.name} most ültet"), tr("Plant alongside them.", "Ültess mellé."), { onJoin(f) }) }
-        }
-        // The trial's last days: said once a day on home, never in the way.
-        if (plusDaysLeft != null && plusDaysLeft <= 3) todo += {
-            Notice(
-                "sparkle", if (plusDaysLeft <= 1) tr("Last day of tend Plus", "A tend Plus utolsó napja") else tr("$plusDaysLeft more day${if (plusDaysLeft == 1) "" else "s"} of tend Plus", "Még $plusDaysLeft nap tend Plus"),
-                tr("See what stays free and what Plus keeps", "Nézd meg, mi marad ingyen, és mit tart meg a Plus"), onPlus,
-            )
         }
         if (settingsMoved) todo += { Notice("sparkle", tr("Settings, rearranged", "Átrendeztük a beállításokat"), tr("Everything's still there, in a clearer place. Tap to have a look.", "Minden megvan, csak logikusabb helyen. Koppints, és megnézheted."), onSettingsMoved) }
         // Android 15 and later: once, how to quiet Android's own "displaying over other apps" note.
@@ -296,7 +278,6 @@ fun HomeScreen(
             confirmButton = { androidx.compose.material3.TextButton(onClick = { overlayHelp = false; onOverlayNoteTip() }) { Text(tr("Got it", "Értem"), color = Brand.Moss) } },
             containerColor = Brand.Card,
         )
-        if (weekendAsk) WeekendExtraDialog(onTake = { weekendAsk = false; onWeekendExtra() }, onDismiss = { weekendAsk = false })
         // The phone may stop tend in the background: the fix, as a to-do like the rest.
         if (batteryRisk) todo += {
             Notice(
@@ -568,90 +549,6 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
     }
 }
 
-/**
- * A phone lying face down on the ground, seen from a little above: the back up (camera bump, lenses,
- * flash, a soft sheen), its thickness showing below, a shadow under it, and two small z's rising.
- */
-@Composable
-internal fun FaceDownPhone(modifier: Modifier = Modifier) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "zz")
-    val phase by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.LinearEasing)), label = "z")
-    androidx.compose.foundation.Canvas(modifier.size(92.dp, 70.dp)) {
-        val u = size.width / 120f // one unit of the phone's own measure (it's 100 long, 48 wide)
-        val cx = size.width * 0.46f
-        val cy = size.height * 0.72f
-        val tilt = -16f
-        val squash = 0.42f
-        val thick = 5.5f * u
-        val body = androidx.compose.ui.geometry.RoundRect(-50f * u, -24f * u, 50f * u, 24f * u, androidx.compose.ui.geometry.CornerRadius(10f * u))
-        fun flat(dy: Float = 0f, block: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) =
-            withTransform({ translate(cx, cy + dy); scale(1f, squash, androidx.compose.ui.geometry.Offset.Zero); rotate(tilt, androidx.compose.ui.geometry.Offset.Zero) }, block)
-        val path = androidx.compose.ui.graphics.Path().apply { addRoundRect(body) }
-        // The shadow, soft and a little to the right.
-        flat(thick + 2f * u) {
-            drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(body.copy(left = body.left - 1f * u, right = body.right + 5f * u, top = body.top + 1f * u, bottom = body.bottom + 5f * u)) }, Color.Black.copy(alpha = 0.10f))
-        }
-        // The side: the same outline, stacked down, darker toward the bottom.
-        val steps = 8
-        for (i in steps downTo 1) flat(thick * i / steps) { drawPath(path, androidx.compose.ui.graphics.lerp(Color(0xFF3C434B), Color(0xFF1C2024), i / steps.toFloat())) }
-        // A side button, a sliver on the near edge.
-        flat(thick * 0.5f) { drawRoundRect(Color(0xFF59626C), androidx.compose.ui.geometry.Offset(8f * u, 22.5f * u), androidx.compose.ui.geometry.Size(16f * u, 2.2f * u), androidx.compose.ui.geometry.CornerRadius(1f * u)) }
-        flat {
-            // The back: graphite, a touch lighter at the far end.
-            drawPath(path, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4A525B), Color(0xFF2E343A)), androidx.compose.ui.geometry.Offset(-50f * u, -24f * u), androidx.compose.ui.geometry.Offset(50f * u, 24f * u)))
-            drawPath(path, Color(0xFF6B747E), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4f * u))
-            // A soft sheen across it.
-            clipPath(path) {
-                drawPath(androidx.compose.ui.graphics.Path().apply {
-                    moveTo(-8f * u, -30f * u); lineTo(10f * u, -30f * u); lineTo(-10f * u, 30f * u); lineTo(-28f * u, 30f * u); close()
-                }, Color.White.copy(alpha = 0.10f))
-            }
-            // The camera bump in the far corner: lenses with a glint, and the flash.
-            val bump = androidx.compose.ui.geometry.RoundRect(-44f * u, -19f * u, -18f * u, 7f * u, androidx.compose.ui.geometry.CornerRadius(7f * u))
-            drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(bump.copy(top = bump.top + 1.5f * u, bottom = bump.bottom + 1.5f * u)) }, Color.Black.copy(alpha = 0.25f))
-            drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(bump) }, Color(0xFF23282D))
-            drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(bump) }, Color(0xFF59626C), style = androidx.compose.ui.graphics.drawscope.Stroke(1.1f * u))
-            for (c in listOf(androidx.compose.ui.geometry.Offset(-37f * u, -12f * u), androidx.compose.ui.geometry.Offset(-37f * u, 0f), androidx.compose.ui.geometry.Offset(-25f * u, -12f * u))) {
-                drawCircle(Color(0xFF7A848F), 5f * u, c)
-                drawCircle(Color(0xFF0D0F12), 4f * u, c)
-                drawCircle(Color(0xFF2B3A55), 2.2f * u, c)
-                drawCircle(Color.White.copy(alpha = 0.75f), 0.9f * u, c + androidx.compose.ui.geometry.Offset(-1.2f * u, -1.2f * u))
-            }
-            drawCircle(Color(0xFFF4E7B9), 2f * u, androidx.compose.ui.geometry.Offset(-25f * u, 0f))
-        }
-        // Two z's rising from it, one after the other: it's asleep.
-        for (k in 0..1) {
-            val p = (phase + k * 0.5f) % 1f
-            val zs = (5f + 3f * k) * u * (0.7f + 0.3f * p)
-            val zx = cx + 22f * u + 10f * u * p + k * 8f * u
-            val zy = cy - 12f * u - 34f * u * p
-            val a = kotlin.math.sin(p * kotlin.math.PI.toFloat()).coerceAtLeast(0f)
-            drawPath(androidx.compose.ui.graphics.Path().apply {
-                moveTo(zx - zs / 2, zy - zs / 2); lineTo(zx + zs / 2, zy - zs / 2); lineTo(zx - zs / 2, zy + zs / 2); lineTo(zx + zs / 2, zy + zs / 2)
-            }, Brand.Moss.copy(alpha = 0.8f * a), style = androidx.compose.ui.graphics.drawscope.Stroke(2.4f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        }
-    }
-}
-
-/** What the weekend's extra hour is, before taking it. */
-@Composable
-fun WeekendExtraDialog(onTake: () -> Unit, onDismiss: () -> Unit) = androidx.compose.material3.AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(tr("Weekend hour", "Hétvégi óra")) },
-    text = {
-        Text(
-            tr(
-                "Weekends have more free time, so on Saturday and Sunday, once today's minutes are gone, you can take one more hour: +${BudgetConfig.WEEKEND_PLUS} minutes now, and the day's max goes up as much.\n\nIt's for today only, once a day: tomorrow starts with your usual minutes. Not in strict mode.",
-                "Hétvégén több a szabadidő, ezért szombaton és vasárnap, ha elfogyott a mai keret, kérhetsz még egy órát: most +${BudgetConfig.WEEKEND_PLUS} perc, és a napi maximum is ennyivel nő.\n\nCsak mára szól, naponta egyszer: holnap a szokásos kerettel indulsz. Szigorú módban nem kérhető.",
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    },
-    confirmButton = { androidx.compose.material3.TextButton(onClick = onTake) { Text(tr("Take the hour", "Kérem az órát"), color = Brand.Moss) } },
-    dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Not now", "Most nem")) } },
-    containerColor = Brand.Card,
-)
-
 /** What needs a look: one shows as it is; more fold under "To do (n)", opened with a tap. */
 @Composable
 private fun TodoList(items: List<@Composable () -> Unit>) {
@@ -674,15 +571,6 @@ private fun TodoList(items: List<@Composable () -> Unit>) {
     }
 }
 
-/** What Bo asks in the first week, once each. */
-sealed class Ask {
-    /** The first evening: what should the evening do? Answers: 0 nothing, 1 slower, 2 closed. */
-    data object Evening : Ask()
-    /** After the first good day: who to invite to the fire? 1 invite, 0 not now. */
-    data object Invite : Ask()
-    /** After a week: one step stricter ([to]); 1 have a look, 0 not now. */
-    data class Level(val to: app.tend.core.StrictLevel) : Ask()
-}
 
 
 

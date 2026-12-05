@@ -17,6 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import app.tend.ui.PopupSheet
+import app.tend.ui.PauseLayout
+import app.tend.ui.PauseBo
+import app.tend.ui.plantOnIsland
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.text.AnnotatedString
 import app.tend.ui.PrimaryButton
 import app.tend.ui.SecondaryButton
 import androidx.compose.foundation.layout.Arrangement
@@ -65,10 +70,10 @@ class InterstitialActivity : ComponentActivity() {
     private var view by mutableStateOf<View?>(null)
 
     private data class View(
-        val label: String, val locked: Boolean, val opensToday: Int, val delaySeconds: Int, val remaining: Int, val evening: Boolean,
+        val label: String, val locked: Boolean, val opensToday: Int, val delaySeconds: Int, val remaining: Int,
         /** The chosen minutes ran out ("Your 5 minutes are up"). */
         val timeUp: Boolean = false,
-        /** A scheduled lock is on (bedtime, work hours): only "Not now" and something better. */
+        /** The night rest is on: only "Not now" and something better. */
         val scheduled: app.tend.core.LockSchedule? = null,
         /** A session runs: every app waits. */
         val focus: Boolean = false,
@@ -143,16 +148,15 @@ class InterstitialActivity : ComponentActivity() {
         var day = store.today()
         // Locked: the day's minutes are used up.
         val locked = Budget.isLocked(cfg, day)
-        val evening = Budget.isEvening(if (store.eveningSlows) store.eveningFrom else -1, java.time.LocalTime.now().hour)
         val scheduled = store.activeLock(pkg)
         // A scheduled lock isn't an open: it doesn't make the next pause longer.
         val counts = savedInstanceState == null && !locked && scheduled == null
         val earlier = if (counts) store.recordOpen() else 0
         // The first days: the shortest wait, whatever the strictness.
-        val delaySeconds = Budget.openDelaySeconds(if (store.gentleDays) app.tend.core.StrictLevel.EASY else store.effectiveStrict, earlier, evening)
+        val delaySeconds = Budget.openDelaySeconds(if (store.gentleDays) app.tend.core.StrictLevel.EASY else store.effectiveStrict, earlier)
         if (counts) day = store.update { it.copy(opensToday = it.opensToday + 1) }
         view = View(
-            label, locked, day.opensToday, delaySeconds, Budget.remainingMinutes(cfg, day), evening,
+            label, locked, day.opensToday, delaySeconds, Budget.remainingMinutes(cfg, day),
             timeUp = intent.getBooleanExtra(EXTRA_TIME_UP, false),
             thisHour = if (counts) earlier + 1 else 0,
             chosen = store.lastPassMinutes,
@@ -175,59 +179,16 @@ class InterstitialActivity : ComponentActivity() {
     @Composable
     private fun Sheet(pkg: String, v: View) = PopupSheet(onDismiss = ::notNow, centered = true) {
         when {
-            v.scheduled != null -> Scheduled(v, v.scheduled)
-            v.locked -> Locked(v)
+            v.scheduled != null -> Scheduled(pkg, v, v.scheduled)
+            v.locked -> Locked(pkg, v)
             else -> Delay(pkg, v)
         }
     }
 
     @Composable
-    private fun Header(v: View) {
-        val mood = when { v.focus -> Mood.HAPPY; v.locked || v.evening || v.scheduled != null -> Mood.TIRED; else -> Mood.SCROLLING }
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { app.tend.ui.CharacterView(store.avatar, mood, 120.dp) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text(
-                    when {
-                        v.focus -> tr("${v.label} · ${store.focusTask.title} in progress", "${v.label} · folyamatban: ${store.focusTask.title.lowercase()}")
-                        v.scheduled != null -> "${v.label} · ${v.scheduled.label.lowercase()}"
-                        v.locked -> tr("${v.label} · out of minutes", "${v.label} · elfogytak a percek")
-                        v.timeUp -> tr("${v.label} · time's up", "${v.label} · lejárt az idő")
-                        v.evening -> tr("${v.label} · evening mode", "${v.label} · esti mód")
-                        else -> tr("${v.label} · ${ordinal(v.opensToday)} open today", "${v.label} · ma ${v.opensToday}. megnyitás")
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    app.tend.ui.brandTend(when {
-                        v.focus -> tr("Not now: you're in the middle of something good.", "Most nem: épp valami jó közepén tartasz.")
-                        v.scheduled != null -> tr("Closed until ${"%d:00".format(v.scheduled.to)}. That's the deal we made.", "${"%d:00".format(v.scheduled.to)}-ig zárva. Így beszéltük meg.")
-                        v.locked -> tr("Today's budget is used up.", "A mai keret elfogyott.")
-                        v.timeUp -> if (v.chosen > 0) tr("You chose ${v.chosen} minutes, and they're up.", "${v.chosen} percet választottál, letelt.") else tr("Those were your minutes. Still worth it?", "Ennyi volt a kért időd. Megéri még?")
-                        v.evening -> tr("It's late. We tend to regret the late-night scrolls the most.", "Késő van. A késő esti görgetést szoktuk a leginkább megbánni.")
-                        else -> Taglines.forOpen(v.opensToday, store.avatar.displayName)
-                    }),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun Delay(pkg: String, v: View) {
+    private fun ColumnScope.Delay(pkg: String, v: View) {
         var left by rememberSaveable { mutableIntStateOf(v.delaySeconds) }
         LaunchedEffect(Unit) { while (left > 0) { delay(1000); left-- } }
-
-        // Simple on purpose: where you are, "Not now", and the ways in.
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Header(v) }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
-        Text(
-            if (store.focusStartedAt > 0) tr("${v.remaining} min left today · opening ends your reading session", "Ma még ${v.remaining} perc · a megnyitás véget vet az olvasásnak")
-            // From the third open within an hour the wait grows: it says so, with why.
-            else if (v.thisHour >= 3 && !v.timeUp) tr("${v.remaining}\u00A0min left today · ${ordinal(v.thisHour)} open this hour, so ${v.delaySeconds}\u00A0s", "Ma még ${v.remaining}\u00A0perced van · ebben az órában ${v.thisHour}.\u00A0alkalom, ezért ${v.delaySeconds}\u00A0mp")
-            else tr("${v.remaining} min left today", "Ma még ${v.remaining} perced van"),
-            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
         val openFor = { minutes: Int ->
             decide("open_$minutes")
             TaskSync.giveUp(this@InterstitialActivity) // opening a paused app ends a running session: its plant wilts
@@ -235,51 +196,64 @@ class InterstitialActivity : ComponentActivity() {
             packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
             finish()
         }
-        // A friend at the fire right now: the one suggestion worth a button.
-        app.tend.data.Friends.atFire(this@InterstitialActivity).firstOrNull()?.let { f ->
-            SecondaryButton(tr("Plant alongside ${f.name}", "Ültess ${f.name} mellé"), {
-                decide("instead")
-                startActivity(Intent(this@InterstitialActivity, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.data.Friends.OPEN_JOIN)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
-                finish()
-            })
-        }
-        PrimaryButton(notNowLabel(), ::notNow)
-        // After the wait, one way in: open until you leave it; its time comes off the day's minutes.
-        SecondaryButton(
-            if (left > 0) tr("Open ${v.label} · $left", "${v.label} megnyitása · $left") else tr("Open ${v.label}", "${v.label} megnyitása"),
-            { openFor(0) }, enabled = left == 0,
-        )
+        // Simple on purpose: which app, Bo while the wait runs out, one line, and the ways out and in.
+        PauseLayout(
+            pkg, v.label,
+            note = if (v.timeUp) tr("time's up", "lejárt az idő") else tr("${ordinal(v.opensToday)} open today", "ma ${v.opensToday}. megnyitás"),
+            figure = { PauseBo(store.avatar, Mood.SCROLLING, progress = if (v.delaySeconds > 0) 1f - left / v.delaySeconds.toFloat() else null) },
+            title = app.tend.ui.brandTend(
+                if (v.timeUp) { if (v.chosen > 0) tr("You chose ${v.chosen} minutes, and they're up.", "${v.chosen} percet választottál, letelt.") else tr("Those were your minutes. Still worth it?", "Ennyi volt a kért időd. Megéri még?") }
+                else Taglines.forOpen(v.opensToday, store.avatar.displayName),
+            ),
+            fact = "hourglass" to when {
+                store.focusStartedAt > 0 -> tr("${v.remaining}\u00A0min left today · opening wilts your plant", "Ma még ${v.remaining}\u00A0perc · a megnyitás elhervasztja a növényed")
+                // From the third open within an hour the wait grows: it says so, with why.
+                v.thisHour >= 3 && !v.timeUp -> tr("${v.remaining}\u00A0min left · ${ordinal(v.thisHour)} open this hour, so ${v.delaySeconds}\u00A0s", "Ma még ${v.remaining}\u00A0perc · ebben az órában ${v.thisHour}. alkalom, ezért ${v.delaySeconds}\u00A0mp")
+                else -> tr("${v.remaining}\u00A0min left today", "Ma még ${v.remaining}\u00A0perced van")
+            },
+        ) {
+            // A friend planting right now: the one suggestion worth a button.
+            app.tend.data.Friends.atFire(this@InterstitialActivity).firstOrNull()?.let { f ->
+                SecondaryButton(tr("Plant alongside ${f.name}", "Ültess ${f.name} mellé"), {
+                    decide("instead")
+                    startActivity(Intent(this@InterstitialActivity, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.data.Friends.OPEN_JOIN)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    finish()
+                })
+            }
+            PrimaryButton(notNowLabel(), ::notNow)
+            // After the wait, one way in: open until you leave it; its time comes off the day's minutes.
+            SecondaryButton(
+                if (left > 0) tr("Open ${v.label} · $left", "${v.label} megnyitása · $left") else tr("Open ${v.label}", "${v.label} megnyitása"),
+                { openFor(0) }, enabled = left == 0,
+            )
         }
     }
 
-    /** A scheduled lock: no way in until it ends, only something better or "Not now". */
+    /** The night rest: no way in until morning, only something better or "Not now". */
     @Composable
-    private fun Scheduled(v: View, lock: app.tend.core.LockSchedule) {
-        val instead = insteadSuggestion(v.evening)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(v)
-            Text(
-                tr("You can change ${lock.label.lowercase()} in tend's settings.", "Ezt a tend beállításaiban módosíthatod: ${lock.label.lowercase()}."),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+    private fun ColumnScope.Scheduled(pkg: String, v: View, lock: app.tend.core.LockSchedule) {
+        val instead = insteadSuggestion()
+        PauseLayout(
+            pkg, v.label, note = tr("night rest", "éjszakai pihenő"),
+            figure = { PauseBo(store.avatar, Mood.TIRED) },
+            title = AnnotatedString(tr("Good night! The apps rest until ${"%d:00".format(lock.to)}.", "Jó éjt! ${"%d:00".format(lock.to)}-ig pihennek az appok.")),
+            body = if (store.isStrict) tr("Strict mode is on, so it stays this way until morning.", "Szigorú mód van, így reggelig ez marad.")
+                else tr("You can change the night rest in tend's settings.", "Az éjszakai pihenőt a tend beállításaiban módosíthatod."),
+        ) {
             if (instead != null) PrimaryButton(instead.first, { decide("instead"); instead.second() })
             SecondaryButton(notNowLabel(), ::notNow)
         }
     }
 
+    /** The day's minutes are gone: in again tomorrow. */
     @Composable
-    private fun Locked(v: View) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Header(v)
-        Text(
-            tr("That's all for today. Tomorrow's a fresh start.", "Mára ennyi. Holnap tiszta lappal indulunk."),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+    private fun ColumnScope.Locked(pkg: String, v: View) = PauseLayout(
+        pkg, v.label, note = tr("out of minutes", "elfogytak a percek"),
+        figure = { PauseBo(store.avatar, Mood.TIRED) },
+        title = AnnotatedString(tr("That's all for today.", "Mára ennyi volt.")),
+        body = tr("Tomorrow starts fresh. Till then, the time can grow something.", "Holnap tiszta lappal indulsz. Addig nőhet belőle valami."),
+    ) {
         PrimaryButton(tr("Plant something instead", "Ültess inkább valamit"), {
             decide("instead")
             startActivity(Intent(this@InterstitialActivity, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, app.tend.reminder.RecapReminder.OPEN_HOME)
@@ -287,7 +261,6 @@ class InterstitialActivity : ComponentActivity() {
             finish()
         })
         SecondaryButton(notNowLabel(), ::notNow)
-        }
     }
 
     private fun notNow() { decide("not_now"); goHome() }
@@ -308,20 +281,28 @@ class InterstitialActivity : ComponentActivity() {
      * Back to it, or (held for a moment) end the activity and open the app after all.
      */
     @Composable
-    private fun Focus(pkg: String, label: String) {
-        val task = store.focusTask
-        var left by androidx.compose.runtime.remember { mutableIntStateOf(((TaskSync.focusSecondsLeft(store) ?: 0L) + 59).toInt() / 60) }
-        LaunchedEffect(Unit) { while (true) { delay(5_000); left = (((TaskSync.focusSecondsLeft(store) ?: 0L) + 59) / 60).toInt(); if (left <= 0) backToIt() } }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(View(label, locked = false, opensToday = 0, delaySeconds = 0, remaining = 0, evening = false, focus = true))
-            Text(
-                tr("${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} is growing: $left min to go. Every app rests until then; opening one wilts it. Calls and the clock stay open.", "${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} növekszik: még $left perc. Addig minden app pihen; ha megnyitsz egyet, elhervad. A hívások és az óra elérhetők."),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+    private fun ColumnScope.Focus(pkg: String, label: String) {
+        val sp = store.focusSpecies
+        val total = store.focusTask.target * 60f
+        var secs by androidx.compose.runtime.remember { mutableIntStateOf((TaskSync.focusSecondsLeft(store) ?: 0L).toInt()) }
+        LaunchedEffect(Unit) { while (true) { delay(5_000); secs = (TaskSync.focusSecondsLeft(store) ?: 0L).toInt(); if (secs <= 0) backToIt() } }
+        val left = (secs + 59) / 60
+        PauseLayout(
+            pkg, label, note = tr("resting", "pihen"),
+            // The plant itself, as far as it's grown, and the ring as far as its time has gone.
+            figure = {
+                val grown = (1f - secs / total).coerceIn(0.4f, 1f)
+                app.tend.ui.PauseRound(1f - secs / total) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                        plantOnIsland(sp, app.tend.core.Bloom.of(store.focusTask.target).size, size.width, size.height, 3, growth = grown, scale = 1.25f)
+                    }
+                }
+            },
+            title = AnnotatedString(tr("${sp.the.replaceFirstChar { it.uppercase() }} is growing: $left min to go.", "${sp.the.replaceFirstChar { it.uppercase() }} nő: még $left perc.")),
+            body = tr("Every app rests until then; opening one wilts it. Calls and the clock stay open.", "Addig minden app pihen; ha megnyitsz egyet, elhervad. A hívások és az óra elérhetők."),
+        ) {
             PrimaryButton(tr("Back to it", "Vissza hozzá"), ::backToIt)
-            app.tend.ui.HoldToConfirm(tr("Hold to let it wilt and open $label", "Tartsd nyomva, ha elengednéd, és megnyitnád: $label")) {
+            app.tend.ui.HoldToConfirm(tr("Hold: it wilts, and $label opens", "Nyomva tartva elhervad, és megnyílik: $label")) {
                 app.tend.data.Stats.log(this@InterstitialActivity, "focus_left")
                 TaskSync.giveUp(this@InterstitialActivity)
                 packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
@@ -334,7 +315,7 @@ class InterstitialActivity : ComponentActivity() {
      * Instead of the app: a friend phone-free at the fire right now (join them), or the next
      * activity, by name and what it brings (to tend, with the activities in view).
      */
-    private fun insteadSuggestion(@Suppress("UNUSED_PARAMETER") evening: Boolean): Pair<String, () -> Unit>? {
+    private fun insteadSuggestion(): Pair<String, () -> Unit>? {
         fun open(extra: String) {
             startActivity(Intent(this, MainActivity::class.java).putExtra(app.tend.reminder.RecapReminder.EXTRA_OPEN, extra)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))

@@ -49,19 +49,10 @@ class TendStore(private val context: Context) {
     /** The first two days are gentle: the shortest Megállító, and no scheduled locks yet (they start on day 3). */
     val gentleDays: Boolean get() = dayOfUse in 1..GENTLE_DAYS
 
-    /** Bo's questions in the first week, each asked once: the evening, a friend, a stricter level. */
+    /** The gentle start's note on home was seen. */
     var gentleSeen: Boolean
         get() = prefs.getBoolean("gentle_seen", false)
         set(v) = edit { putBoolean("gentle_seen", v) }
-    var eveningAsked: Boolean
-        get() = prefs.getBoolean("asked_evening", false)
-        set(v) = edit { putBoolean("asked_evening", v) }
-    var inviteAsked: Boolean
-        get() = prefs.getBoolean("asked_invite", false)
-        set(v) = edit { putBoolean("asked_invite", v) }
-    var levelAsked: Boolean
-        get() = prefs.getBoolean("asked_level", false)
-        set(v) = edit { putBoolean("asked_level", v) }
 
     /** "light" (default), "dark" or "system" (follow the phone). */
     var themeMode: String
@@ -139,14 +130,6 @@ class TendStore(private val context: Context) {
     val lockPassLeft: Boolean
         get() = false // no paid way into a lock
 
-    fun takeLockPass(pkg: String): Boolean {
-        if (!lockPassLeft) return false
-        addCoins(-LOCK_PASS_COINS, "lock_pass")
-        edit { putString("lock_pass_day", LocalDate.now().toString()); putString("lock_pass_pkg", pkg); putLong("lock_pass_until", System.currentTimeMillis() + 5 * 60_000L) }
-        grantPass(pkg, 5)
-        return true
-    }
-
     private fun lockPassFor(pkg: String) = prefs.getString("lock_pass_pkg", null) == pkg && System.currentTimeMillis() < prefs.getLong("lock_pass_until", 0)
 
     /** What each picked app does when opened, where it isn't the Megállító (the default). */
@@ -171,20 +154,15 @@ class TendStore(private val context: Context) {
         notesMorning = on; notesNudges = on; reminderEnabled = on; weeklyLetter = on
     }
 
-    /** How strict tend is (Strict needs Plus; without it, Balanced). */
+    /** How strict tend is (an old setting; strict mode decides now). */
     var strictLevel: app.tend.core.StrictLevel
         get() = enumPref("strict_level", app.tend.core.StrictLevel.BALANCED)
         set(v) = edit { putString("strict_level", v.name) }
 
     /** What the evening does to the picked apps. */
     var eveningMode: app.tend.core.EveningMode
-        get() = enumPref("evening_mode", app.tend.core.EveningMode.SLOW)
+        get() = enumPref("evening_mode", app.tend.core.EveningMode.OFF).let { if (it == app.tend.core.EveningMode.SLOW) app.tend.core.EveningMode.OFF else it } // the slow evening is gone
         set(v) = edit { putString("evening_mode", v.name) }
-
-    /** The weekend's extra hour. */
-    var weekendMode: app.tend.core.WeekendMode
-        get() = enumPref("weekend_mode", app.tend.core.WeekendMode.ASK)
-        set(v) = edit { putString("weekend_mode", v.name) }
 
     /** How much the companion says in notifications. */
     var notesLevel: app.tend.core.NotesLevel
@@ -215,13 +193,12 @@ class TendStore(private val context: Context) {
         val moved = app.tend.core.SettingsMove.from(
             strict = prefs.getBoolean("strict", false) && prefs.getLong("strict_ends", 0) == 0L,
             bedtimeLock = prefs.getString("lock_bed", null)?.substringBefore('|')?.toBoolean() == true,
-            sleepyPauses = prefs.getBoolean("evening_pause", prefs.getInt("evening_from", 22) >= 0),
             morning = notesMorning, nudges = notesNudges, recap = reminderEnabled, letter = weeklyLetter,
             pauseOff = prefs.getStringSet("pause_off", emptySet())!!,
         )
         prefs.edit()
             .putString("strict_level", moved.strict.name).putString("evening_mode", moved.evening.name)
-            .putString("weekend_mode", moved.weekend.name).putString("notes_level", moved.notes.name)
+            .putString("notes_level", moved.notes.name)
             // This phone's app modes stay as they are (a restored backup carries none).
             .apply { if (!prefs.contains("app_modes")) putString("app_modes", formatModes(moved.countOnly.associateWith { app.tend.core.AppMode.COUNT })) }
             .remove("pause_off").remove("pause_apps")
@@ -287,52 +264,12 @@ class TendStore(private val context: Context) {
         normalMinutes = (blockedPackages.sumOf { stats[it]?.totalTimeInForeground ?: 0L } / 60_000L / 14).toInt()
     }
 
-    /**
-     * Each picked app's minutes a day: in the 14 days before tend, and in the last 7 (since tend, if
-     * that's sooner). Most used before first; empty without usage access.
-     */
-    fun appMinutes(now: Long = System.currentTimeMillis()): List<Triple<String, Int, Int>> {
-        val start = onboardedAt.takeIf { it > 0 } ?: return emptyList()
-        val usm = context.getSystemService(android.app.usage.UsageStatsManager::class.java) ?: return emptyList()
-        fun minutes(from: Long, until: Long) = runCatching { usm.queryAndAggregateUsageStats(from, until) }.getOrNull().orEmpty()
-            .mapValues { it.value.totalTimeInForeground / 60_000.0 }
-        val before = minutes(start - 14 * 86_400_000L, start)
-        val from = maxOf(start, now - 7 * 86_400_000L)
-        val days = ((now - from) / 86_400_000.0).coerceAtLeast(1.0)
-        val after = minutes(from, now)
-        return blockedPackages.map { Triple(it, ((before[it] ?: 0.0) / 14).toInt(), ((after[it] ?: 0.0) / days).toInt()) }
-            .filter { it.second > 0 || it.third > 0 }
-            .sortedByDescending { it.second }
-    }
-
 
     // ---- What friends see, and pranks ----
 
     var shareFire: Boolean
         get() = prefs.getBoolean("share_fire", true)
         set(v) = edit { putBoolean("share_fire", v) }
-
-    /** Days over the day's minutes ("2026-11-23"), the last few weeks; and the week buddies were told. */
-    private val overDays: Set<String> get() = prefs.getStringSet("over_days", emptySet())!!
-
-    /** Marks today if it's over its minutes; true when it is. */
-    fun markOverToday(): Boolean {
-        // Out of minutes (the apps close at 0) or past them.
-        if (Budget.remainingMinutes(config, today()) > 0 || Budget.usedMinutes(today()) == 0) return false
-        val day = LocalDate.now()
-        if (day.toString() !in overDays) edit { putStringSet("over_days", overDays.filter { it >= day.minusDays(21).toString() }.toSet() + day.toString()) }
-        return true
-    }
-
-    /** Days over the minutes this week (from Monday). */
-    fun overDaysThisWeek(): Int {
-        val monday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).toString()
-        return overDays.count { it >= monday }
-    }
-
-    var overToldWeek: String
-        get() = prefs.getString("over_told", "")!!
-        set(v) = edit { putString("over_told", v) }
 
     /** The Play review sheet was offered (once). */
     var reviewAsked: Boolean
@@ -355,11 +292,6 @@ class TendStore(private val context: Context) {
         get() = prefs.getInt("evening_from", 22).let { if (it < 0) 22 else it } // -1 was "evening mode off"
         set(v) = edit { putInt("evening_from", v) }
 
-    /** In the evening the pause waits longer and the companion is sleepy. */
-    var eveningPause: Boolean
-        get() = eveningMode != app.tend.core.EveningMode.OFF
-        set(v) { eveningMode = if (!v) app.tend.core.EveningMode.OFF else eveningMode.takeIf { it != app.tend.core.EveningMode.OFF } ?: app.tend.core.EveningMode.SLOW }
-
     /** A short note every Sunday evening about the week. */
     var weeklyLetter: Boolean
         get() = prefs.getBoolean("weekly_letter", true)
@@ -372,24 +304,7 @@ class TendStore(private val context: Context) {
     /** The day's budget: the minutes set, all of them from the morning. */
     val config: BudgetConfig get() = baseConfig
 
-    /** The weekend's extra hour set to "always", and it's the weekend now. */
-    private val weekendAlways: Boolean
-        get() = weekendMode == app.tend.core.WeekendMode.ALWAYS && BudgetConfig.isWeekend(LocalDateTime.now())
-
-    /** The day (yyyy-mm-dd) the weekend's extra hour was taken: one day at a time, never left on. */
-    private val weekendExtraToday: Boolean get() = prefs.getString("weekend_extra", "") == LocalDate.now().toString()
-
-    /** Saturday or Sunday, the minutes gone, not in strict mode, and not taken yet today: the extra hour is on offer. */
-    val weekendExtraOffered: Boolean
-        get() = false // the weekend's extra hour is gone: one simple daily budget
-
-    /** Takes the weekend's extra hour, for today only. */
-    fun takeWeekendExtra() {
-        if (!BudgetConfig.isWeekend(LocalDateTime.now()) || isStrict) return
-        edit { putString("weekend_extra", LocalDate.now().toString()) }
-    }
-
-    /** The budget as set in Settings, without the weekend's extra. */
+    /** The budget as set in Settings. */
     var baseConfig: BudgetConfig
         get() = BudgetConfig(
             freeMinutes = prefs.getInt("cfg_free", BudgetConfig().freeMinutes).coerceIn(BudgetConfig.MIN_MINUTES, BudgetConfig.MAX_MINUTES),
@@ -519,49 +434,6 @@ class TendStore(private val context: Context) {
     @Synchronized
     fun update(change: (DayState) -> DayState): DayState = change(today()).also { writeDay(it) }
 
-    // ---- tend Plus ----
-
-    /**
-     * When the free Plus trial began: the first time this is asked (so everyone gets the full 14
-     * days, people already using tend included).
-     */
-    val plusTrialStart: Long
-        get() = prefs.getLong("plus_trial_start", 0).takeIf { it > 0 }
-            ?: System.currentTimeMillis().also { prefs.edit().putLong("plus_trial_start", it).apply(); Stats.log(context, "trial_started") }
-
-    /** Bought (to come with Google Play billing). */
-    var plusPaid: Boolean
-        get() = prefs.getBoolean("plus_paid", false)
-        set(v) = edit { putBoolean("plus_paid", v) }
-
-    val trialEndsAt: Long get() = plusTrialStart + PLUS_TRIAL_DAYS * 86_400_000L
-
-    /** Plus is on: bought, still in the trial, or not sold yet (then everyone has it: nothing is locked that can't be bought). */
-    val isPlus: Boolean get() = plusPaid || !PLUS_ON_SALE || System.currentTimeMillis() < trialEndsAt
-
-    /** The free trial is counting down (only once Plus can be bought). */
-    val plusTrialRunning: Boolean get() = PLUS_ON_SALE && !plusPaid && isPlus
-
-    /** Days left of the trial, counting today (1 on its last day; 0 once it's over or bought). */
-    val trialDaysLeft: Int
-        get() = if (plusPaid) 0 else ((trialEndsAt - System.currentTimeMillis() + 86_399_999L) / 86_400_000L).toInt().coerceAtLeast(0)
-
-    /** The trial ended and the end screen hasn't been shown yet. */
-    var trialEndShown: Boolean
-        get() = prefs.getBoolean("trial_end_shown", false)
-        set(v) = edit { putBoolean("trial_end_shown", v) }
-
-    /** The "a few days left" note went out. */
-    var trialNoteSent: Boolean
-        get() = prefs.getBoolean("trial_note_sent", false)
-        set(v) = edit { putBoolean("trial_note_sent", v) }
-
-    /** Test builds: move the trial's start ([daysAgo] days back; 0 restarts it), and forget the notes. */
-    fun setTrialStart(daysAgo: Int) = edit {
-        putLong("plus_trial_start", System.currentTimeMillis() - daysAgo * 86_400_000L)
-        putBoolean("trial_end_shown", false); putBoolean("trial_note_sent", false)
-    }
-
     // ---- Limits for single apps ----
 
     // ---- Strict mode ----
@@ -571,7 +443,7 @@ class TendStore(private val context: Context) {
      * no break; limits only get tighter. Turning it off takes effect the next day.
      */
     val isStrict: Boolean
-        get() = isPlus && prefs.getBoolean("strict", false) && prefs.getLong("strict_ends", 0).let { it == 0L || System.currentTimeMillis() < it }
+        get() = prefs.getBoolean("strict", false) && prefs.getLong("strict_ends", 0).let { it == 0L || System.currentTimeMillis() < it }
 
     /** Strict mode was turned off and ends at this moment (the coming midnight); 0 when it isn't ending. */
     val strictEndsAt: Long get() = if (isStrict) prefs.getLong("strict_ends", 0) else 0
@@ -635,12 +507,10 @@ class TendStore(private val context: Context) {
         return recent.size
     }
 
-    /** How strict tend is right now: Strict only with Plus (and while strict mode lasts), else the level chosen. */
+    /** How strict tend is right now: Strict while strict mode lasts, else Balanced. */
     val effectiveStrict: app.tend.core.StrictLevel
         get() = if (isStrict) app.tend.core.StrictLevel.STRICT else app.tend.core.StrictLevel.BALANCED
 
-    /** Whether the evening makes the Megállító wait longer (the evening mode isn't off). */
-    val eveningSlows: Boolean get() = false // the evening no longer slows: the night rest closes, or nothing
 
     /** The minutes last chosen on the Megállító (5 or 15), for "your 15 minutes are up". */
     val lastPassMinutes: Int get() = prefs.getInt("pass_minutes", 0)
@@ -658,27 +528,14 @@ class TendStore(private val context: Context) {
     fun quickLooksLeft(): Int = if (isStrict) 0 else
         QUICK_LOOKS_PER_DAY - if (prefs.getString("quick_day", "") == LocalDate.now().toString()) prefs.getInt("quick_used", 0) else 0
 
-    fun useQuickLook() {
-        val used = QUICK_LOOKS_PER_DAY - quickLooksLeft() + 1
-        edit { putString("quick_day", LocalDate.now().toString()); putInt("quick_used", used) }
-    }
-
     /**
-     * Scheduled locks: bedtime (on when the evening mode is "lock"), and work hours.
+     * Scheduled locks: the night rest (on when the evening mode is "lock").
      */
     val lockSchedules: List<LockSchedule>
         get() = listOf(
-            // The night rest: from the evening's hour until 7:00. (Work hours are gone.)
+            // The night rest: from the evening's hour until 7:00.
             readLock("lock_bed", LockSchedule.BEDTIME).copy(on = eveningMode == app.tend.core.EveningMode.LOCK, from = eveningFrom, to = 7),
-            readLock("lock_work", LockSchedule.WORK).copy(on = false),
         )
-
-    fun setLockSchedule(s: LockSchedule) = edit {
-        val days = s.days.sortedBy { it.value }.joinToString("") { it.value.toString() }
-        putString(lockKey(s.id), "${s.on}|${s.from}|${s.to}|$days|${s.apps.joinToString(",")}|${s.label.replace('|', ' ')}")
-    }
-
-    private fun lockKey(id: String) = when (id) { "bed" -> "lock_bed"; "work" -> "lock_work"; else -> "lock_$id" }
 
     private fun readLock(key: String, default: LockSchedule): LockSchedule {
         val p = prefs.getString(key, null)?.split('|') ?: return default
@@ -708,7 +565,7 @@ class TendStore(private val context: Context) {
         get() = System.currentTimeMillis() - prefs.getLong("monitor_slept_at", 0) < 2 * 86_400_000L
         set(v) = edit { putLong("monitor_slept_at", if (v) System.currentTimeMillis() else 0) }
 
-    /** Reels and Shorts closed (Plus, optional; Android's accessibility switch must be on too). */
+    /** Reels and Shorts closed (optional; Android's accessibility switch must be on too). */
     var shortsGuardOn: Boolean
         get() = prefs.getBoolean("shorts_guard", false)
         set(v) = edit { putBoolean("shorts_guard", v) }
@@ -792,11 +649,6 @@ class TendStore(private val context: Context) {
         if (p.size < 4) null else runCatching { Answer(LocalDateTime.parse(p[0]), p[1], p[2], p[3]) }.getOrNull()
     }
 
-    /** Today's "Worth it?" answers, for the evening recap. */
-    fun worthItToday(): List<WorthIt> = answers()
-        .filter { it.kind == "worth_it" && it.time.toLocalDate() == LocalDate.now() }
-        .map { WorthIt(it.time.toLocalTime(), it.answer) }
-
     /** Closed days from the history log, plus today so far. */
     fun daySummaries(): List<DaySummary> {
         val paused = pausedDays
@@ -824,11 +676,6 @@ class TendStore(private val context: Context) {
     var reminderPrompted: Boolean
         get() = prefs.getBoolean("reminder_prompted", false)
         set(v) = edit { putBoolean("reminder_prompted", v) }
-
-    /** Opened tonight's recap already: the reminder stays quiet. */
-    var recapSeenOn: String
-        get() = prefs.getString("recap_seen", "")!!
-        set(v) = edit { putString("recap_seen", v) }
 
     fun missCount(): Int = File(context.filesDir, "misses.csv").takeIf { it.exists() }?.readLines()?.size ?: 0
 
@@ -861,9 +708,6 @@ class TendStore(private val context: Context) {
         const val STARTING_COINS = 20
         const val DEFAULT_FOCUS_MINUTES = 45
         private val HEALTH = listOf("shown", "retry", "missed", "gap", "stopped")
-        const val PLUS_TRIAL_DAYS = 14
-        /** Whether Plus can be bought (Google Play billing). Until it can, it's on for everyone and no trial counts down. */
-        const val PLUS_ON_SALE = false
         private const val PASS_VALID_MS = 15_000L
         const val QUICK_LOOKS_PER_DAY = 3
         const val GENTLE_DAYS = 2

@@ -187,10 +187,10 @@ fun HoldToConfirm(label: String, modifier: Modifier = Modifier, seconds: Float =
             // TalkBack: double-tap and hold does it (a long press, still not a plain tap).
             .semantics { onLongClick(label) { onDone(); true } }
             .drawBehind { drawRect(Brand.Mint, size = size.copy(width = size.width * progress.value)) }
-            .padding(vertical = 13.dp),
+            .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (progress.value > 0f && progress.value < 1f) tr("Keep holding…", "Tartsd még…") else label, style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
+        Text(if (progress.value > 0f && progress.value < 1f) tr("Keep holding…", "Tartsd még…") else label, style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center)
     }
 }
 

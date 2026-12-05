@@ -74,14 +74,6 @@ class ScheduleTest {
         org.junit.Assert.assertFalse(LockSchedule.BEDTIME.activeAt(at(2, 23))) // off by default
     }
 
-    @org.junit.Test fun workHoursOnWeekdaysOnly() {
-        val work = LockSchedule.WORK.copy(on = true)
-        org.junit.Assert.assertTrue(work.activeAt(at(2, 10)))   // Monday
-        org.junit.Assert.assertFalse(work.activeAt(at(2, 17)))  // 17:30, after
-        org.junit.Assert.assertFalse(work.activeAt(at(7, 10)))  // Saturday
-        org.junit.Assert.assertEquals("Work hours", LockSchedule.activeOf(listOf(LockSchedule.BEDTIME, work), at(4, 11))?.label)
-    }
-
     @org.junit.Test fun timeBoxEnds() {
         org.junit.Assert.assertEquals(300_000L, TimeBox.endsAt(0, 5))
         org.junit.Assert.assertEquals(Long.MAX_VALUE, TimeBox.endsAt(0, 0))

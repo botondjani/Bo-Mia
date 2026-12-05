@@ -96,8 +96,6 @@ fun SettingsScreen(
     onNotes: (kind: String, on: Boolean) -> Unit,
     theme: String,
     onTheme: (String) -> Unit,
-    lockSchedules: List<app.tend.core.LockSchedule> = emptyList(),
-    onLockSchedule: (app.tend.core.LockSchedule) -> Unit = {},
     /** A break from all limits until this moment (epoch ms); in the past = none. */
     pausedUntil: Long = 0,
     /** Starts a break of that many days; 0 ends it. */
@@ -107,13 +105,6 @@ fun SettingsScreen(
     strictEndsAt: Long = 0,
     /** Strict on for that many days (0: until turned off), or off (it holds until midnight). */
     onStrict: (Boolean, Int) -> Unit = { _, _ -> },
-    /** Plus is on (bought or in the trial), and the trial's days left (null when over or bought). */
-    plus: Boolean = true,
-    trialDaysLeft: Int? = null,
-    plusPaid: Boolean = false,
-    onPlus: (PlusFrom) -> Unit = {},
-    /** Test builds only: move the trial's start this many days back (0 restarts it). */
-    onTestTrial: ((Int) -> Unit)? = null,
     onDone: () -> Unit,
     /** Open on this part (e.g. "apps"), not the list. */
     openSection: String? = null,
@@ -424,7 +415,7 @@ internal fun Chevron() = androidx.compose.material3.Icon(TendIcons.vector("chevr
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun MinutesSetting(cfg: BudgetConfig, strict: Boolean, onConfig: (BudgetConfig) -> Unit) {
+internal fun MinutesSetting(cfg: BudgetConfig, strict: Boolean, onConfig: (BudgetConfig) -> Unit) {
     val min = BudgetConfig.MIN_MINUTES; val max = BudgetConfig.MAX_MINUTES
     var v by remember(cfg.freeMinutes) { androidx.compose.runtime.mutableIntStateOf(cfg.freeMinutes) }
     fun allowed(n: Int) = (n / 5 * 5).coerceIn(min, max).let { if (strict && it > cfg.freeMinutes) cfg.freeMinutes else it }
@@ -464,17 +455,6 @@ private fun EveningStepper(hour: Int, onChange: (Int) -> Unit) {
         StepButton(true, tr("An hour later", "Egy órával később"), i < hours.lastIndex, diameter = 36.dp) { onChange(hours[i + 1]) }
     }
 }
-
-@Composable
-private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) =
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(body, style = MaterialTheme.typography.bodyMedium)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
 
 /** Shown when a permission was revoked after onboarding. */
 @Composable
@@ -600,7 +580,7 @@ private fun StrictPage(strict: Boolean, endsAt: Long, onStrict: (Boolean, Int) -
  * worth adding (most used, social media; all heavy ones at once), and every other app to search.
  */
 @Composable
-private fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (String) -> Unit, strict: Boolean) {
+internal fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (String) -> Unit, strict: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val store = remember { app.tend.data.TendStore(ctx) }
     var editing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -726,22 +706,4 @@ private fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (St
 @Composable
 internal fun Divider() = Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Brand.Sage))
 
-/** One option as a card: a title, what it means, ticked when picked. */
-@Composable
-private fun OptionCard(title: String, body: String, picked: Boolean, plusMark: Boolean = false, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(16.dp)).background(if (picked) Brand.Picked else Brand.Sage)
-        .border(2.dp, if (picked) Brand.Moss else Color.Transparent, RoundedCornerShape(16.dp))
-        .tappable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Column(Modifier.weight(1f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (picked) Brand.Moss else Brand.Ink)
-            if (plusMark) { Spacer(Modifier.width(6.dp)); PlusMark() }
-        }
-        Text(body, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-    }
-    // The tick's place is kept when it isn't picked, so the text doesn't reflow on a tap.
-    Text("✓", style = MaterialTheme.typography.titleMedium, color = if (picked) Brand.Moss else Color.Transparent, modifier = Modifier.padding(start = 8.dp))
-}
 

@@ -239,37 +239,15 @@ fun Onboarding(
                     if (!p.allGranted) LinkText(tr("Continue without", "Folytatom nélküle"), { askSkip = true })
                 }
 
-                // The apps: the few that matter most, as tiles; anything else from a search.
+                // The apps: the same page as in the settings, the three most used already picked.
                 Step.APPS -> StepPage(
                     cta = if (blocked.isEmpty()) tr("Pick at least one", "Válassz legalább egyet") else tr("Continue with ${blocked.size} app${if (blocked.size == 1) "" else "s"}", "Tovább ${blocked.size} appal"),
-                    ctaEnabled = blocked.isNotEmpty(), onCta = next, scroll = false,
+                    ctaEnabled = blocked.isNotEmpty(), onCta = next,
                 ) {
                     Says(avatar, tr("Which apps take your time?", "Mely appok viszik el az idődet?"), tr("Their time comes off your daily minutes.", "Ezek ideje fogy a napi keretből."), figure = 0.dp)
-                    // The most used, in that order, and nothing else: picking doesn't move them (ones found by search are counted below).
-                    val tiles = catalog.suggested.take(8)
-                    // Nothing picked yet: the three most used are, to start with (a tap takes one off).
-                    LaunchedEffect(Unit) { if (blocked.isEmpty()) tiles.take(3).forEach { onToggleApp(it.pkg) } }
-                    if (tiles.isNotEmpty()) AppGrid(catalog, tiles, blocked, onToggleApp)
-                    // Picked from the search: shown under the tiles with their icons (tap to take one off).
-                    val hidden = blocked.filter { b -> tiles.none { it.pkg == b } }
-                    if (hidden.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        hidden.forEach { pkg ->
-                            Row(
-                                Modifier.clip(RoundedCornerShape(50)).background(Brand.Mint.copy(alpha = 0.35f)).border(1.5.dp, Brand.Moss, RoundedCornerShape(50))
-                                    .clickable { onToggleApp(pkg) }.padding(start = 6.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AppIcon(catalog, pkg, 24.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text(catalog.label(pkg), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                                Spacer(Modifier.width(6.dp))
-                                Text("\u00D7", style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-                            }
-                        }
-                    }
-                    var searching by rememberSaveable { mutableStateOf(false) }
-                    LinkText(tr("Another app…", "Másik app…"), { searching = true })
-                    if (searching) AppSearch(catalog, blocked, onToggleApp) { searching = false }
+                    // Nothing picked yet: the three most used are, to start with (one tap takes one off).
+                    LaunchedEffect(Unit) { if (blocked.isEmpty()) catalog.suggested.take(3).forEach { onToggleApp(it.pkg) } }
+                    AppsPage(catalog, blocked, onToggleApp, strict = false)
                 }
 
                 // How much a day: one number.
@@ -280,7 +258,7 @@ fun Onboarding(
                         if (now > 0) tr("Now they take about $now min a day.", "Most kb. napi $now percet visznek el.") else tr("Then they rest until tomorrow.", "Utána holnapig pihennek."),
                         figure = 0.dp,
                     )
-                    Card { BudgetSteppers(cfg, onConfig) }
+                    Card { MinutesSetting(cfg, strict = false, onConfig) }
                 }
 
                 // The first plant, there and then: what grows, and the phone goes down.
@@ -334,13 +312,6 @@ private fun StepPage(
 }
 
 @Composable
-private fun Title(title: String, subtitle: String) {
-    Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 8.dp))
-    Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Brand.Muted)
-    Spacer(Modifier.height(4.dp))
-}
-
-@Composable
 fun BobbingCharacter(avatar: Avatar, mood: Mood, size: Dp) {
     val t = rememberInfiniteTransition(label = "bob")
     val y by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "y")
@@ -369,147 +340,6 @@ fun LanguagePicker(modifier: Modifier = Modifier, plain: Color = Brand.Card) {
         }
     }
 }
-
-@Composable
-fun AppPicker(catalog: AppCatalog, blocked: Set<String>, onToggle: (String) -> Unit) {
-    var showOthers by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
-
-    if (catalog.suggested.isNotEmpty()) {
-        if (catalog.dailyMinutes.isNotEmpty()) Text(tr("Your most used apps and social media, most used first.", "A legtöbbet használt appjaid és a közösségi média, a legtöbbet használt elöl."), style = MaterialTheme.typography.bodyMedium)
-    } else {
-        Text(tr("None of the usual suspects are installed. Search below.", "A szokásos gyanúsítottak közül egy sincs telepítve. Keress lent."), style = MaterialTheme.typography.bodyMedium)
-    }
-    // Picked from the full list: they join the big tiles, next to the others.
-    val extra = catalog.others.filter { it.pkg in blocked }
-    val tiles = catalog.suggested + extra
-    if (tiles.isNotEmpty()) AppGrid(catalog, tiles, blocked, onToggle)
-
-    // One tap for everything that takes real time: apps used 20+ minutes a day over the last two weeks.
-    val toAdd = AppCatalog.heavyToAdd(catalog.dailyMinutes, catalog.all.map { it.pkg }, blocked)
-    if (toAdd.isNotEmpty()) Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.Mint.copy(alpha = 0.3f))
-            .border(1.5.dp, Brand.Moss.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-            .clickable { toAdd.forEach(onToggle) }.padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("Pick all I use a lot", "Mindet, amit sokat használok"), style = MaterialTheme.typography.titleSmall, color = Brand.Moss)
-            Text(
-                tr("${toAdd.size} more app${if (toAdd.size == 1) "" else "s"} you use ${AppCatalog.HEAVY_MINUTES}+ minutes a day", "Még ${toAdd.size} app, amit napi ${AppCatalog.HEAVY_MINUTES}+ percet használsz"),
-                style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
-            )
-        }
-        androidx.compose.material3.Icon(TendIcons.vector("plus"), null, tint = Brand.Moss)
-    }
-
-    SecondaryButton(if (showOthers) tr("Hide other apps", "Többi app elrejtése") else tr("Add another app", "Másik app hozzáadása"), { showOthers = !showOthers })
-    AnimatedVisibility(showOthers) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it },
-                placeholder = { Text(tr("Search apps", "Keresés az appok között")) }, singleLine = true,
-                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-            )
-            val matches = remember(query) {
-                catalog.others.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
-            }
-            matches.forEach { app -> AppRow(catalog, app, app.pkg in blocked, onToggle) }
-        }
-    }
-}
-
-/** Three equal columns; a short last row keeps the same tile width. */
-@Composable
-private fun AppGrid(catalog: AppCatalog, apps: List<InstalledApp>, blocked: Set<String>, onToggle: (String) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Four to a row, two rows: the eight used most.
-        apps.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { AppTile(catalog, it, it.pkg in blocked, onToggle, Modifier.weight(1f).fillMaxHeight()) }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-
-@Composable
-private fun AppTile(catalog: AppCatalog, app: InstalledApp, selected: Boolean, onToggle: (String) -> Unit, modifier: Modifier) = Column(
-    modifier.clip(RoundedCornerShape(20.dp))
-        .background(if (selected) Brand.Mint.copy(alpha = 0.35f) else Brand.Card)
-        .border(2.dp, if (selected) Brand.Moss else Color.Transparent, RoundedCornerShape(20.dp))
-        .clickable { onToggle(app.pkg) }.padding(vertical = 10.dp, horizontal = 4.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    Box {
-        AppIcon(catalog, app.pkg, 44.dp, Modifier.graphicsLayer { alpha = if (selected) 1f else 0.45f })
-        if (selected) Box(
-            Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(Brand.Moss),
-            contentAlignment = Alignment.Center,
-        ) { androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.OnMoss, modifier = Modifier.size(12.dp)) }
-    }
-    Spacer(Modifier.height(6.dp))
-    Text(
-        app.label, style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, maxLines = 1, textAlign = TextAlign.Center,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-    )
-    catalog.dailyMinutes[app.pkg]?.let { min ->
-        Text(
-            if (min >= 60) tr("${min / 60} h ${min % 60} min a day", "napi ${min / 60} ó ${min % 60} p") else tr("$min min a day", "napi $min perc"),
-            style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1, textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun AppRow(catalog: AppCatalog, app: InstalledApp, selected: Boolean, onToggle: (String) -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-        .background(if (selected) Brand.Mint.copy(alpha = 0.35f) else Brand.Card)
-        .border(2.dp, if (selected) Brand.Moss else Color.Transparent, RoundedCornerShape(16.dp))
-        .clickable { onToggle(app.pkg) }.padding(10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    AppIcon(catalog, app.pkg, 32.dp)
-    Spacer(Modifier.width(12.dp))
-    Text(app.label, style = MaterialTheme.typography.bodyLarge, color = if (selected) Brand.Moss else Brand.Ink, modifier = Modifier.weight(1f))
-    Box(
-        Modifier.size(26.dp).clip(CircleShape).background(if (selected) Brand.Moss else Brand.Mint.copy(alpha = 0.3f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.material3.Icon(
-            if (selected) TendIcons.vector("check") else TendIcons.vector("plus"),
-            null, tint = if (selected) Brand.OnMoss else Brand.Moss, modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-@Composable
-private fun AppIcon(catalog: AppCatalog, pkg: String, size: Dp, modifier: Modifier = Modifier) {
-    val icon = remember(pkg) { catalog.icon(pkg) }
-    if (icon != null) Image(icon, null, modifier.size(size))
-    else Box(modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Brand.Mint))
-}
-
-
-/** The day's minutes: one number. */
-@Composable
-fun BudgetSteppers(cfg: BudgetConfig, onConfig: (BudgetConfig) -> Unit) {
-    val options = BudgetConfig.MINUTE_CHOICES
-    val i = options.indexOfFirst { it >= cfg.freeMinutes }.let { if (it < 0) options.lastIndex else it }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("Minutes a day", "Napi perc"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("For the picked apps, together", "A kiválasztott appokra, együtt"), style = MaterialTheme.typography.bodyMedium)
-        }
-        StepButton(false, tr("Fewer minutes", "Kevesebb perc"), i > 0, diameter = 40.dp) { onConfig(cfg.copy(freeMinutes = options[i - 1])) }
-        Text(
-            app.tend.core.InsightsOf.hours(options[i]), style = MaterialTheme.typography.titleMedium, color = Brand.Moss, textAlign = TextAlign.Center, maxLines = 1,
-            modifier = Modifier.width(76.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-        )
-        StepButton(true, tr("More minutes", "Több perc"), i < options.lastIndex, diameter = 40.dp) { onConfig(cfg.copy(freeMinutes = options[i + 1])) }
-    }
-    Text(tr("From half an hour to four hours. At 0 the picked apps rest until tomorrow; every day starts fresh.", "Fél órától négy óráig. Nullánál a kiválasztott appok holnapig pihennek; minden nap tiszta lappal indul."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-}
-
 
 @Composable
 fun PermissionSteps(perms: PermissionActions) {
@@ -606,42 +436,6 @@ private fun RestrictedHelp(onAppInfo: () -> Unit) = Column(
     )
     Text(tr("1. Open app info\n2. Tap ⋮ in the top right corner\n3. Choose \"Allow restricted settings\"\n4. Come back and tap Try again", "1. Nyisd meg az alkalmazásinfót\n2. Koppints jobb fent a ⋮ ikonra\n3. Válaszd: „Korlátozott beállítások engedélyezése”\n4. Gyere vissza, és koppints az Újra gombra"), style = MaterialTheme.typography.bodyLarge)
     TextButton(onClick = onAppInfo) { Text(tr("Open app info →", "Alkalmazásinfó megnyitása →")) }
-}
-
-/**
- * Asks the launcher to pin the widget. Some launchers say yes and then show nothing, so if the
- * widget isn't on the home screen a few seconds later, a short guide takes over. Once it's
- * placed, the button turns into a confirmation.
- */
-@Composable
-fun WidgetButton(avatar: Avatar, onAddWidget: () -> Boolean) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var isPlaced by remember { mutableStateOf(WidgetKind.anyPlaced(context)) }
-    var guide by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { while (!isPlaced) { kotlinx.coroutines.delay(1500); isPlaced = WidgetKind.anyPlaced(context) } }
-
-    if (isPlaced) Row(
-        Modifier.fillMaxWidth().surface(radius = 18.dp).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        androidx.compose.material3.Icon(TendIcons.vector("check"), null, tint = Brand.Moss)
-        Spacer(Modifier.width(Space.s))
-        Text(tr("${avatar.displayName} is on your home screen", "${avatar.displayName} kint van a kezdőképernyődön"), style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
-    }
-    if (isPlaced) Text(
-        tr("Tapping ${avatar.displayName} opens tend, so the tend icon can go: ${avatar.displayName} takes its place.", "Ha rákoppintasz, megnyílik a tend, úgyhogy a tend ikon mehet: ${avatar.displayName} átveszi a helyét."),
-        style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-    ) else {
-        SecondaryButton(tr("Put ${avatar.displayName} on your home screen", "Tedd ki a kezdőképernyődre: ${avatar.displayName}"), { if (!onAddWidget()) guide = true })
-        // The bigger ones (with minutes, the camp) are in the phone's own widget list.
-        Text(
-            tr("Other sizes in your phone's widget list", "Más méretek a telefonod widgetlistájában"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { guide = true }.padding(vertical = 8.dp),
-        )
-    }
-
-    if (guide) WidgetGuideDialog(avatar) { guide = false }
 }
 
 /** The home screen widgets (1x1 face, 2x1 with minutes). */
@@ -769,17 +563,4 @@ private fun OneSwitch(title: String, why: String, done: Boolean, next: Boolean, 
     }
 }
 
-/** Any app on the phone, by name: a search in a small window. */
-@Composable
-private fun AppSearch(catalog: AppCatalog, blocked: Set<String>, onToggle: (String) -> Unit, onClose: () -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-    var query by rememberSaveable { mutableStateOf("") }
-    Column(Modifier.fillMaxWidth().then(Modifier.height(520.dp)).clip(RoundedCornerShape(26.dp)).background(Brand.Sage).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(query, { query = it }, placeholder = { Text(tr("Search apps", "Keresés az appok között")) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-        val matches = remember(query) { catalog.all.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) } }
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            matches.forEach { app -> AppRow(catalog, app, app.pkg in blocked, onToggle) }
-        }
-        PrimaryButton(tr("Done", "Kész"), onClose)
-    }
-}
 

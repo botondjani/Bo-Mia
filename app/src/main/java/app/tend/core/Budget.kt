@@ -15,21 +15,10 @@ data class BudgetConfig(
     /** In evening mode every open waits this long: late scrolls are the ones we regret most. */
     val eveningDelaySeconds: Int = 10,
 ) {
-    /** With the weekend's extra hour taken today: [WEEKEND_PLUS] more minutes. */
-    fun withWeekendExtra(): BudgetConfig = copy(freeMinutes = freeMinutes + WEEKEND_PLUS)
-
     companion object {
-        const val WEEKEND_PLUS = 60
         /** The day's minutes can be set from half an hour to four hours. */
         const val MIN_MINUTES = 30
         const val MAX_MINUTES = 240
-        val MINUTE_CHOICES = listOf(30, 45, 60, 90, 120, 180, 240)
-
-        fun isWeekend(date: java.time.LocalDate) = date.dayOfWeek.value >= 6
-
-        /** The weekend for the extra hour: Saturday, Sunday, and Friday from [FRIDAY_EVENING]. */
-        fun isWeekend(t: java.time.LocalDateTime) = isWeekend(t.toLocalDate()) || (t.dayOfWeek == java.time.DayOfWeek.FRIDAY && t.hour >= FRIDAY_EVENING)
-        const val FRIDAY_EVENING = 18
     }
 }
 

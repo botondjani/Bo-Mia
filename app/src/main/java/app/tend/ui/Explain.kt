@@ -21,14 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import app.tend.core.Budget
 import app.tend.core.BudgetConfig
 
-/** The rules in force today, as one line: "45 min a day · night rest from 22:00 · Strict". */
-fun rulesLine(store: app.tend.data.TendStore): String = listOfNotNull(
-    tr("Day off today", "Ma szabadnap").takeIf { store.isPaused },
-    tr("${store.config.freeMinutes} min a day", "napi ${store.config.freeMinutes} perc").takeIf { !store.isPaused },
-    tr("night rest from ${store.eveningFrom}:00", "${store.eveningFrom}:00-tól éjszakai pihenő").takeIf { store.eveningMode == app.tend.core.EveningMode.LOCK },
-    tr("Strict", "Szigorú").takeIf { store.isStrict },
-).joinToString(" · ")
-
 /**
  * How tend protects you today, plainly, one rule a line: the minutes, the pause before an app, the night
  * rest, Bo's peeks, Strict mode, and a day off. [onChange] opens the settings.
@@ -85,6 +77,3 @@ private fun Sheet(title: String, onDismiss: () -> Unit, body: @Composable () -> 
     confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Got it", "Értem"), color = Brand.Moss) } },
     containerColor = Brand.Card,
 )
-
-@Composable
-private fun Para(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium)

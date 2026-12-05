@@ -374,26 +374,6 @@ class MonitorService : Service() {
     /** Time between peeks: the strictness's, doubled after two let go by in a row. */
     private fun peekEvery() = Peek.everyMs(store.effectiveStrict) * (if (peeksIgnored >= 2) 2 else 1)
 
-    /** Three days before the Plus trial ends: one note, with what it has given so far. */
-    private fun trialNote() {
-        if (!store.onboarded || !store.plusTrialRunning || store.trialNoteSent || store.trialDaysLeft > 3) return
-        if (java.time.LocalTime.now().hour !in 10..20 || !app.tend.reminder.RecapReminder.canNotify(this)) return
-        store.trialNoteSent = true
-        val won = store.normalMinutes?.let { app.tend.core.InsightsOf.of(store.daySummaries(), it, 0, java.time.LocalDate.now()).wonBack } ?: 0
-        val days = store.trialDaysLeft
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(PLUS_CHANNEL, "tend Plus", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(this, 31, Intent(this, app.tend.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(
-            32, // 31 is the friends' note
-            Notification.Builder(this, PLUS_CHANNEL).setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(tr("$days more day${if (days == 1) "" else "s"} of tend Plus", "Még $days nap tend Plus"))
-                .setContentText(if (won >= 60) tr("You've won back ${app.tend.core.InsightsOf.hours(won)} so far. Your time stays yours either way.", "Eddig ennyi időt nyertél vissza: ${app.tend.core.InsightsOf.hours(won)}. Az időd így is, úgy is a tiéd marad.") else tr("Your weeks, each app's limit and strict mode are yours until then.", "Addig a tiéd a heteid részletes képe, az appok saját limitje és a Szigorú fokozat."))
-                .setContentIntent(open).setAutoCancel(true).build(),
-        )
-        app.tend.data.Stats.log(this, "trial_note")
-    }
-
     private fun intercept(pkg: String, now: Long, timeUp: Boolean = false) {
         if (!android.provider.Settings.canDrawOverlays(this)) return nudge(pkg)
         keepAnchor()
@@ -440,9 +420,8 @@ class MonitorService : Service() {
         }
     }
 
-    /** Every 15 minutes: the trial's note, and a finished phone-down session even when tend isn't open. */
+    /** Every 15 minutes: a finished phone-down session even when tend isn't open. */
     private suspend fun backgroundSync() {
-        trialNote()
         if (!store.onboarded) return
         runCatching { app.tend.health.TaskSync.sync(this) }
         app.tend.widget.Widgets.refresh(this)
@@ -520,7 +499,6 @@ class MonitorService : Service() {
         private const val MAX_TICK_SECONDS = 3L
         /** How far back each poll looks for events Android hands over late. */
         private const val EVENT_LAG_MS = 3_000L
-        private const val PLUS_CHANNEL = "plus"
         private const val AWAY_CONFIRM_MS = 8_000L
         private const val HELPER_MAX_MS = 10 * 60_000L
         private val HELPER_PACKAGES = FocusApps.HELPER_PACKAGES

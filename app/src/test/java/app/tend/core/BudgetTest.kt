@@ -20,11 +20,10 @@ class BudgetTest {
         assertEquals(43, Budget.remainingMinutes(cfg, d))
     }
 
-    @Test fun `overuse goes negative and locks, the weekend hour opens it again`() {
+    @Test fun `overuse goes negative and locks`() {
         val d = day.copy(usedSeconds = 50 * 60L)
         assertEquals(-5, Budget.remainingMinutes(cfg, d))
         assertTrue(Budget.isLocked(cfg, d))
-        assertFalse(Budget.isLocked(cfg.withWeekendExtra(), d))
     }
 
     @Test fun `opens wait a fixed 5 s, 10 s in strict mode`() {

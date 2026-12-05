@@ -82,42 +82,6 @@ object Friends {
         Account.rpc(c, "tend_save_settings", JSONObject().put("p_pranks", false).put("p_share_done", false).put("p_share_level", false).put("p_share_fire", s.shareFire))
     }
 
-    // ---- Buddies: a friend who's told when you slip ----
-
-    /** How many buddies you can have: one, three with Plus. */
-    fun buddiesMax(c: Context) = if (TendStore(c).isPlus) 3 else 1
-
-    suspend fun buddyAsk(c: Context, to: String): Boolean =
-        Account.rpc(c, "tend_buddy_ask", JSONObject().put("p_to", to).put("p_max", buddiesMax(c)))?.takeIf { it.ok }?.body?.trim() == "true"
-
-    suspend fun buddyAnswer(c: Context, from: String, yes: Boolean): Boolean =
-        Account.rpc(c, "tend_buddy_answer", JSONObject().put("p_from", from).put("p_yes", yes))?.ok == true
-
-    suspend fun buddyLeave(c: Context, other: String): Boolean =
-        Account.rpc(c, "tend_buddy_leave", JSONObject().put("p_other", other))?.ok == true
-
-    /** Tells your buddies you slipped: [STRICT_OFF] or [OVER_3]. Once a day per reason (the server keeps to it). */
-    suspend fun buddyAlert(c: Context, reason: String) {
-        if (Account.user(c) == null) return
-        Account.rpc(c, "tend_buddy_alert", JSONObject().put("p_reason", reason))
-    }
-    const val STRICT_OFF = "strict_off"
-    const val OVER_3 = "over_3"
-
-    /**
-     * Over the day's minutes on 3 days this week: your buddies hear of it, once a week. Checked
-     * from the background; quietly does nothing offline.
-     */
-    suspend fun checkOver(c: Context) {
-        val store = TendStore(c)
-        if (Account.user(c) == null || !store.markOverToday()) return
-        val week = java.time.LocalDate.now().let { "${it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)}-W${it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}" }
-        if (store.overDaysThisWeek() >= 3 && store.overToldWeek != week) {
-            buddyAlert(c, OVER_3)
-            store.overToldWeek = week
-        }
-    }
-
     /** New friends since last heard: said once ([takeNewFriends]). */
     private fun celebrate(c: Context, friends: List<Friend>) {
         val store = TendStore(c)
@@ -246,7 +210,7 @@ object Friends {
         FIRE("fire"),
         /** Asks you to be their buddy. */
         BUDDY_ASK("buddy_ask"),
-        /** Your buddy slipped (the note's thing says how: [STRICT_OFF] or [OVER_3]). */
+        /** Your buddy slipped (the note's thing says how: "strict_off" or "over_3"). */
         BUDDY_ALERT("buddy_alert");
 
         /** How it reads for whoever got it: "Anna waved at you". */
@@ -374,7 +338,7 @@ object Friends {
         val text = when (first.kind) {
             Kind.FIRE -> tr("Put your phones down at the same time, and something grows for both of you. Tap to start.", "Tegyétek le egyszerre a telefont, és mindkettőtöknél nő valami. Koppints az indításhoz.")
             Kind.BUDDY_ASK -> tr("Say yes or no under Friends.", "A Barátoknál mondhatsz igent vagy nemet.")
-            Kind.BUDDY_ALERT -> if (first.thing == STRICT_OFF) tr("They turned Strict off. A cheer might help.", "Kikapcsolta a Szigorút. Egy taps jól jöhet neki.") else tr("Over their minutes 3 times this week. A cheer might help.", "A héten háromszor túllépte a keretét. Egy taps jól jöhet neki.")
+            Kind.BUDDY_ALERT -> if (first.thing == "strict_off") tr("They turned Strict off. A cheer might help.", "Kikapcsolta a Szigorút. Egy taps jól jöhet neki.") else tr("Over their minutes 3 times this week. A cheer might help.", "A héten háromszor túllépte a keretét. Egy taps jól jöhet neki.")
         } + if (fresh.size > 1) tr(" And ${fresh.size - 1} more from friends.", " És még ${fresh.size - 1} a barátaidtól.") else ""
         val open = android.app.PendingIntent.getActivity(
             // A call to the fire opens tend ready to join; the rest opens the friends list.

@@ -12,12 +12,11 @@ data class LockSchedule(
     /** The days it locks on (for a window past midnight, the day it starts). */
     val days: Set<DayOfWeek>,
     val label: String,
-    /** Which one it is: "bed", "work", "night", or "c0".."c2" for your own. */
+    /** Which one it is: "bed" (the night rest). */
     val id: String = "",
     /** The picked apps it closes; empty = all of them. */
     val apps: Set<String> = emptySet(),
 ) {
-    val weekdaysOnly: Boolean get() = days == WEEKDAYS
 
     fun activeAt(t: LocalDateTime): Boolean {
         if (!on || from == to) return false
@@ -34,9 +33,7 @@ data class LockSchedule(
 
     companion object {
         val ALL_DAYS: Set<DayOfWeek> = DayOfWeek.entries.toSet()
-        val WEEKDAYS: Set<DayOfWeek> = ALL_DAYS - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
-        val BEDTIME = LockSchedule(false, 23, 7, ALL_DAYS, tr("Bedtime", "Lefekvésidő"), "bed")
-        val WORK = LockSchedule(false, 9, 17, WEEKDAYS, tr("Work hours", "Munkaidő"), "work")
+        val BEDTIME = LockSchedule(false, 23, 7, ALL_DAYS, tr("Night rest", "Éjszakai pihenő"), "bed")
 
         /** The schedule locking right now, if any (for [pkg]: one that closes it). */
         fun activeOf(schedules: List<LockSchedule>, t: LocalDateTime = LocalDateTime.now(), pkg: String? = null) =
