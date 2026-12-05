@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import app.tend.core.Species
@@ -79,29 +78,9 @@ private fun DrawScope.head(
     for (i in 0 until n) petal(c, turn + i * 360f / n + rng.pm(5f), len * (0.95f + rng.pm(0.06f)), w * (0.95f + rng.pm(0.06f)), base, tip, crease, notch)
 }
 
-/** While a wilted plant is drawn: its heads hang, toward [lean] (-1 left, 1 right). */
-private class Droop(val on: Boolean, val lean: Float)
-private var droop = Droop(false, 1f)
-
-/** Where a head on a stem from the ground at [ground] ends up: as it is, or (wilted) hung over and down. */
-private fun hang(ground: Float, top: Offset): Offset {
-    if (!droop.on) return top
-    val h = ground - top.y
-    return Offset(top.x + droop.lean * h * 0.4f, ground - h * 0.6f)
-}
-
-/** Draws a head at [at]: upright, or (wilted) turned down, facing the ground. */
-private inline fun DrawScope.bow(at: Offset, block: DrawScope.() -> Unit) =
-    if (!droop.on) block() else withTransform({ rotate(droop.lean * 125f, at) }, block)
-
 /** A gently curved stem from the ground to [top], two-toned: the lit side lighter. */
 private fun DrawScope.stem(from: Offset, top: Offset, w: Float, bend: Float, dark: Color = StemDark, light: Color = StemLight) {
-    // Wilted: up first, then over and down to the hanging head.
-    val p = Path().apply {
-        moveTo(from.x, from.y)
-        if (droop.on) quadraticTo(from.x + (top.x - from.x) * 0.15f + bend * 0.3f, from.y - (from.y - top.y) * 2f, top.x, top.y)
-        else quadraticTo(from.x + bend, (from.y + top.y) / 2, top.x, top.y)
-    }
+    val p = Path().apply { moveTo(from.x, from.y); quadraticTo(from.x + bend, (from.y + top.y) / 2, top.x, top.y) }
     drawPath(p, dark, style = Stroke(w, cap = StrokeCap.Round))
     withTransform({ translate(-w * 0.22f, 0f) }) { drawPath(p, light, style = Stroke(w * 0.42f, cap = StrokeCap.Round)) }
 }
@@ -141,9 +120,9 @@ private fun DrawScope.leaf(base: Offset, deg: Float, len: Float, w: Float, light
  * makes each one its own. A wilted one is dry and bent.
  */
 fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, ground: Float, unit: Float, growth: Float = 1f, seed: Int = 0) =
-    if (grown) plantBody(species, size, cx, ground, unit, growth, seed, flourish = true) else dried(species, size, cx, ground, unit, seed)
+    if (grown) plantBody(species, size, cx, ground, unit, growth, seed) else dried(species, size, cx, ground, unit, seed)
 
-private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: Float, unit: Float, growth: Float, seed: Int, flourish: Boolean) {
+private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: Float, unit: Float, growth: Float, seed: Int) {
     val g = growth.coerceIn(0.05f, 1f)
     val rng = Rng(seed * 31 + species.ordinal * 7 + size)
     val h = unit * (0.4f + 0.1f * size) * g
@@ -165,18 +144,16 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
             for (i in 0 until 5) leaf(at + Offset(0f, -unit * 0.01f), -70f + i * 35f + rng.pm(8f), unit * (0.13f + 0.02f * size), unit * 0.07f, spoon = true)
             val pink = rng.next() > 0.5f
             spots(heads).sortedBy { -it.y }.forEach { s ->
-                val top = hang(ground, Offset(cx + s.x * 1.4f, ground - h * s.y))
+                val top = Offset(cx + s.x * 1.4f, ground - h * s.y)
                 stem(at + Offset(s.x * 0.3f, 0f), top, sw, rng.pm(unit * 0.05f))
-                bow(top) {
-                    head(top, 20, r, r * 0.24f, Color(0xFFECEBE0), if (pink) Color(0xFFFFF0F4) else Color.White, rng, tilt = 0.74f + rng.pm(0.08f), turn = rng.pm(20f), crease = false)
-                    // Tips blushing pink, like a lawn daisy.
-                    if (pink) withTransform({ scale(1f, 0.74f, top) }) { for (i in 0 until 20) { val a = i * 2 * PI.toFloat() / 20; drawCircle(Color(0xFFF2A5BC).copy(alpha = 0.45f), r * 0.06f, top + Offset(sin(a) * r * 0.97f, -cos(a) * r * 0.97f)) } }
-                    // The golden centre: a dome of tiny florets.
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE680), Color(0xFFF2B21C), Color(0xFFC7880E)), top + Offset(-r * 0.1f, -r * 0.12f), r * 0.42f), r * 0.32f, top)
-                    for (i in 0 until 22) {
-                        val a = i * 2.39996f; val d = r * 0.29f * kotlin.math.sqrt(i / 22f)
-                        drawCircle(Color(0xFFB8780A).copy(alpha = 0.45f), r * 0.025f, top + Offset(cos(a) * d, sin(a) * d * 0.8f))
-                    }
+                head(top, 20, r, r * 0.24f, Color(0xFFECEBE0), if (pink) Color(0xFFFFF0F4) else Color.White, rng, tilt = 0.74f + rng.pm(0.08f), turn = rng.pm(20f), crease = false)
+                // Tips blushing pink, like a lawn daisy.
+                if (pink) withTransform({ scale(1f, 0.74f, top) }) { for (i in 0 until 20) { val a = i * 2 * PI.toFloat() / 20; drawCircle(Color(0xFFF2A5BC).copy(alpha = 0.45f), r * 0.06f, top + Offset(sin(a) * r * 0.97f, -cos(a) * r * 0.97f)) } }
+                // The golden centre: a dome of tiny florets.
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE680), Color(0xFFF2B21C), Color(0xFFC7880E)), top + Offset(-r * 0.1f, -r * 0.12f), r * 0.42f), r * 0.32f, top)
+                for (i in 0 until 22) {
+                    val a = i * 2.39996f; val d = r * 0.29f * kotlin.math.sqrt(i / 22f)
+                    drawCircle(Color(0xFFB8780A).copy(alpha = 0.45f), r * 0.025f, top + Offset(cos(a) * d, sin(a) * d * 0.8f))
                 }
             }
             // A bud waiting, once it's a clump.
@@ -193,42 +170,38 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
             val spikes = 2 + size
             for (i in 0 until spikes) {
                 val k = (i - (spikes - 1) / 2f) / ((spikes - 1) / 2f)
-                val top = hang(ground, Offset(cx + k * unit * 0.16f + rng.pm(unit * 0.015f), ground - h * (1f - kotlin.math.abs(k) * 0.18f + rng.pm(0.04f))))
+                val top = Offset(cx + k * unit * 0.16f + rng.pm(unit * 0.015f), ground - h * (1f - kotlin.math.abs(k) * 0.18f + rng.pm(0.04f)))
                 stem(at + Offset(k * unit * 0.02f, 0f), top, sw * 0.75f, k * unit * 0.03f, Color(0xFF5E7C5C), Color(0xFF93AE8A))
-                bow(top) {
-                    // Many small florets along the top of the spike, thinning to the tip, three purples.
-                    val purples = listOf(Color(0xFF6E4BA8), Color(0xFF8A66C4), Color(0xFFAE90E0))
-                    val n = 24
-                    for (j in n - 1 downTo 0) {
-                        val t = j / (n - 1f)
-                        val y = top.y + t * h * 0.34f
-                        val fr = unit * (0.014f + 0.012f * t)
-                        val side = if (j % 2 == 0) -1f else 1f
-                        val p = Offset(top.x + side * fr * (0.35f + rng.pm(0.15f)), y + rng.pm(fr * 0.15f))
-                        drawOval(Brush.radialGradient(listOf(purples[2], purples[(j + i) % 2]), p - Offset(fr * 0.3f, fr * 0.3f), fr * 1.4f), p - Offset(fr * 0.6f, fr * 0.75f), Size(fr * 1.2f, fr * 1.5f))
-                        if (j % 3 == 0) drawOval(Color(0xFF5A6E58).copy(alpha = 0.5f), p + Offset(-fr * 0.2f, fr * 0.3f), Size(fr * 0.4f, fr * 0.5f))
+                // Many small florets along the top of the spike, thinning to the tip, three purples.
+                val purples = listOf(Color(0xFF6E4BA8), Color(0xFF8A66C4), Color(0xFFAE90E0))
+                val n = 24
+                for (j in n - 1 downTo 0) {
+                    val t = j / (n - 1f)
+                    val y = top.y + t * h * 0.34f
+                    val fr = unit * (0.014f + 0.012f * t)
+                    val side = if (j % 2 == 0) -1f else 1f
+                    val p = Offset(top.x + side * fr * (0.35f + rng.pm(0.15f)), y + rng.pm(fr * 0.15f))
+                    drawOval(Brush.radialGradient(listOf(purples[2], purples[(j + i) % 2]), p - Offset(fr * 0.3f, fr * 0.3f), fr * 1.4f), p - Offset(fr * 0.6f, fr * 0.75f), Size(fr * 1.2f, fr * 1.5f))
+                    if (j % 3 == 0) drawOval(Color(0xFF5A6E58).copy(alpha = 0.5f), p + Offset(-fr * 0.2f, fr * 0.3f), Size(fr * 0.4f, fr * 0.5f))
                 }
                 ball(Color(0xFF9B7FD0), r * 0.1f, top - Offset(0f, r * 0.08f))
-                }
             }
         }
         Species.POPPY -> {
             leaf(at, -38f, unit * 0.16f, unit * 0.06f, serrate = true); leaf(at, 42f, unit * 0.14f, unit * 0.06f, serrate = true)
             val red = Color(0xFFE5402A)
             spots(when { size >= 5 -> 3; size >= 3 -> 2; else -> 1 }).sortedBy { -it.y }.forEach { s ->
-                val top = hang(ground, Offset(cx + s.x * 1.6f, ground - h * s.y))
+                val top = Offset(cx + s.x * 1.6f, ground - h * s.y)
                 stem(at + Offset(s.x * 0.2f, 0f), top, sw * 0.8f, rng.pm(unit * 0.07f))
-                bow(top) {
-                    val pr = r * 1.35f
-                    // Four broad, papery petals opening into a bowl, each dark at its base.
-                    head(top, 4, pr, pr * 1.35f, Color(0xFF3A1210), red, rng, tilt = 0.7f, turn = 45f + rng.pm(10f), crease = true)
-                    // Light catching the edges.
-                    withTransform({ scale(1f, 0.7f, top) }) { for (i in 0 until 4) { val an = (45f + i * 90f) * PI.toFloat() / 180; drawCircle(Color.White.copy(alpha = 0.12f), pr * 0.22f, top + Offset(sin(an) * pr * 0.72f, -cos(an) * pr * 0.72f)) } }
-                    // The seed head: a pale green cap with its dark star, ringed by stamens.
-                    for (i in 0 until 18) { val a = i * 2 * PI.toFloat() / 18; drawCircle(Color(0xFF231817), pr * 0.035f, top + Offset(cos(a) * pr * 0.3f, sin(a) * pr * 0.21f)) }
-                    ball(Color(0xFF8FA27A), pr * 0.17f, top)
-                    for (i in 0 until 8) { val a = i * PI.toFloat() / 4; drawLine(Color(0xFF3A2F3E), top, top + Offset(cos(a) * pr * 0.15f, sin(a) * pr * 0.11f), unit * 0.005f, StrokeCap.Round) }
-                }
+                val pr = r * 1.35f
+                // Four broad, papery petals opening into a bowl, each dark at its base.
+                head(top, 4, pr, pr * 1.35f, Color(0xFF3A1210), red, rng, tilt = 0.7f, turn = 45f + rng.pm(10f), crease = true)
+                // Light catching the edges.
+                withTransform({ scale(1f, 0.7f, top) }) { for (i in 0 until 4) { val an = (45f + i * 90f) * PI.toFloat() / 180; drawCircle(Color.White.copy(alpha = 0.12f), pr * 0.22f, top + Offset(sin(an) * pr * 0.72f, -cos(an) * pr * 0.72f)) } }
+                // The seed head: a pale green cap with its dark star, ringed by stamens.
+                for (i in 0 until 18) { val a = i * 2 * PI.toFloat() / 18; drawCircle(Color(0xFF231817), pr * 0.035f, top + Offset(cos(a) * pr * 0.3f, sin(a) * pr * 0.21f)) }
+                ball(Color(0xFF8FA27A), pr * 0.17f, top)
+                for (i in 0 until 8) { val a = i * PI.toFloat() / 4; drawLine(Color(0xFF3A2F3E), top, top + Offset(cos(a) * pr * 0.15f, sin(a) * pr * 0.11f), unit * 0.005f, StrokeCap.Round) }
             }
             // A nodding bud.
             if (size >= 2) {
@@ -285,45 +258,37 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
             leaf(at, -16f, h * 0.62f, unit * 0.1f); leaf(at, 22f, h * 0.55f, unit * 0.09f)
             val c = listOf(Color(0xFFE5508A), Color(0xFFE8473C), Color(0xFFF0A93A))[(seed and 0x7fffffff) % 3]
             spots(when { size >= 5 -> 3; size >= 3 -> 2; else -> 1 }).sortedBy { -it.y }.forEach { s ->
-                val top = hang(ground, Offset(cx + s.x * 1.2f, ground - h * s.y))
+                val top = Offset(cx + s.x * 1.2f, ground - h * s.y)
                 stem(at, top, sw, rng.pm(unit * 0.03f))
-                bow(top) {
-                    val hr = r * 1.1f
-                    // The back petal, then two lit front ones overlapping, a cup.
-                    petal(top + Offset(0f, hr * 0.3f), 0f, hr * 1.05f, hr * 0.9f, c.darker(0.35f), c.darker(0.15f), false)
-                    petal(top + Offset(-hr * 0.08f, hr * 0.32f), -14f, hr, hr * 0.85f, c.darker(0.1f), c.lighter(0.25f))
-                    petal(top + Offset(hr * 0.08f, hr * 0.32f), 14f, hr, hr * 0.85f, c.darker(0.2f), c)
-                }
+                val hr = r * 1.1f
+                // The back petal, then two lit front ones overlapping, a cup.
+                petal(top + Offset(0f, hr * 0.3f), 0f, hr * 1.05f, hr * 0.9f, c.darker(0.35f), c.darker(0.15f), false)
+                petal(top + Offset(-hr * 0.08f, hr * 0.32f), -14f, hr, hr * 0.85f, c.darker(0.1f), c.lighter(0.25f))
+                petal(top + Offset(hr * 0.08f, hr * 0.32f), 14f, hr, hr * 0.85f, c.darker(0.2f), c)
             }
         }
         Species.SUNFLOWER -> {
-            val top = hang(ground, Offset(cx + rng.pm(unit * 0.02f), ground - h * 1.12f))
+            val top = Offset(cx + rng.pm(unit * 0.02f), ground - h * 1.12f)
             stem(at, top, sw * 1.4f, rng.pm(unit * 0.04f))
             for ((y, d) in listOf(0.35f to -60f, 0.55f to 55f, 0.72f to -50f)) leaf(Offset(cx, ground - h * y), d, unit * 0.15f, unit * 0.12f, serrate = true)
             val hr = r * 1.15f
-            bow(top) {
-                head(top, 20, hr, hr * 0.28f, Color(0xFFE39A12), Color(0xFFFFCF33), rng, tilt = 0.86f, crease = false)
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF8A5A33), Color(0xFF4E2F17)), top - Offset(hr * 0.12f, hr * 0.12f), hr * 0.7f), hr * 0.48f, top)
-                for (i in 0 until 40) { val a = i * 2.39996f; val d = hr * 0.44f * kotlin.math.sqrt(i / 40f); drawCircle(Color(0xFF2E1A0B).copy(alpha = 0.5f), hr * 0.03f, top + Offset(cos(a) * d, sin(a) * d * 0.86f)) }
-            }
+            head(top, 20, hr, hr * 0.28f, Color(0xFFE39A12), Color(0xFFFFCF33), rng, tilt = 0.86f, crease = false)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF8A5A33), Color(0xFF4E2F17)), top - Offset(hr * 0.12f, hr * 0.12f), hr * 0.7f), hr * 0.48f, top)
+            for (i in 0 until 40) { val a = i * 2.39996f; val d = hr * 0.44f * kotlin.math.sqrt(i / 40f); drawCircle(Color(0xFF2E1A0B).copy(alpha = 0.5f), hr * 0.03f, top + Offset(cos(a) * d, sin(a) * d * 0.86f)) }
             if (size >= 4) {
-                val t2 = hang(ground, Offset(cx - unit * 0.14f, ground - h * 0.7f))
+                val t2 = Offset(cx - unit * 0.14f, ground - h * 0.7f)
                 stem(at, t2, sw, -unit * 0.05f)
-                bow(t2) {
-                    head(t2, 16, hr * 0.7f, hr * 0.22f, Color(0xFFE39A12), Color(0xFFFFCF33), rng, tilt = 0.8f, crease = false)
-                    drawCircle(Color(0xFF5E3A20), hr * 0.32f, t2)
-                }
+                head(t2, 16, hr * 0.7f, hr * 0.22f, Color(0xFFE39A12), Color(0xFFFFCF33), rng, tilt = 0.8f, crease = false)
+                drawCircle(Color(0xFF5E3A20), hr * 0.32f, t2)
             }
         }
         Species.ASTER -> {
             for (k in -1..1) leaf(Offset(cx, ground - h * (0.3f + 0.15f * (k + 1))), k * 55f + 10f, unit * 0.1f, unit * 0.04f)
             spots(heads).sortedBy { -it.y }.forEach { s ->
-                val top = hang(ground, Offset(cx + s.x * 1.4f, ground - h * s.y))
+                val top = Offset(cx + s.x * 1.4f, ground - h * s.y)
                 stem(at, top, sw * 0.9f, rng.pm(unit * 0.04f))
-                bow(top) {
-                    head(top, 22, r * 0.95f, r * 0.16f, Color(0xFF8460C2), Color(0xFFB896E6), rng, tilt = 0.78f, crease = false)
-                    ball(Color(0xFFF2C230), r * 0.24f, top)
-                }
+                head(top, 22, r * 0.95f, r * 0.16f, Color(0xFF8460C2), Color(0xFFB896E6), rng, tilt = 0.78f, crease = false)
+                ball(Color(0xFFF2C230), r * 0.24f, top)
             }
         }
         Species.SNOWDROP -> {
@@ -360,29 +325,25 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
         Species.HELLEBORE -> {
             for (d in listOf(-55f, -20f, 25f, 60f)) leaf(at, d + rng.pm(6f), unit * 0.17f, unit * 0.08f, Color(0xFF5E9A63), Color(0xFF2F6A3E), serrate = true)
             spots(heads).sortedBy { -it.y }.forEach { s ->
-                val top = hang(ground, Offset(cx + s.x * 1.3f, ground - h * 0.8f * s.y))
+                val top = Offset(cx + s.x * 1.3f, ground - h * 0.8f * s.y)
                 stem(at, top, sw, rng.pm(unit * 0.05f), Color(0xFF6E5A4E), Color(0xFF9B8475))
-                bow(top) {
-                    head(top, 5, r * 0.85f, r * 0.85f, Color(0xFFE8C9D4), Color(0xFFFBF2F5), rng, tilt = 0.75f, turn = 36f)
-                    for (i in 0 until 14) { val a = i * 2 * PI.toFloat() / 14; drawCircle(Color(0xFFE6D36A), r * 0.045f, top + Offset(cos(a) * r * 0.22f, sin(a) * r * 0.18f)) }
-                    ball(Color(0xFFB7CF7A), r * 0.14f, top)
-                }
+                head(top, 5, r * 0.85f, r * 0.85f, Color(0xFFE8C9D4), Color(0xFFFBF2F5), rng, tilt = 0.75f, turn = 36f)
+                for (i in 0 until 14) { val a = i * 2 * PI.toFloat() / 14; drawCircle(Color(0xFFE6D36A), r * 0.045f, top + Offset(cos(a) * r * 0.22f, sin(a) * r * 0.18f)) }
+                ball(Color(0xFFB7CF7A), r * 0.14f, top)
             }
         }
         Species.ST_JOHNS_WORT -> {
             for (y in listOf(0.3f, 0.5f, 0.68f)) for (d in listOf(-62f, 62f)) leaf(Offset(cx, ground - h * y), d, unit * 0.07f, unit * 0.035f)
             spots(heads).sortedBy { -it.y }.forEach { s ->
-                val top = hang(ground, Offset(cx + s.x * 1.3f, ground - h * s.y))
+                val top = Offset(cx + s.x * 1.3f, ground - h * s.y)
                 stem(at, top, sw * 0.85f, rng.pm(unit * 0.03f))
-                bow(top) {
-                    head(top, 5, r * 0.75f, r * 0.55f, Color(0xFFF2B51E), Color(0xFFFFDA4A), rng, tilt = 0.8f, turn = 18f, back = false)
-                    for (i in 0 until 16) { val a = i * 2 * PI.toFloat() / 16; drawLine(Color(0xFFE59A1E), top, top + Offset(cos(a) * r * 0.5f, sin(a) * r * 0.4f), unit * 0.004f); drawCircle(Color(0xFFC77A10), unit * 0.006f, top + Offset(cos(a) * r * 0.5f, sin(a) * r * 0.4f)) }
-                }
+                head(top, 5, r * 0.75f, r * 0.55f, Color(0xFFF2B51E), Color(0xFFFFDA4A), rng, tilt = 0.8f, turn = 18f, back = false)
+                for (i in 0 until 16) { val a = i * 2 * PI.toFloat() / 16; drawLine(Color(0xFFE59A1E), top, top + Offset(cos(a) * r * 0.5f, sin(a) * r * 0.4f), unit * 0.004f); drawCircle(Color(0xFFC77A10), unit * 0.006f, top + Offset(cos(a) * r * 0.5f, sin(a) * r * 0.4f)) }
             }
         }
     }
     // Low ones keep their butterfly close.
-    if (size >= 5 && flourish) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
+    if (size >= 5) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
 }
 
 /** What a splendid one has around it: a butterfly, and a few sparkles. */
@@ -407,15 +368,7 @@ private fun DrawScope.splendid(cx: Float, ground: Float, h: Float, unit: Float, 
     drawLine(Color(0xFF3A2A1E), b + Offset(0f, -wing * 0.6f), b + Offset(0f, wing * 0.55f), wing * 0.16f, StrokeCap.Round)
 }
 
-/** Dry: colour drained to straw and brown, a little darker. */
-private val DryFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
-    0.42f, 0.36f, 0.08f, 0f, 18f,
-    0.32f, 0.36f, 0.07f, 0f, 8f,
-    0.20f, 0.24f, 0.05f, 0f, 0f,
-    0f, 0f, 0f, 1f, 0f,
-)))
-
-/** What the flowers were, for the petals that fell: the species' own colour, gone dry. */
+/** What the flowers were, for the few petals that fell: the species' own colour, gone dry. */
 private fun petalColor(species: Species) = when (species) {
     Species.DAISY, Species.SNOWDROP -> Color(0xFFF2EEE2)
     Species.LAVENDER, Species.ASTER -> Color(0xFF8A66C4)
@@ -424,33 +377,137 @@ private fun petalColor(species: Species) = when (species) {
     Species.SUNFLOWER, Species.ST_JOHNS_WORT -> Color(0xFFF2B51E)
     Species.PUMPKIN -> Color(0xFFE9822E)
     Species.CACTUS -> Color(0xFF5E9E6B)
-}.let { lerp(it, Dry, 0.55f) }
+}.let { lerp(it, Dry, 0.5f) }
+
+// The dry palette, lit from the upper left like everything else.
+private val Straw = Color(0xFFD8B987)
+private val Tan = Color(0xFFAE8A5C)
+private val Bark = Color(0xFF6B4D32)
+
+/** Draws [path] as a dry stalk, tapering from [w0] at its start to [w1] at its end: dark, with a straw-lit edge. */
+private fun DrawScope.tapered(path: Path, w0: Float, w1: Float) {
+    val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+    val n = 64
+    val pts = (0..n).map { m.getPosition(m.length * it / n) }
+    for (pass in 0..1) for (i in 0 until n) {
+        val w = w0 + (w1 - w0) * (i + 0.5f) / n
+        if (pass == 0) drawLine(Bark, pts[i], pts[i + 1], w, StrokeCap.Round)
+        else drawLine(Straw, pts[i] - Offset(w * 0.22f, 0f), pts[i + 1] - Offset(w * 0.22f, 0f), w * 0.36f, StrokeCap.Round)
+    }
+}
+
+/** A dry stalk from [from] to [to] through [via], tapering. */
+private fun DrawScope.dryStalk(from: Offset, via: Offset, to: Offset, w: Float) =
+    tapered(Path().apply { moveTo(from.x, from.y); quadraticTo(via.x, via.y, to.x, to.y) }, w, w * 0.45f)
+
+/** A dry leaf hanging from [base] toward [side] (-1 left, 1 right): narrow, drooping, its tip curled, straw to brown. */
+private fun DrawScope.curledLeaf(base: Offset, side: Float, len: Float, w: Float) {
+    val tip = base + Offset(side * len * 0.85f, len * 0.6f)
+    val curl = tip + Offset(-side * len * 0.12f, -len * 0.05f)
+    val p = Path().apply {
+        moveTo(base.x, base.y)
+        cubicTo(base.x + side * len * 0.45f, base.y - w * 1.1f, base.x + side * len * 0.9f, base.y + len * 0.1f, tip.x, tip.y)
+        quadraticTo(tip.x + side * len * 0.04f, tip.y - len * 0.1f, curl.x, curl.y)
+        cubicTo(base.x + side * len * 0.62f, base.y + len * 0.22f, base.x + side * len * 0.3f, base.y + w * 0.45f, base.x, base.y)
+        close()
+    }
+    drawPath(p, Brush.linearGradient(listOf(Straw, Tan, Bark), base, tip))
+    drawPath(p, Bark.copy(alpha = 0.3f), style = Stroke(w * 0.07f))
+    drawPath(Path().apply { moveTo(base.x, base.y); quadraticTo(base.x + side * len * 0.55f, base.y - w * 0.2f, tip.x - side * len * 0.06f, tip.y - len * 0.1f) }, Bark.copy(alpha = 0.45f), style = Stroke(w * 0.06f, cap = StrokeCap.Round))
+}
+
+/** A spent bud on a side stalk: a small brown cup, a few dry bracts sticking up. */
+private fun DrawScope.spentBud(at: Offset, r: Float) {
+    for (d in listOf(-28f, 0f, 28f)) withTransform({ rotate(d, at) }) {
+        drawPath(Path().apply { moveTo(at.x - r * 0.25f, at.y); quadraticTo(at.x, at.y - r * 1.9f, at.x + r * 0.25f, at.y); close() }, Brush.verticalGradient(listOf(Straw, Tan), at.y - r * 1.8f, at.y))
+    }
+    drawOval(Brush.radialGradient(listOf(Tan, Bark), at + Offset(-r * 0.3f, -r * 0.2f), r * 1.2f), at - Offset(r * 0.6f, r * 0.35f), Size(r * 1.2f, r * 0.95f))
+}
 
 /**
- * A wilted plant: the same plant (so you still see what it was), dried to straw and brown, a little
- * shrunk, its heads hanging over to one side, without its butterfly; petals and a curled leaf fallen at its foot.
+ * A wilted plant, the same for every seed: a dry stalk that rose and bowed over, its spent flower
+ * hanging, papery petals drooping from it; a side stalk or two (one snapped on bigger ones), curled
+ * leaves, a tuft of dry grass at the foot, and a few petals fallen in the colour it would have had.
+ * The longer it was meant to grow, the taller and fuller it stands. [seed] varies the lean and the rest.
  */
 private fun DrawScope.dried(species: Species, size: Int, cx: Float, ground: Float, unit: Float, seed: Int) {
     val rng = Rng(seed * 17 + species.ordinal + 3)
     val lean = if (rng.next() > 0.5f) 1f else -1f
-    val foot = Offset(cx, ground)
-    val paint = androidx.compose.ui.graphics.Paint().apply { colorFilter = DryFilter }
-    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, drawContext.size), paint) }
-    droop = Droop(true, lean)
-    try {
-        withTransform({ rotate(lean * (6f + rng.next() * 6f), foot); scale(0.95f, 0.82f, foot) }) {
-            plantBody(species, size, cx, ground, unit, 1f, seed, flourish = false)
+    val h = unit * (0.36f + 0.09f * size)
+    val sw = unit * (0.016f + 0.002f * size)
+    val at = Offset(cx, ground)
+
+    // A tuft of dry grass behind it.
+    for (i in 0 until 11) {
+        val a = (-66f + i * 13f + rng.pm(5f)) * PI.toFloat() / 180
+        val len = unit * (0.05f + rng.next() * 0.06f)
+        val from = at + Offset(rng.pm(unit * 0.035f), 0f)
+        val to = from + Offset(sin(a) * len, -cos(a) * len)
+        val blade = Path().apply {
+            moveTo(from.x - sw * 0.45f, from.y)
+            quadraticTo(from.x + sin(a) * len * 0.3f, to.y + len * 0.35f, to.x + sin(a) * len * 0.3f, to.y + len * 0.15f)
+            quadraticTo(from.x + sin(a) * len * 0.3f + sw * 0.5f, to.y + len * 0.4f, from.x + sw * 0.45f, from.y)
+            close()
         }
-    } finally { droop = Droop(false, 1f) }
-    drawIntoCanvas { it.restore() }
-    // Fallen at its foot: petals of its colour, gone dry, and a curled leaf.
-    val pc = petalColor(species)
-    for (i in 0 until 3 + size) {
-        val p = Offset(cx + lean * unit * 0.06f + rng.pm(unit * 0.2f), ground + rng.pm(unit * 0.02f))
-        val pl = unit * (0.03f + rng.next() * 0.02f)
-        withTransform({ rotate(rng.pm(80f), p) }) {
-            drawOval(Brush.linearGradient(listOf(pc, pc.darker(0.25f)), p - Offset(pl, 0f), p + Offset(pl, 0f)), p - Offset(pl, pl * 0.35f), Size(pl * 2, pl * 0.7f))
+        drawPath(blade, if (i % 3 == 0) Bark.copy(alpha = 0.8f) else if (i % 2 == 0) Tan else Straw)
+    }
+
+    // Side stalks, shorter; on a bigger one, one snapped and hanging.
+    val sides = 1 + size / 2
+    for (k in 0 until sides) {
+        val side = if (k % 2 == 0) -lean else lean
+        val sh = h * (0.42f + 0.1f * k + rng.pm(0.04f))
+        val foot = at + Offset(side * unit * 0.01f, 0f)
+        if (k == 1 && size >= 3) {
+            val knee = Offset(cx + side * unit * 0.06f, ground - sh * 0.78f)
+            dryStalk(foot, Offset(cx + side * unit * 0.01f, ground - sh * 0.4f), knee, sw * 0.75f)
+            val end = knee + Offset(side * unit * 0.07f, sh * 0.3f)
+            dryStalk(knee, knee + Offset(side * unit * 0.05f, -unit * 0.005f), end, sw * 0.65f)
+            spentBud(end, unit * 0.022f)
+        } else {
+            val tip = Offset(cx + side * unit * (0.08f + 0.03f * k), ground - sh)
+            dryStalk(foot, Offset(cx + side * unit * 0.005f, ground - sh * 0.55f), tip, sw * 0.75f)
+            withTransform({ rotate(side * 24f, tip) }) { spentBud(tip, unit * 0.026f) }
+        }
+        if (k == 0) curledLeaf(Offset(cx + side * unit * 0.012f, ground - sh * 0.45f), side, unit * 0.075f, unit * 0.02f)
+    }
+
+    // The main stalk: up, over at the top, and down to the hanging head.
+    // It bows a little differently each time: how far over, how low the head hangs.
+    val over = unit * (0.12f + rng.next() * 0.08f)
+    val drop = h * (0.18f + rng.next() * 0.14f)
+    val crest = Offset(cx + lean * over * 0.45f, ground - h)
+    val hangAt = Offset(cx + lean * over, ground - h + drop)
+    val stalk = Path().apply {
+        moveTo(at.x, at.y)
+        cubicTo(cx - lean * unit * 0.03f, ground - h * 0.45f, cx - lean * unit * 0.005f, ground - h * 0.95f, crest.x, crest.y)
+        cubicTo(crest.x + lean * over * 0.35f, crest.y - h * 0.015f, hangAt.x + lean * over * 0.1f, crest.y + drop * 0.25f, hangAt.x, hangAt.y)
+    }
+    tapered(stalk, sw * 1.15f, sw * 0.5f)
+    curledLeaf(Offset(cx - lean * unit * 0.014f, ground - h * 0.32f), -lean, unit * 0.11f, unit * 0.026f)
+    curledLeaf(Offset(cx - lean * unit * 0.01f, ground - h * 0.6f), lean, unit * 0.09f, unit * 0.022f)
+
+    // The head, hanging: a brown seed-cup, its petals papery and drooping round it, two already gone.
+    val pr = unit * (0.058f + 0.007f * size)
+    withTransform({ rotate(lean * 165f, hangAt) }) {
+        val head = hangAt + Offset(0f, -pr * 0.15f)
+        val pc = lerp(petalColor(species), Straw, 0.45f)
+        for ((i, d) in listOf(-48f, -24f, 2f, 26f, 50f).withIndex()) {
+            if (i == 1 && size >= 2) continue // one fallen
+            petal(head, d + rng.pm(6f), pr * (0.9f + rng.pm(0.12f)), pr * 0.42f, Tan, pc, crease = true)
+        }
+        drawOval(Brush.radialGradient(listOf(Tan, Bark), head + Offset(-pr * 0.15f, -pr * 0.1f), pr * 0.5f), head - Offset(pr * 0.32f, pr * 0.22f), Size(pr * 0.64f, pr * 0.5f))
+        for (i in 0 until 6) drawCircle(Color(0xFF4A3322).copy(alpha = 0.55f), pr * 0.045f, head + Offset(((i * 37) % 7 - 3) * pr * 0.07f, ((i * 53) % 5 - 2) * pr * 0.06f))
+    }
+
+    // Fallen at its foot: a few petals in the colour it would have had, a curled leaf.
+    val fall = lerp(petalColor(species), Straw, 0.25f)
+    for (i in 0 until 2 + size / 2) {
+        val p = Offset(cx + lean * unit * (0.1f + rng.next() * 0.1f) * (if (i % 2 == 0) 1f else -0.5f), ground + rng.pm(unit * 0.012f))
+        val pl = unit * (0.024f + rng.next() * 0.01f)
+        withTransform({ rotate(rng.pm(70f), p) }) {
+            drawOval(Brush.linearGradient(listOf(fall, fall.darker(0.2f)), p - Offset(pl, 0f), p + Offset(pl, 0f)), p - Offset(pl, pl * 0.32f), Size(pl * 2, pl * 0.64f))
         }
     }
-    leaf(Offset(cx - lean * unit * 0.1f, ground + unit * 0.005f), lean * -100f, unit * 0.08f, unit * 0.04f, Dry, DryDark)
+    curledLeaf(Offset(cx - lean * unit * 0.14f, ground - unit * 0.02f), -lean, unit * 0.06f, unit * 0.018f)
 }
