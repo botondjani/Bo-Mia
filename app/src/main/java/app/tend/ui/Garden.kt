@@ -117,14 +117,30 @@ private const val ISLAND_RY = 0.23f
 private const val ISLAND_DEPTH = 0.12f
 internal const val ISLAND_HEIGHT = 0.86f
 
+/** How tall a plant stands, roughly: what decides who goes to the back. */
+private fun tallness(p: Plant): Float = if (!p.grown) 0.6f + p.size * 0.1f else p.size * when (p.species) {
+    Species.SUNFLOWER -> 1.35f
+    Species.CACTUS, Species.LAVENDER -> 1.1f
+    Species.PUMPKIN, Species.STRAWBERRY -> 0.5f
+    else -> 0.9f
+}
+
+/** How much ground it needs around it, as a share of the plant unit: a clump spreads as it grows. */
+private fun footprint(p: Plant): Float = if (!p.grown) 0.3f else (0.26f + 0.07f * p.size) * when (p.species) {
+    Species.PUMPKIN -> 1.3f
+    Species.SUNFLOWER, Species.SNOWDROP -> 0.8f
+    else -> 1f
+}
+
 /**
- * Plants on a loose hex grid over the top (seen from above, the top is a circle): each row shifted half
- * a step, so one behind looks out between the two in front; the [plants] points nearest the middle,
- * centred, each nudged a little so it isn't a grid. A plant is narrower than the step, so none hide
- * another. Decorations along the front rim.
+ * Where each plant stands (in the same order as [plants]), and the decorations along the front rim.
+ * A loose hex grid over the top (seen from above, the top is a circle), the points nearest the middle,
+ * centred. The tallest take the spots at the back with the most room, so they hide nothing; the low
+ * ones come forward. Then each is eased apart from its neighbours by how much room it needs, so a big
+ * clump gets an emptier patch. Every step is fixed by the plants, so the island looks the same each time.
  */
-private fun spots(plants: Int, decor: Int): Pair<List<Spot>, List<Spot>> {
-    val n = plants.coerceAtLeast(1)
+private fun spots(plants: List<Plant>, decor: Int): Pair<List<Spot>, List<Spot>> {
+    val n = plants.size.coerceAtLeast(1)
     val r = 0.82f
     fun grid(d: Float) = buildList {
         val rows = (r / (d * 0.866f)).toInt() + 1
@@ -136,13 +152,45 @@ private fun spots(plants: Int, decor: Int): Pair<List<Spot>, List<Spot>> {
     }
     var d = 0.62f
     while (grid(d).size < n) d *= 0.95f
-    val picked = grid(d).sortedBy { (u, v) -> u * u + v * v + u * 0.001f + v * 0.0001f }.take(plants)
+    val picked = grid(d).sortedBy { (u, v) -> u * u + v * v + u * 0.001f + v * 0.0001f }.take(plants.size)
     val mu = picked.map { it.first }.average().toFloat(); val mv = picked.map { it.second }.average().toFloat()
+    val pts = picked.mapIndexed { i, (u0, v0) ->
+        floatArrayOf(
+            u0 - mu + (((i * 7919 + 3) % 100) / 100f - 0.5f) * d * 0.18f,
+            v0 - mv + (((i * 104729 + 7) % 100) / 100f - 0.5f) * d * 0.14f,
+        )
+    }
+    // Back and roomy first (fewer neighbours: the edge of the group), for the tallest first.
+    fun neighbours(p: FloatArray) = pts.count { q -> q !== p && kotlin.math.hypot(q[0] - p[0], q[1] - p[1]) < d * 1.3f }
+    val bySpot = pts.sortedBy { it[1] + 0.06f * neighbours(it) }
+    val byHeight = plants.indices.sortedWith(compareByDescending<Int> { tallness(plants[it]) }.thenBy { plants[it].start })
+    val at = arrayOfNulls<FloatArray>(plants.size)
+    byHeight.forEachIndexed { k, i -> at[i] = bySpot[k].copyOf() }
     // One alone has the island to itself: it can be bigger.
-    val unit = if (plants == 1) 0.42f else (d * ISLAND_RX * 1.02f).coerceIn(0.1f, 0.3f)
-    val p = picked.mapIndexed { i, (u0, v0) ->
-        val u = u0 - mu + (((i * 7919 + 3) % 100) / 100f - 0.5f) * d * 0.22f
-        val v = v0 - mv + (((i * 104729 + 7) % 100) / 100f - 0.5f) * d * 0.18f
+    val unit = if (plants.size == 1) 0.42f else (d * ISLAND_RX * 1.02f).coerceIn(0.1f, 0.3f)
+    // Eased apart: each pair at least as far as the room both need (in the top's own measure).
+    val room = plants.map { footprint(it) * unit / ISLAND_RX }
+    repeat(24) {
+        for (i in plants.indices) for (j in i + 1 until plants.size) {
+            val a = at[i]!!; val b = at[j]!!
+            val dx = b[0] - a[0]; val dy = b[1] - a[1]
+            val dist = kotlin.math.hypot(dx, dy).coerceAtLeast(1e-4f)
+            val need = room[i] + room[j]
+            if (dist < need) {
+                // The bigger one moves less.
+                val push = (need - dist) * 0.5f
+                val wa = room[j] / (room[i] + room[j]); val wb = 1f - wa
+                a[0] -= dx / dist * push * wa; a[1] -= dy / dist * push * wa
+                b[0] += dx / dist * push * wb; b[1] += dy / dist * push * wb
+            }
+        }
+        // Kept on the top, off the very edge, and never so far back that a tall one leaves the picture.
+        for ((i, p) in at.withIndex()) {
+            val len = kotlin.math.hypot(p!![0], p[1]); if (len > 0.86f) { p[0] *= 0.86f / len; p[1] *= 0.86f / len }
+            p[1] = maxOf(p[1], (unit * tallness(plants[i]) * 0.18f + 0.03f - ISLAND_CY) / ISLAND_RY)
+        }
+    }
+    val p = at.map { it!! }.map { (u, v) ->
         val y = ISLAND_CY + v * ISLAND_RY
         // Further back, a touch smaller.
         Spot(ISLAND_CX + u * ISLAND_RX, y, unit * (0.88f + 0.12f * ((y - ISLAND_CY + ISLAND_RY) / (2 * ISLAND_RY))))
@@ -198,7 +246,7 @@ private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, 
     val season = Season.of(date)
     val special = SpecialTime.on(date)
     val shownDecor = decor.sortedBy { it.ordinal }
-    val (pSpots, dSpots) = remember(plants.size, shownDecor.size) { spots(plants.size, shownDecor.size) }
+    val (pSpots, dSpots) = remember(plants, shownDecor.size) { spots(plants, shownDecor.size) }
     Canvas(
         modifier.fillMaxWidth().aspectRatio(1f / ISLAND_HEIGHT)
             .then(if (onTap != null) Modifier.pointerInput(plants) {
@@ -329,16 +377,9 @@ internal fun DrawScope.drawGarden(plants: List<Plant>, shownDecor: List<app.tend
     }
     // The front edge catching the light.
     drawArc(Color.White.copy(alpha = if (season == Season.WINTER) 0.6f else 0.28f), 15f, 150f, false, top.topLeft, top.size, style = Stroke(w * 0.0035f))
-    // Advent: a ring of little lights along the back rim.
-    if (special == SpecialTime.ADVENT) for (i in 0..10) {
-        val a = PI.toFloat() + PI.toFloat() * (i / 10f)
-        val p = Offset(cx + cos(a) * rx * 0.97f, cy + sin(a) * ry * 0.97f - w * 0.012f)
-        val col = listOf(Color(0xFFFFD36B), Color(0xFFE85A4F), Color(0xFF8FD3AE))[i % 3]
-        drawCircle(col.copy(alpha = 0.3f), w * 0.013f, p); drawCircle(col, w * 0.0055f, p)
-    }
     // What stands on it, back to front; the ones at the back a little hazed.
     val haze = if (season == Season.WINTER) Color(0xFFEFF5FA) else Color(0xFFEEF4E6)
-    val (pSpots, dSpots) = spots(plants.size, shownDecor.size)
+    val (pSpots, dSpots) = spots(plants, shownDecor.size)
     val things = plants.mapIndexedNotNull { i, p -> pSpots.getOrNull(i)?.let { it to (p as Any) } } +
         shownDecor.mapIndexedNotNull { i, d -> dSpots.getOrNull(i)?.let { it to (d as Any) } }
     if (plants.isEmpty()) {
