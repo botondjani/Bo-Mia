@@ -18,6 +18,13 @@ object RecapReminder {
     const val EXTRA_OPEN = "open"
     /** Opened from a pause: home. */
     const val OPEN_HOME = "home"
+    /** The quick picker: what to plant, how long (the widget, the tile, a notification's Start). */
+    const val OPEN_PLANT = "plant"
+
+    /** Opens tend with the quick picker. */
+    fun plantIntent(context: Context): Intent = Intent(context, app.tend.MainActivity::class.java).putExtra(EXTRA_OPEN, OPEN_PLANT)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
     /** Old links to the recap open home. */
     const val OPEN_RECAP = "recap"
 

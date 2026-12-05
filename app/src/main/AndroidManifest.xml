@@ -89,12 +89,6 @@
             android:taskAffinity="app.tend.pause"
             android:theme="@style/Theme.Tend.Overlay" />
 
-        <activity
-            android:name=".monitor.TimerPickActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:taskAffinity="app.tend.tile"
-            android:theme="@style/Theme.Tend.Overlay" />
 
         <service
             android:name=".monitor.MonitorService"
@@ -145,9 +139,6 @@
 
         <receiver
             android:name=".reminder.WeeklyLetterReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".reminder.PlantNowReceiver"
             android:exported="false" />
         <receiver
             android:name=".reminder.MorningNoteReceiver"

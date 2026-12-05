@@ -11,8 +11,8 @@ import app.tend.data.TendStore
 import app.tend.health.TaskSync
 
 /**
- * "Phone down" in the quick settings: a tap opens a small picker (how many minutes), a second
- * one starts it. While one runs, it shows the minutes left and opens tend.
+ * "Phone down" in the quick settings: a tap opens tend with the quick picker (what, and how long).
+ * While one runs, it shows the minutes left and opens tend.
  */
 class PhoneDownTile : TileService() {
     override fun onStartListening() = update()
@@ -35,12 +35,12 @@ class PhoneDownTile : TileService() {
         tile.updateTile()
     }
 
-    /** The picker, or tend itself while a timer runs (the picker passes straight on then). */
+    /** tend with the picker (while a timer runs, tend shows that instead). */
     // Below Android 14 only the Intent form exists; from 14 on, the PendingIntent one is used.
     @Suppress("DEPRECATION")
     @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     private fun open() {
-        val intent = Intent(this, TimerPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = app.tend.reminder.RecapReminder.plantIntent(this)
         if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 31, intent, PendingIntent.FLAG_IMMUTABLE))
         else startActivityAndCollapse(intent)
     }

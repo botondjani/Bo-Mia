@@ -5,9 +5,13 @@
     <string name="tile_label">Phone down</string>
     <string name="precise_label">tend: Precise mode</string>
     <string name="widget_min_left">min left</string>
-    <string name="widget_description">Bo, the minutes left, and Start</string>
-    <string name="widget_garden_description">This week\'s garden, and Start</string>
-    <string name="widget_face_description">Your companion, in today\'s mood</string>
+    <string name="widget_description">Today\'s island, the minutes left, and Plant</string>
+    <string name="widget_garden_description">Today\'s garden, and Plant</string>
+    <string name="widget_plant">Plant</string>
+    <string name="widget_preview_status">Today: 3 plants</string>
+    <string name="widget_preview_title">Today: 3 plants</string>
+    <string name="widget_preview_sub">2 h 15 min phone down</string>
+    <string name="widget_face_description">Bo, your companion</string>
     <!-- Support address for "Send feedback" in settings; leave empty to hide the button. -->
     <string name="support_email" translatable="false">botondjani@gmail.com</string>
 </resources>

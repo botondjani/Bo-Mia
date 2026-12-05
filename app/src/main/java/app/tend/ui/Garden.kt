@@ -609,14 +609,14 @@ fun GrowingPlant(species: Species, minutes: Int, progress: Float, modifier: Modi
 
 
 /** "45 min", "1 h 30 min", "2 hours": a phone-down length in words. */
-private fun lengthText(m: Int) = when {
+internal fun lengthText(m: Int) = when {
     m < 60 -> tr("$m min", "$m perc")
     m % 60 == 0 -> tr("${m / 60} h", "${m / 60} óra")
     else -> tr("${m / 60} h ${m % 60} min", "${m / 60} ó ${m % 60} p")
 }
 
 /** A plant on a little round of grass, the garden's island in small: the preview and the seed tiles. */
-internal fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float, seed: Int, growth: Float = 1f, cxFrac: Float = 0.5f, scale: Float = 1f) {
+internal fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float, seed: Int, growth: Float = 1f, cxFrac: Float = 0.5f, scale: Float = 1f, grown: Boolean = true) {
     val gy = h * 0.72f
     val rx = w * 0.36f; val ry = w * 0.095f; val depth = w * 0.07f
     val cx = w / 2
@@ -633,7 +633,7 @@ internal fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float,
     drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFB4E08A), Color(0xFF6FB050)), Offset(cx - rx * 0.3f, gy - ry * 0.5f), rx * 1.2f), Offset(cx - rx, gy - ry), Size(rx * 2, ry * 2))
     // Tall ones a little smaller, so the finest still fits.
     val unit = w * (if (sp == Species.SUNFLOWER) 0.5f else 0.62f) * (if (size >= 5) 0.88f else 1f) * scale
-    drawPlant(sp, size, true, w * cxFrac, gy, unit, growth = growth, seed = seed)
+    drawPlant(sp, size, grown, w * cxFrac, gy, unit, growth = growth, seed = seed)
 }
 
 /**

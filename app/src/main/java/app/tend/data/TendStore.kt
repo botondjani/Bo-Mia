@@ -464,6 +464,11 @@ class TendStore(private val context: Context) {
         return true
     }
 
+    /** The start of the last plant whose ending was shown (grown or wilted); newer ones are news. -1: never set. */
+    var plantSeenAt: Long
+        get() = prefs.getLong("plant_seen", -1L)
+        set(v) = edit { putLong("plant_seen", v) }
+
     /** Length of a plain timer ([Tasks.timer]) while one runs. */
     var focusTimerMinutes: Int
         // 45 to start: long enough for a bunch, a plant that already looks like something.

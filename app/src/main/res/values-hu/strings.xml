@@ -4,7 +4,11 @@
     <string name="tile_label">Telefon le</string>
     <string name="precise_label">tend: Pontos mód</string>
     <string name="widget_min_left">perc maradt</string>
-    <string name="widget_description">Bo, a hátralévő percek, és Indítás</string>
-    <string name="widget_garden_description">A hét kertje, és Indítás</string>
-    <string name="widget_face_description">A társad, a mai hangulatában</string>
+    <string name="widget_description">A mai sziget, a hátralévő percek, és Ültetés</string>
+    <string name="widget_garden_description">A mai kert, és Ültetés</string>
+    <string name="widget_plant">Ültetés</string>
+    <string name="widget_preview_status">Ma: 3 növény</string>
+    <string name="widget_preview_title">Ma: 3 növény</string>
+    <string name="widget_preview_sub">2 ó 15 p telefon nélkül</string>
+    <string name="widget_face_description">Bo, a társad</string>
 </resources>

@@ -92,6 +92,8 @@ class MainActivity : ComponentActivity() {
     private var openWeek by mutableStateOf(false)
     /** Opened from "Anna put her phone down": join her at the fire. */
     private var joinFire by mutableStateOf(false)
+    /** Opened from the widget, the tile or a notification's Start: the quick picker. */
+    private var openPlant by mutableStateOf(false)
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (store.reminderPrompted) store.reminderEnabled = granted // asked for the evening reminder, not for nudges
@@ -141,6 +143,7 @@ class MainActivity : ComponentActivity() {
             app.tend.data.Friends.OPEN_JOIN -> joinFire = true
             app.tend.data.Friends.OPEN_NOTES -> openFriends = true
             WeeklyLetter.OPEN_WEEK -> openWeek = true
+            RecapReminder.OPEN_PLANT -> openPlant = true
             else -> if (open != null) openHome = true
         }
         intent?.removeExtra(RecapReminder.EXTRA_OPEN) // handled once
@@ -379,16 +382,18 @@ class MainActivity : ComponentActivity() {
         var signUp by remember { mutableStateOf(false) }
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
+        // What ended since it was last shown (here, or in the background while tend was closed): the
+        // newest one, in a small sheet; how many others ended too. Before this existed: nothing is news.
+        var news by remember { mutableStateOf<Pair<app.tend.core.Plant, Int>?>(null) }
         fun sync() {
-            // A session just ended: what grew (or wilted), said briefly.
-            val p = TaskSync.sync(this@MainActivity) ?: return
-            val name = p.species.the.replaceFirstChar { it.uppercase() }
-            Toast.makeText(
-                this@MainActivity,
-                if (p.grown) tr("$name grew: +${app.tend.core.Garden.coinsFor(p)} coins", "$name kinőtt: +${app.tend.core.Garden.coinsFor(p)} érme") else tr("$name wilted. Plant another whenever you like.", "$name elhervadt. Bármikor ültethetsz újat."),
-                Toast.LENGTH_LONG,
-            ).show()
-            if (p.grown) app.tend.ui.Sounds.coins(this@MainActivity)
+            TaskSync.sync(this@MainActivity)
+            val garden = store.garden()
+            if (store.plantSeenAt < 0) { store.plantSeenAt = garden.lastOrNull()?.start ?: 0L; return }
+            val fresh = garden.filter { it.start > store.plantSeenAt }
+            val last = fresh.lastOrNull() ?: return
+            store.plantSeenAt = last.start
+            news = last to (fresh.size - 1)
+            if (last.grown) app.tend.ui.Sounds.coins(this@MainActivity)
         }
         LaunchedEffect(refresh) { if (store.onboarded) sync() }
         LaunchedEffect(Unit) {
@@ -420,6 +425,9 @@ class MainActivity : ComponentActivity() {
                 kotlinx.coroutines.delay(60_000)
             }
         }
+        // The quick picker (from outside the app, or a friend planting): who with, if anyone.
+        var quickPlant by remember { mutableStateOf(false) }
+        var plantWith by remember { mutableStateOf<String?>(null) }
         val startFocus: (app.tend.core.TaskDef) -> Unit = { task ->
             TaskSync.startTimer(this@MainActivity, task)
             // The moment notes make sense: "Bo will tell you when it's done". Asked once; asked again at
@@ -430,18 +438,21 @@ class MainActivity : ComponentActivity() {
             screen = Screen.HOME
             refresh++
         }
+        // Planting with a friend (from their row, or their note): the quick picker, their name on it.
         val join: (app.tend.data.Friends.AtFire) -> Unit = {
             if (store.focusStartedAt == 0L) {
                 app.tend.data.Stats.log(this, "fire_join")
-                startFocus(app.tend.core.Tasks.timer(store.focusTimerMinutes))
+                plantWith = it.name; quickPlant = true
             }
         }
-        // Answering a call to the fire: putting the phone down too.
         val answerCall: () -> Unit = {
-            app.tend.data.Friends.doneFireCall(this)
-            startFocus(app.tend.core.Tasks.timer(store.focusTimerMinutes))
+            if (store.focusStartedAt == 0L) { plantWith = app.tend.data.Friends.fireCall(this)?.name; quickPlant = true }
         }
-        LaunchedEffect(joinFire, atFire) { if (joinFire) { joinFire = false; answerCall() } }
+        LaunchedEffect(joinFire, atFire) { if (joinFire) { joinFire = false; screen = Screen.HOME; answerCall() } }
+        // From the widget, the tile or a notification: home, and the picker (unless one is already growing).
+        LaunchedEffect(openPlant) {
+            if (openPlant) { openPlant = false; screen = Screen.HOME; plantWith = null; quickPlant = store.onboarded && store.focusStartedAt == 0L }
+        }
 
         val toggleApp: (String) -> Unit = { pkg ->
             val b = store.blockedPackages
@@ -587,7 +598,8 @@ class MainActivity : ComponentActivity() {
             p == "focus" -> FocusTimerScreen(
                 // Still drawn for a moment while the page fades out after the timer stops: 0 then, never a crash.
                 store.avatar, store.focusTask, store.focusSpecies, TaskSync.focusSecondsLeft(store, now) ?: 0L,
-                onCancel = { TaskSync.giveUp(this@MainActivity); refresh++ },
+                // Given up here, on purpose: no news sheet about it after.
+                onCancel = { TaskSync.giveUp(this@MainActivity); store.garden().lastOrNull()?.let { store.plantSeenAt = it.start }; refresh++ },
             )
 
             p == "GARDEN" || p == "INSIGHTS" -> app.tend.ui.OverviewScreen(
@@ -599,7 +611,8 @@ class MainActivity : ComponentActivity() {
                 val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
                 app.tend.ui.ShopScreen(
                     store.avatar, store.coins, store.seeds, store.decor,
-                    onBuySeed = { bought(store.buySeed(it)) }, onBuyDecor = { bought(store.buyDecor(it)) },
+                    // A new seed is the one planted next.
+                    onBuySeed = { bought(store.buySeed(it)).also { ok -> if (ok) store.focusSpecies = it } }, onBuyDecor = { bought(store.buyDecor(it)) },
                 ) { screen = shopBack }
             }
 
@@ -734,6 +747,14 @@ class MainActivity : ComponentActivity() {
                     screen = when (t) { app.tend.ui.Tab.HOME -> Screen.HOME; app.tend.ui.Tab.WEEK -> Screen.GARDEN; app.tend.ui.Tab.SHOP -> { shopBack = Screen.HOME; Screen.SHOP }; app.tend.ui.Tab.FRIENDS -> Screen.FRIENDS }
                 }
             }
+        }
+        if (quickPlant) app.tend.ui.QuickPlantSheet(
+            seeds = app.tend.core.Species.entries.filter { it in store.seeds }, chosen = store.focusSpecies, minutes = store.focusTimerMinutes, with = plantWith,
+            onStart = { sp, m -> store.focusSpecies = sp; quickPlant = false; startFocus(app.tend.core.Tasks.timer(m)) },
+            onDismiss = { quickPlant = false },
+        )
+        news?.let { (p, more) ->
+            app.tend.ui.PlantNewsSheet(p, more, onAgain = { news = null; plantWith = null; quickPlant = true }, onDismiss = { news = null })
         }
         if (signUp) androidx.compose.ui.window.Dialog(onDismissRequest = { signUp = false }) {
             androidx.compose.foundation.layout.Column(

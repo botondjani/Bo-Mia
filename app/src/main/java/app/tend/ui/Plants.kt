@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import app.tend.core.Species
@@ -119,14 +120,16 @@ private fun DrawScope.leaf(base: Offset, deg: Float, len: Float, w: Float, light
  * size 4 is about [unit] tall). [growth] (0 to 1) draws it part way, for one still growing; [seed]
  * makes each one its own. A wilted one is dry and bent.
  */
-fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, ground: Float, unit: Float, growth: Float = 1f, seed: Int = 0) {
+fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, ground: Float, unit: Float, growth: Float = 1f, seed: Int = 0) =
+    if (grown) plantBody(species, size, cx, ground, unit, growth, seed, flourish = true) else dried(species, size, cx, ground, unit, seed)
+
+private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: Float, unit: Float, growth: Float, seed: Int, flourish: Boolean) {
     val g = growth.coerceIn(0.05f, 1f)
     val rng = Rng(seed * 31 + species.ordinal * 7 + size)
     val h = unit * (0.4f + 0.1f * size) * g
     val r = unit * (0.078f + 0.01f * size) * (0.45f + 0.55f * g) // a flower head's petal length
     val sw = unit * 0.026f
     val at = Offset(cx, ground)
-    if (!grown) { wilted(at, h, r, unit, rng); return }
     /** How many heads: one, then a clump. */
     val heads = when (size) { 1, 2 -> 1; 3 -> 2; 4 -> 3; else -> 4 }
     /** Where the heads stand: (x offset, height share), the tallest in the middle. */
@@ -341,7 +344,7 @@ fun DrawScope.drawPlant(species: Species, size: Int, grown: Boolean, cx: Float, 
         }
     }
     // Low ones keep their butterfly close.
-    if (size >= 5) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
+    if (size >= 5 && flourish) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
 }
 
 /** What a splendid one has around it: a butterfly, and a few sparkles. */
@@ -366,14 +369,47 @@ private fun DrawScope.splendid(cx: Float, ground: Float, h: Float, unit: Float, 
     drawLine(Color(0xFF3A2A1E), b + Offset(0f, -wing * 0.6f), b + Offset(0f, wing * 0.55f), wing * 0.16f, StrokeCap.Round)
 }
 
-/** A wilted plant: a dry, bent stalk, its head hanging, a curled leaf. */
-private fun DrawScope.wilted(at: Offset, h: Float, r: Float, unit: Float, rng: Rng) {
-    val tip = at + Offset(h * 0.4f, -h * 0.5f)
-    val p = Path().apply { moveTo(at.x, at.y); quadraticTo(at.x + h * 0.06f, at.y - h * 0.85f, tip.x, tip.y) }
-    drawPath(p, DryDark, style = Stroke(unit * 0.03f, cap = StrokeCap.Round))
-    drawPath(p, Dry, style = Stroke(unit * 0.014f, cap = StrokeCap.Round))
-    leaf(at + Offset(0f, -h * 0.25f), -120f + rng.pm(10f), unit * 0.09f, unit * 0.04f, Dry, DryDark)
-    leaf(at, 75f, unit * 0.08f, unit * 0.035f, Dry, DryDark)
-    for (i in 0 until 5) petal(tip, 140f + i * 20f, r * 0.55f, r * 0.3f, DryDark, Dry, false)
-    ball(Color(0xFF6E5A45), r * 0.2f, tip)
+/** Dry: colour drained to straw and brown, a little darker. */
+private val DryFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+    0.42f, 0.36f, 0.08f, 0f, 18f,
+    0.32f, 0.36f, 0.07f, 0f, 8f,
+    0.20f, 0.24f, 0.05f, 0f, 0f,
+    0f, 0f, 0f, 1f, 0f,
+)))
+
+/** What the flowers were, for the petals that fell: the species' own colour, gone dry. */
+private fun petalColor(species: Species) = when (species) {
+    Species.DAISY, Species.SNOWDROP -> Color(0xFFF2EEE2)
+    Species.LAVENDER, Species.ASTER -> Color(0xFF8A66C4)
+    Species.POPPY, Species.STRAWBERRY -> Color(0xFFE5402A)
+    Species.TULIP, Species.HELLEBORE -> Color(0xFFE5508A)
+    Species.SUNFLOWER, Species.ST_JOHNS_WORT -> Color(0xFFF2B51E)
+    Species.PUMPKIN -> Color(0xFFE9822E)
+    Species.CACTUS -> Color(0xFF5E9E6B)
+}.let { lerp(it, Dry, 0.55f) }
+
+/**
+ * A wilted plant: the same plant (so you still see what it was), dried to straw and brown, shrunk and
+ * slumped to one side, without its butterfly; petals and a curled leaf fallen at its foot.
+ */
+private fun DrawScope.dried(species: Species, size: Int, cx: Float, ground: Float, unit: Float, seed: Int) {
+    val rng = Rng(seed * 17 + species.ordinal + 3)
+    val lean = if (rng.next() > 0.5f) 1f else -1f
+    val foot = Offset(cx, ground)
+    val paint = androidx.compose.ui.graphics.Paint().apply { colorFilter = DryFilter }
+    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, drawContext.size), paint) }
+    withTransform({ rotate(lean * (14f + rng.next() * 8f), foot); scale(0.95f, 0.74f, foot) }) {
+        plantBody(species, size, cx, ground, unit, 1f, seed, flourish = false)
+    }
+    drawIntoCanvas { it.restore() }
+    // Fallen at its foot: petals of its colour, gone dry, and a curled leaf.
+    val pc = petalColor(species)
+    for (i in 0 until 3 + size) {
+        val p = Offset(cx + lean * unit * 0.06f + rng.pm(unit * 0.2f), ground + rng.pm(unit * 0.02f))
+        val pl = unit * (0.03f + rng.next() * 0.02f)
+        withTransform({ rotate(rng.pm(80f), p) }) {
+            drawOval(Brush.linearGradient(listOf(pc, pc.darker(0.25f)), p - Offset(pl, 0f), p + Offset(pl, 0f)), p - Offset(pl, pl * 0.35f), Size(pl * 2, pl * 0.7f))
+        }
+    }
+    leaf(Offset(cx - lean * unit * 0.1f, ground + unit * 0.005f), lean * -100f, unit * 0.08f, unit * 0.04f, Dry, DryDark)
 }

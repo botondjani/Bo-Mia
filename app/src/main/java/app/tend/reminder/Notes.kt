@@ -23,7 +23,7 @@ import java.time.ZoneId
  * tend's notifications, in one place. Few and useful, one level for everyone:
  * - the plant you started: when it has grown (or wilted) — always, you asked for it;
  * - an invite to the garden late afternoon, only on a day nothing has grown yet, with a button that
- *   puts the phone down there and then; on the first day of a special time it says what's new;
+ *   opens the quick picker; on the first day of a special time it says what's new;
  *   after two days away, a hello instead;
  * - a heads-up once a day at 10 minutes left;
  * - the weekly overview on Sunday evening;
@@ -36,7 +36,7 @@ object Notes {
     const val INVITE_HOUR = 17
 
     enum class Kind(val channel: String, val channelName: String, val importance: Int, val notificationId: Int) {
-        /** Late afternoon, nothing grown yet today: an invite, with "Start" right in it. */
+        /** Late afternoon, nothing grown yet today: an invite, with "Plant" right in it. */
         INVITE("garden", tr("The garden", "A kert"), NotificationManager.IMPORTANCE_DEFAULT, 10),
         /** Once a day when 10 minutes are left. */
         LOW_MINUTES("nudges", tr("Minutes running out", "Fogyó percek"), NotificationManager.IMPORTANCE_DEFAULT, 11),
@@ -58,7 +58,7 @@ object Notes {
         Kind.LOW_MINUTES -> store.notesNudges
     }
 
-    /** Posts [kind] if the rules allow it; true when it went out. [start] adds a "Start" button for [startMinutes]. */
+    /** Posts [kind] if the rules allow it; true when it went out. [startMinutes] adds a "Plant" button (the quick picker). */
     fun post(context: Context, kind: Kind, title: String, text: String, startMinutes: Int? = null): Boolean {
         val store = TendStore(context)
         if (!store.onboarded || !RecapReminder.canNotify(context) || !enabled(store, kind)) return false
@@ -79,8 +79,9 @@ object Notes {
             .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open).setAutoCancel(true)
         startMinutes?.let { m ->
-            val start = PendingIntent.getBroadcast(context, 30, Intent(context, PlantNowReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            b.addAction(Notification.Action.Builder(null, tr("Start · ${app.tend.core.Tasks.clampTimer(m)} min", "Indítás · ${app.tend.core.Tasks.clampTimer(m)} perc"), start).build())
+            // Start: tend, with the quick picker (what, and how long), never a timer behind your back.
+            val start = PendingIntent.getActivity(context, 30, RecapReminder.plantIntent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            b.addAction(Notification.Action.Builder(null, tr("Plant", "Ültetés"), start).build())
         }
         nm.notify(kind.notificationId, b.build())
         return true
@@ -114,16 +115,6 @@ object Notes {
         val (title, text) = if (special != null) tr("${special.title} is here", "Itt van: ${special.title}") to (special.line + tr(" New things in the shop.", " Új dolgok a boltban."))
         else tr("Nothing has grown today yet", "Ma még nem nőtt semmi") to tr("Put the phone down for $minutes minutes, and ${store.focusSpecies.the} grows: ${bloom.title.lowercase()}, +${bloom.coins} coins.", "Tedd le $minutes percre, és nő ${store.focusSpecies.the}: ${bloom.title.lowercase()}, +${bloom.coins} érme.")
         post(context, Kind.INVITE, title, text, minutes)
-    }
-}
-
-/** "Start" in a notification: the phone goes down there and then, with the last length and seed. */
-class PlantNowReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val store = TendStore(context)
-        context.getSystemService(NotificationManager::class.java).cancel(Notes.Kind.INVITE.notificationId)
-        context.getSystemService(NotificationManager::class.java).cancel(Notes.Kind.MISSED.notificationId)
-        app.tend.health.TaskSync.startTimer(context, app.tend.core.Tasks.timer(store.focusTimerMinutes))
     }
 }
 
