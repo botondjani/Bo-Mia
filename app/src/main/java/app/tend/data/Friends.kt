@@ -194,7 +194,8 @@ object Friends {
             23,
             android.app.Notification.Builder(c, CHANNEL).setSmallIcon(app.tend.R.drawable.ic_notification)
                 .setContentTitle(tr("${f.name} is planting", "${f.name} most ültet"))
-                .setContentText(tr("Phone down for $minutes more minutes. Plant alongside?", "Még $minutes percig nő a növénye. Ültetsz mellé?"))
+                .setContentText(tr("$minutes more minutes. Plant alongside, and a twinflower grows for you both.", "Még $minutes percig nő a növénye. Ültess mellé, és mindkettőtöknél ikervirág is nő."))
+                .addAction(android.app.Notification.Action.Builder(null, tr("Plant alongside", "Ültetek mellé"), open).build())
                 .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(f.until - System.currentTimeMillis()).build(),
         )
         Stats.log(c, "fire_note")

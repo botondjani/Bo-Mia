@@ -134,7 +134,7 @@ fun SettingsScreen(
             val st = remember { app.tend.data.TendStore(ctx) }
             var goal by remember { androidx.compose.runtime.mutableIntStateOf(st.screenGoal) }
             fun setGoal(m: Int) { goal = m; st.screenGoal = m; onAccountChanged() }
-            Group(null) {
+            Group(tr("GOAL", "CÉL")) {
                 SwitchItem("trophy", tr("A goal for phone time", "Cél a telefonidőre"), tr("Every app counts; the average is judged each week", "Minden app számít; hetente az átlagot nézzük"), goal > 0) { setGoal(if (it) 180 else 0) }
                 if (goal > 0) Row(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("At most, a day", "Legfeljebb naponta"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -149,7 +149,7 @@ fun SettingsScreen(
         }
         // What Bo tells you: one switch each.
         "notes" -> {
-            Group(null) {
+            Group(tr("NOTIFICATIONS", "ÉRTESÍTÉSEK")) {
                 SwitchItem("sprout", tr("An invite to the garden", "Meghívó a kertbe"), tr("Late afternoon, if nothing has grown yet", "Délután, ha még nem nőtt semmi"), notesMorning) { onNotes("morning", it) }
                 Divider()
                 SwitchItem("bell", tr("Minutes running out", "Fogyó percek"), tr("When 10 minutes are left", "Amikor 10 perc maradt"), notesNudges) { onNotes("nudges", it) }
@@ -162,14 +162,12 @@ fun SettingsScreen(
         "look" -> {
             val themeName = mapOf("light" to tr("Light", "Világos"), "dark" to tr("Dark", "Sötét"), "system" to tr("Like the phone", "Mint a telefon"))
             var choosing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-            Group(null) {
+            Group(tr("APPEARANCE AND SOUNDS", "MEGJELENÉS ÉS HANGOK")) {
                 SettingItem("learn", tr("Language", "Nyelv"), onClick = { choosing = "lang" }) { Value(if (app.tend.core.Lang.code == "hu") "Magyar" else "English") }
                 Divider()
                 SettingItem("sun", tr("Theme", "Téma"), onClick = { choosing = "theme" }) { Value(themeName[theme] ?: themeName.getValue("system")) }
-            }
-            Group(tr("SOUNDS", "HANGOK")) {
-                Sounds.Kind.entries.forEachIndexed { i, kind ->
-                    if (i > 0) Divider()
+                Sounds.Kind.entries.forEach { kind ->
+                    Divider()
                     var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Sounds.on(ctx, kind)) }
                     SwitchItem("music", kind.title, kind.about, on) { on = it; Sounds.set(ctx, kind, it) }
                 }
@@ -183,7 +181,7 @@ fun SettingsScreen(
         "short" -> {
             var widgetGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             var tileGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            Group(null) {
+            Group(tr("SHORTCUTS", "GYORSELÉRÉS")) {
                 // The widget: placed from here where the launcher allows it, else how to do it by hand.
                 val placed = remember { WidgetKind.anyPlaced(ctx) }
                 SettingItem("sprout", tr("Home-screen widget", "Widget a kezdőképernyőre"), if (placed) tr("On your home screen", "Kint van a kezdőképernyődön") else tr("Bo, today's island, and Plant", "Bo, a mai sziget és Ültetés"), onClick = { if (!onAddWidget()) widgetGuide = true }) { Value(tr("Add", "Hozzáadás")) }
@@ -201,7 +199,7 @@ fun SettingsScreen(
             )
         }
         // Data and help.
-        "help" -> Group(null) {
+        "help" -> Group(tr("DATA & HELP", "ADATOK ÉS SEGÍTSÉG")) {
             SwitchItem("heart", tr("Share anonymous stats", "Névtelen statisztika"), tr("No names or apps", "Se név, se appok"), shareStats, onChange = onShareStats)
             listOfNotNull(
                 onRate?.let { Triple("star", tr("Rate tend", "Értékeld a tendet"), it) },
@@ -230,6 +228,8 @@ fun SettingsScreen(
     }
 
     val store = remember { app.tend.data.TendStore(ctx) }
+    // The list keeps its place while a part is open: back from it, you're where you were.
+    val listScroll = rememberScrollState()
     androidx.compose.animation.AnimatedContent(
         page,
         transitionSpec = {
@@ -240,8 +240,11 @@ fun SettingsScreen(
         },
         label = "settings",
     ) { shown ->
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
+    val screenH = maxHeight
+    // Like every page: what fits doesn't scroll, it only gives a little when pulled.
     Column(
-        Modifier.fillMaxSize().background(Brand.Sage).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        Modifier.fillMaxSize().verticalScroll(if (shown == null) listScroll else rememberScrollState()).padding(horizontal = 20.dp).heightIn(min = screenH),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val title = SETTINGS_PAGES.firstOrNull { it.first == shown }?.second ?: tr("Settings", "Beállítások")
@@ -254,6 +257,22 @@ fun SettingsScreen(
         if (shown != null) Section(shown)
         else {
             // tend Plus isn't on sale yet: nothing of it shows (everything is included).
+            // Strict holding: said first, plainly, with how long and where to change it.
+            if (strict) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brand.Warn.copy(alpha = 0.1f)).tappable(onClick = { page = "strict" }).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Brand.Warn.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { TendIcons.Glyph("lock", 24.dp, tint = Brand.Warn) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Strict mode is on", "Szigorú mód bekapcsolva"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        (if (strictEndsAt <= 0) tr("Until you turn it off", "Amíg ki nem kapcsolod") else strictUntil(strictEndsAt).replaceFirstChar { it.uppercase() }) + tr(" · rules only get tighter", " · csak szigorítani lehet"),
+                        style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
+                    )
+                }
+                Chevron()
+            }
             // You: the account (backup, friends), at the top.
             val user = app.tend.data.Account.user(ctx)
             Row(
@@ -273,17 +292,6 @@ fun SettingsScreen(
             // While strict holds, it says so at the top, and what it keeps fixed says so in its own line.
             var night by remember { androidx.compose.runtime.mutableStateOf(store.eveningMode == app.tend.core.EveningMode.LOCK) }
             Group(tr("PROTECTION", "VÉDELEM")) {
-                if (strict) Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Warn.copy(alpha = 0.12f)).tappable { page = "strict" }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TendIcons.Glyph("lock", 18.dp, tint = Brand.Warn)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        tr("Strict mode ${strictUntil(strictEndsAt)}: until then the rules can only get tighter.", "Szigorú mód ${strictUntil(strictEndsAt)}: addig a szabályokon csak szigorítani lehet."),
-                        style = MaterialTheme.typography.bodySmall, color = Brand.Ink, modifier = Modifier.weight(1f),
-                    )
-                }
                 SettingItem("lock", tr("Picked apps", "Kiválasztott appok"), if (blocked.isEmpty()) tr("None yet", "Még egy sincs") else tr("${blocked.size} app${if (blocked.size == 1) "" else "s"}", "${blocked.size} app"), onClick = { page = "apps" }) { Chevron() }
                 Divider()
                 MinutesSetting(cfg, strict, onConfig)
@@ -316,23 +324,14 @@ fun SettingsScreen(
                 SettingItem("star", tr("Strict mode", "Szigorú mód"), tr("Harder to slip: for a week, a month, or longer", "Hogy ne csússz vissza: egy hétre, egy hónapra vagy tovább"), onClick = { page = "strict" }) {
                     Value(if (strict) (if (strictEndsAt <= 0) tr("On", "Be") else strictUntil(strictEndsAt)) else tr("Off", "Ki"))
                 }
-                Divider()
-                SettingItem("trophy", tr("Phone-time goal", "Telefonidő-cél"), tr("Every app counts; judged weekly", "Minden app számít; hetente nézzük"), onClick = { page = "goal" }) {
-                    Value(store.screenGoal.takeIf { it > 0 }?.let { app.tend.core.InsightsOf.hours(it) } ?: tr("Off", "Ki"))
-                }
             }
 
-            // The rest, each on its own page.
-            val themeName = mapOf("light" to tr("Light", "Világos"), "dark" to tr("Dark", "Sötét"), "system" to tr("Auto", "Auto"))
-            Group(tr("THE APP", "AZ APP")) {
-                SettingItem("bell", tr("Notifications", "Értesítések"), onClick = { page = "notes" }) { Value(tr("${listOf(notesMorning, notesNudges, weeklyLetter).count { it }} of 3", "${listOf(notesMorning, notesNudges, weeklyLetter).count { it }}/3")) }
-                Divider()
-                SettingItem("sun", tr("Appearance", "Megjelenés"), onClick = { page = "look" }) { Value((if (app.tend.core.Lang.code == "hu") "Magyar" else "English") + " · " + (themeName[theme] ?: themeName.getValue("system"))) }
-                Divider()
-                SettingItem("sprout", tr("Shortcuts", "Gyorselérés"), tr("Widget, quick settings tile", "Widget, gyorsbeállítás csempe"), onClick = { page = "short" }) { Chevron() }
-                Divider()
-                SettingItem("heart", tr("Data & help", "Adatok és segítség"), tr("Stats, rating, feedback, privacy", "Statisztika, értékelés, visszajelzés, adatvédelem"), onClick = { page = "help" }) { Chevron() }
-            }
+            // The rest, right here: nothing hidden behind a page that a switch can say.
+            Section("goal")
+            Section("notes")
+            Section("look")
+            Section("short")
+            Section("help")
             // Testers only: the Play build doesn't show it.
             val diagnostics = if (app.tend.BuildConfig.PLAY) "" else if (missCount == 0) tr(" · no blocking misses", " · nem maradt el Megállító") else tr(" · $missCount blocking misses", " · $missCount elmaradt Megállító")
             Text("tend $version$diagnostics", style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -340,17 +339,14 @@ fun SettingsScreen(
         Spacer(Modifier.padding(bottom = 24.dp))
     }
     }
+    }
 }
 
+/** The parts that open as their own page (the rest is on the list itself). */
 private val SETTINGS_PAGES = listOf(
     "apps" to tr("Picked apps", "Kiválasztott appok"),
     "account" to tr("Account & friends", "Fiók és barátok"),
     "strict" to tr("Strict mode", "Szigorú mód"),
-    "goal" to tr("Phone-time goal", "Telefonidő-cél"),
-    "notes" to tr("Notifications", "Értesítések"),
-    "look" to tr("Appearance", "Megjelenés"),
-    "short" to tr("Shortcuts", "Gyorselérés"),
-    "help" to tr("Data & help", "Adatok és segítség"),
 )
 
 /** How long strict holds, in a few words: "until midnight", "until Dec 12", "until turned off". */
@@ -568,7 +564,26 @@ private fun StrictPage(strict: Boolean, endsAt: Long, onStrict: (Boolean, Int) -
                 }
             }
         }
-        PrimaryButton(tr("Turn on strict mode", "Bekapcsolom a szigorú módot"), { onStrict(true, days) })
+        // How it ends, said before it starts: no one should feel trapped.
+        Text(
+            tr("You can always turn it off: hold the button for 7 seconds, and it ends at midnight.", "Bármikor kikapcsolhatod: tartsd nyomva a gombot 7 másodpercig, és éjfélkor véget ér."),
+            style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        )
+        var confirm by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        PrimaryButton(tr("Turn on strict mode", "Bekapcsolom a szigorú módot"), { confirm = true })
+        if (confirm) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(tr("Turn on strict mode?", "Bekapcsolod a szigorú módot?")) },
+            text = {
+                Text(
+                    (when (days) { 7 -> tr("For a week, ", "Egy hétig "); 30 -> tr("For a month, ", "Egy hónapig "); else -> tr("Until you turn it off, ", "Amíg ki nem kapcsolod, ") }) +
+                        tr("a picked app waits 10 seconds before it opens, your minutes can only go down, no app can be taken off, and there's no day off.\n\nTo end it early, hold the button for 7 seconds on this page: it ends at midnight.", "a kiválasztott appok 10 másodperc után nyílnak, a keret csak csökkenhet, appot elvenni nem lehet, és nincs szabadnap.\n\nHa korábban abbahagynád, ezen az oldalon tartsd nyomva a gombot 7 másodpercig: éjfélkor véget ér."),
+                )
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm = false; onStrict(true, days) }) { Text(tr("Turn it on", "Bekapcsolom"), color = Brand.Moss) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(tr("Not now", "Most nem"), color = Brand.Muted) } },
+            containerColor = Brand.Card,
+        )
     } else {
         val tonight = endsAt > 0 && strictUntil(endsAt) == tr("until midnight", "éjfélig")
         Text(

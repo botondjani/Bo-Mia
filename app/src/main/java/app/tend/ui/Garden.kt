@@ -811,6 +811,23 @@ private fun DrawScope.drawSign(cx: Float, ground: Float, w: Float) {
     drawOval(Color(0xFF4E8A47), Offset(s.x, s.y - bh * 0.58f), Size(bh * 0.3f, bh * 0.16f))
 }
 
+/**
+ * A picture for a notification, 2:1: a soft sky, and in the middle [sp] on its little round as it grew
+ * ([size]) or wilted.
+ */
+fun plantPicture(context: android.content.Context, sp: Species, size: Int, grown: Boolean, px: Int = 720): android.graphics.Bitmap {
+    val h = px / 2
+    val bmp = android.graphics.Bitmap.createBitmap(px, h, android.graphics.Bitmap.Config.ARGB_8888)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+        androidx.compose.ui.unit.Density(context), androidx.compose.ui.unit.LayoutDirection.Ltr,
+        androidx.compose.ui.graphics.Canvas(android.graphics.Canvas(bmp)), Size(px.toFloat(), h.toFloat()),
+    ) {
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(if (grown) listOf(Color(0xFFFFF4D6), Color(0xFFE8F4E2)) else listOf(Color(0xFFEDE8E0), Color(0xFFE2DDD4))))
+        withTransform({ translate(left = (px - h) / 2f) }) { plantOnIsland(sp, size, h.toFloat(), h.toFloat(), 3, grown = grown) }
+    }
+    return bmp
+}
+
 /** The garden island as a bitmap [px] wide, for the home-screen widget. */
 fun gardenBitmap(context: android.content.Context, plants: List<Plant>, date: LocalDate, px: Int): android.graphics.Bitmap {
     val h = (px * ISLAND_HEIGHT).toInt()

@@ -34,20 +34,31 @@ object TimerAlarm {
         if (!RecapReminder.canNotify(context)) return
         val store = TendStore(context)
         val task = store.focusTask
-        val name = store.avatar.displayName
-        val (title, text) = when {
-            result == TaskSync.TimerResult.BROKEN ->
-                tr("The phone came back a little early", "A telefon kicsit korán került elő") to tr("${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} wilted. No worries: plant another one whenever you like.", "${store.focusSpecies.the.replaceFirstChar { it.uppercase() }} elhervadt. Semmi baj: bármikor ültethetsz újat.")
-            else -> tr("A ${store.focusSpecies.title.lowercase()} grew!", "Kinőtt egy ${store.focusSpecies.title.lowercase()}!") to
-                tr("${task.target} minutes without the phone: +${app.tend.core.Bloom.of(task.target).coins} coins. $name kept time.", "${task.target} perc telefon nélkül: +${app.tend.core.Bloom.of(task.target).coins} érme. $name mérte az időt.")
-        }
+        val sp = store.focusSpecies
+        val bloom = app.tend.core.Bloom.of(task.target)
+        val grown = result != TaskSync.TimerResult.BROKEN
+        val name = sp.the.replaceFirstChar { it.uppercase() }
+        // Grown with a friend: the twinflower and the bonus said too.
+        val with = store.togetherWith.takeIf { grown && it.isNotEmpty() }
+        val (title, text) = if (!grown)
+            tr("$name wilted", "$name elhervadt") to tr("The phone came back a little early. No worries: plant another whenever you like.", "Kicsit korán került elő a telefon. Semmi baj: bármikor ültethetsz újat.")
+        else tr("$name grew!", "$name kinőtt!") to (
+            tr("${bloom.title} · ${task.target} min with the phone down · +${bloom.coins} coins", "${bloom.title} · ${task.target} perc telefon nélkül · +${bloom.coins} érme") +
+                (with?.let { tr(". A twinflower grew too, with ${it.joinToString()}.", ". Ikervirág is nőtt, ${it.joinToString()} veled ültetett.") } ?: "")
+            )
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Timers", "Időzítők"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Your plant", "A növényed"), NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(context, 6, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val again = PendingIntent.getActivity(context, 33, RecapReminder.plantIntent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val picture = runCatching { app.tend.ui.plantPicture(context, sp, bloom.size, grown) }.getOrNull()
         nm.notify(
             4,
             Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true).build(),
+                .setContentTitle(title).setContentText(text)
+                .setStyle(picture?.let { Notification.BigPictureStyle().bigPicture(it).setSummaryText(text) } ?: Notification.BigTextStyle().bigText(text))
+                .setLargeIcon(picture)
+                .addAction(Notification.Action.Builder(null, if (grown) tr("Plant another", "Még egyet") else tr("Plant again", "Újra ültetek"), again).build())
+                .setContentIntent(open).setAutoCancel(true).build(),
         )
     }
 
@@ -55,7 +66,9 @@ object TimerAlarm {
     private const val RUNNING_ID = 8
 
     /** While a session runs: a quiet notification that counts down to [end]. */
-    fun showRunning(context: Context, task: app.tend.core.TaskDef, end: Long) = showRunning(context, task.title, tr("Every app waits until it's done.", "Minden app megvárja, míg végzel."), end)
+    fun showRunning(context: Context, task: app.tend.core.TaskDef, end: Long) = TendStore(context).focusSpecies.let { sp ->
+        showRunning(context, tr("${sp.title} growing", "Nő: ${sp.title.lowercase()}"), tr("Open an app now, and it wilts.", "Ha most megnyitsz egy appot, elhervad."), end)
+    }
 
     /** While anything runs on a clock (a session, or an app opened for a few minutes): the time left, counting down. */
     fun showRunning(context: Context, title: String, text: String, end: Long) {

@@ -478,11 +478,16 @@ class MonitorService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Companion", "Társ"), NotificationManager.IMPORTANCE_MIN))
+        // Android needs this one while tend watches the picked apps. As quiet as it can be: the lowest
+        // importance (folded away, no icon up top, never a sound), one plain line. A channel's importance
+        // can't be lowered once made, so the old one gives way to a new, quiet one.
+        nm.deleteNotificationChannel(OLD_CHANNEL)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Watching the picked apps", "A kiválasztott appok figyelése"), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(tr("${store.avatar.displayName} is keeping you company", "${store.avatar.displayName} veled van"))
+            .setContentText(tr("Watching over your picked apps", "Vigyáz a kiválasztott appjaidra"))
+            .setCategory(Notification.CATEGORY_SERVICE)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -496,7 +501,8 @@ class MonitorService : Service() {
     }
 
     companion object {
-        private const val CHANNEL = "monitor"
+        private const val CHANNEL = "monitor_quiet"
+        private const val OLD_CHANNEL = "monitor"
         private const val NUDGE_CHANNEL = "nudge"
         /** How often the foreground app is checked: fast enough that the pause beats the app's first scroll. */
         private const val POLL_MS = 300L

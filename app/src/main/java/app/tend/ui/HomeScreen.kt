@@ -308,6 +308,9 @@ fun HomeScreen(
 
         if (main != "phone") PhoneDown()
 
+        // The week at a glance: which days something grew.
+        WeekStrip(garden, onOpenGarden)
+
         TodayGardenCard(garden, screenDays, avatar = avatar, onOpen = onOpenGarden)
     }
     }
@@ -681,3 +684,44 @@ sealed class Ask {
     data class Level(val to: app.tend.core.StrictLevel) : Ask()
 }
 
+
+
+/**
+ * This week in one slim row: each day a small round, with the finest plant that grew that day in it
+ * (today ringed, days to come faint), and how many days something grew. A tap opens the stats.
+ */
+@Composable
+private fun WeekStrip(plants: List<app.tend.core.Plant>, onOpen: () -> Unit) = Row(
+    Modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("This week", "A hét"), onClick = onOpen).padding(horizontal = 14.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val today = java.time.LocalDate.now()
+    val week = app.tend.core.Period.WEEK.range(today)
+    val byDay = androidx.compose.runtime.remember(plants) { plants.filter { it.grown && !it.species.together }.groupBy { it.date() } }
+    val days = (0..6).count { byDay[week.start.plusDays(it.toLong())] != null }
+    Column(Modifier.width(74.dp)) {
+        Text(tr("THIS WEEK", "A HÉTEN"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted)
+        Text(tr("$days day${if (days == 1) "" else "s"}", "$days nap"), style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
+    }
+    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+        for (d in 0..6) {
+            val date = week.start.plusDays(d.toLong())
+            val best = byDay[date]?.maxByOrNull { it.minutes }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = if (date > today) 0.4f else 1f }) {
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(if (best != null) Brand.Leaf else Brand.Sage)
+                        .border(if (date == today) 2.dp else 0.dp, if (date == today) Brand.Moss else Color.Transparent, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (best != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        drawPlant(best.species, 3, true, size.width / 2, size.height * 0.9f, size.width * (if (best.species == app.tend.core.Species.SUNFLOWER) 0.75f else 0.95f), seed = 2)
+                    }
+                }
+                Text(
+                    date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale).take(3),
+                    style = MaterialTheme.typography.labelSmall, color = if (date == today) Brand.Ink else Brand.Muted,
+                )
+            }
+        }
+    }
+}

@@ -77,10 +77,26 @@ object WeeklyLetter {
         nm.notify(
             8,
             Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+                .setContentTitle(title).setContentText(body)
+                // The week's island as the picture, the sentence under it.
+                .setStyle(weekPicture(context, store)?.let { Notification.BigPictureStyle().bigPicture(it).setSummaryText(body) } ?: Notification.BigTextStyle().bigText(body))
                 .setContentIntent(open).setAutoCancel(true).build(),
         )
     }
+
+    /** The week's island on a soft background, 2:1; null when nothing grew. */
+    private fun weekPicture(context: Context, store: TendStore): android.graphics.Bitmap? = runCatching {
+        val today = LocalDate.now()
+        val r = app.tend.core.Period.WEEK.range(today)
+        val plants = app.tend.core.Garden.between(store.garden(), r.start, r.endInclusive)
+        if (plants.none { it.grown }) return null
+        val island = app.tend.ui.gardenBitmap(context, plants, today, 380)
+        android.graphics.Bitmap.createBitmap(760, 380, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+            val c = android.graphics.Canvas(b)
+            c.drawRect(0f, 0f, 760f, 380f, android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 0f, 380f, 0xFFE3F1F8.toInt(), 0xFFE9F4E1.toInt(), android.graphics.Shader.TileMode.CLAMP) })
+            c.drawBitmap(island, (760 - island.width) / 2f, (380 - island.height) / 2f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        }
+    }.getOrNull()
 
     private fun alarmIntent(context: Context) = PendingIntent.getBroadcast(
         context, 9, Intent(context, WeeklyLetterReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
