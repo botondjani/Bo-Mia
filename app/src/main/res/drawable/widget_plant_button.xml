@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's round Plant button: a soft shadow, moss lit from above, a thin light rim. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="2dp">
+        <shape android:shape="oval"><solid android:color="#26000000" /></shape>
+    </item>
+    <item android:bottom="2dp">
+        <shape android:shape="oval">
+            <gradient android:angle="270" android:startColor="#FF4A9670" android:endColor="#FF2A5C40" />
+        </shape>
+    </item>
+    <item android:bottom="2dp">
+        <shape android:shape="oval"><stroke android:width="1dp" android:color="#40FFFFFF" /></shape>
+    </item>
+</layer-list>

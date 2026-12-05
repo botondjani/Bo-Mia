@@ -4,11 +4,11 @@
     <string name="shorts_guard_description">Precise mode: a faster pause without Android\'s \"over other apps\" note, and if you like, tend closes Reels and Shorts in Instagram, YouTube and Facebook when you turn this on, so the rest of those apps stays open. It only checks whether the screen showing is a short-video player; nothing on screen is read, kept or sent.</string>
     <string name="tile_label">Phone down</string>
     <string name="precise_label">tend: Precise mode</string>
-    <string name="widget_min_left">min left</string>
     <string name="widget_description">Today\'s island, the minutes left, and Plant</string>
     <string name="widget_garden_description">Today\'s garden, and Plant</string>
+    <string name="widget_min">min</string>
     <string name="widget_plant">Plant</string>
-    <string name="widget_preview_status">Today: 3 plants</string>
+    <string name="widget_preview_status">left today</string>
     <string name="widget_preview_title">Today: 3 plants</string>
     <string name="widget_preview_sub">2 h 15 min phone down</string>
     <string name="widget_face_description">Bo, your companion</string>

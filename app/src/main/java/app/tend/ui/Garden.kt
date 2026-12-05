@@ -645,8 +645,11 @@ internal fun DrawScope.plantOnIsland(sp: Species, size: Int, w: Float, h: Float,
 @Composable
 fun PlantCard(
     seeds: List<Species>, chosen: Species, onPick: (Species) -> Unit, onMore: (() -> Unit)?,
-    minutes: Int, onMinutes: (Int) -> Unit, onStart: () -> Unit,
-) = Column(Modifier.fillMaxWidth().surface(radius = 26.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    minutes: Int, onMinutes: (Int) -> Unit,
+    /** Without its own card: inside a sheet that already is one. */
+    flat: Boolean = false,
+    onStart: () -> Unit,
+) = Column(Modifier.fillMaxWidth().then(if (flat) Modifier else Modifier.surface(radius = 26.dp).padding(16.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val bloom = app.tend.core.Bloom.of(minutes)
     var choosing by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -703,7 +706,7 @@ fun PlantCard(
     // The seed, round, beside Start: the same height, Start takes the rest.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(56.dp).clip(CircleShape).background(Brand.Sage)
+            Modifier.size(56.dp).clip(CircleShape).background(if (flat) Brand.Card else Brand.Sage)
                 .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,

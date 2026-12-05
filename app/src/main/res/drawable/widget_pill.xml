@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's Plant pill: a soft shadow, moss lit from above, a thin light rim. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="2dp">
+        <shape android:shape="rectangle"><solid android:color="#26000000" /><corners android:radius="22dp" /></shape>
+    </item>
+    <item android:bottom="2dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#FF4A9670" android:endColor="#FF2A5C40" />
+        <corners android:radius="22dp" /></shape>
+    </item>
+    <item android:bottom="2dp">
+        <shape android:shape="rectangle"><stroke android:width="1dp" android:color="#40FFFFFF" /><corners android:radius="22dp" /></shape>
+    </item>
+</layer-list>

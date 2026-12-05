@@ -3,11 +3,11 @@
     <string name="shorts_guard_description">Pontos mód: gyorsabb Megállító az Android „other apps” értesítése nélkül, és ha szeretnéd, a tend bezárja a Reelst és a Shortsot az Instagramban, a YouTube-on és a Facebookon, ha ezt bekapcsolod, így ezeknek az appoknak a többi része nyitva marad. Csak azt figyeli, hogy a képernyőn a rövidvideó-lejátszó van-e; a képernyő tartalmát nem olvassa, nem tárolja és nem küldi el.</string>
     <string name="tile_label">Telefon le</string>
     <string name="precise_label">tend: Pontos mód</string>
-    <string name="widget_min_left">perc maradt</string>
     <string name="widget_description">A mai sziget, a hátralévő percek, és Ültetés</string>
     <string name="widget_garden_description">A mai kert, és Ültetés</string>
+    <string name="widget_min">perc</string>
     <string name="widget_plant">Ültetés</string>
-    <string name="widget_preview_status">Ma: 3 növény</string>
+    <string name="widget_preview_status">maradt ma</string>
     <string name="widget_preview_title">Ma: 3 növény</string>
     <string name="widget_preview_sub">2 ó 15 p telefon nélkül</string>
     <string name="widget_face_description">Bo, a társad</string>

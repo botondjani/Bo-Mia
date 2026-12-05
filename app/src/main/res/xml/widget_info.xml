@@ -3,7 +3,7 @@
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget"
     android:previewLayout="@layout/widget_preview"
-    android:previewImage="@drawable/widget_preview_island"
+    android:previewImage="@drawable/widget_preview_face"
     android:minWidth="110dp"
     android:minHeight="40dp"
     android:resizeMode="none"

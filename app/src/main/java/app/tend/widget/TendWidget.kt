@@ -22,7 +22,7 @@ class TendWidgetGarden : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, force = true)
 }
 
-/** 2x1: today's island small, the minutes left and today in a line (or what's growing), and Plant. */
+/** 2x1: Bo, the minutes left and today in a line (or what's growing), and Plant. */
 class TendWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = Widgets.refresh(context, force = true)
 }
@@ -91,10 +91,13 @@ object Widgets {
         val decor = store.decor.sortedBy { it.ordinal }
 
         if (wide.isNotEmpty()) manager.updateAppWidget(wide, RemoteViews(context.packageName, R.layout.widget).apply {
-            setImageViewBitmap(R.id.island, app.tend.ui.gardenBitmap(context, plants, decor, today, 220))
-            setTextViewText(R.id.minutes, "$remaining")
-            setTextViewText(R.id.caption, tr("min left", "perc maradt"))
-            setTextViewText(R.id.status, todayLine)
+            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (growing != null) app.tend.core.Mood.HAPPY else mood, 160, store.wornAccessories))
+            // Narrow: two short lines. "45 min / left today", or while it grows, "12 min / and it's grown".
+            setTextViewText(R.id.minutes, "${growing ?: remaining}")
+            setTextViewText(R.id.caption, tr("min", "perc"))
+            setTextViewText(R.id.status, if (growing != null) tr("and it's grown", "és kinő") else tr("left today", "maradt ma"))
+            setContentDescription(R.id.root, todayLine)
+            setTextViewText(R.id.start_text, tr("Plant", "Ültetés"))
             setViewVisibility(R.id.start, if (growing == null) android.view.View.VISIBLE else android.view.View.GONE)
             setOnClickPendingIntent(R.id.start, plant)
             setOnClickPendingIntent(R.id.root, open)
@@ -102,6 +105,7 @@ object Widgets {
             setTextColor(R.id.minutes, text)
             setTextColor(R.id.caption, muted)
             setTextColor(R.id.status, muted)
+            setTextColor(R.id.start_text, text)
         })
         if (garden.isNotEmpty()) manager.updateAppWidget(garden, RemoteViews(context.packageName, R.layout.widget_garden).apply {
             setImageViewBitmap(R.id.island, app.tend.ui.gardenBitmap(context, plants, decor, today, 520))
