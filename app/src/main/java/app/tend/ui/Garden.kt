@@ -731,24 +731,20 @@ fun PlantCard(
             },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
-            Text(lengthText(app.tend.core.Tasks.TIMER_MIN), style = MaterialTheme.typography.bodySmall)
-            Text(
-                bloom.next?.let { n -> tr("${lengthText(n.from - minutes)} more: ${n.title.lowercase()}", "Még ${lengthText(n.from - minutes)}: ${n.title.lowercase()}") } ?: tr("The finest it gets", "A legszebb, ami nőhet"),
-                style = MaterialTheme.typography.labelMedium, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
-            )
+            Text(lengthText(app.tend.core.Tasks.TIMER_MIN), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             Text(lengthText(app.tend.core.Tasks.TIMER_MAX), style = MaterialTheme.typography.bodySmall)
         }
     }
     // The seed, round, beside Start: the same height, Start takes the rest.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(56.dp).clip(CircleShape).background(if (flat) Brand.Card else Brand.Sage)
+            Modifier.size(56.dp).clip(CircleShape)
                 .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,
         ) {
             // Not the plant itself (that's above): a seed bag, the sign for "choose what to plant".
-            Canvas(Modifier.size(30.dp)) {
+            Canvas(Modifier.size(46.dp)) {
                 val w = size.width; val h = size.height
                 val bag = Path().apply {
                     moveTo(w * 0.22f, h * 0.18f); lineTo(w * 0.78f, h * 0.18f)
