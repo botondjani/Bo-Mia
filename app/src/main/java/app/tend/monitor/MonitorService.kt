@@ -425,6 +425,8 @@ class MonitorService : Service() {
         if (!store.onboarded) return
         runCatching { app.tend.health.TaskSync.sync(this) }
         app.tend.widget.Widgets.refresh(this)
+        // The finished days' app use, before Android forgets it (kept a month, on the phone only).
+        DayLog.keep(this)
         // A plant that finished while tend was closed is backed up too.
         runCatching { app.tend.data.Backup.uploadIfChanged(this) }
     }

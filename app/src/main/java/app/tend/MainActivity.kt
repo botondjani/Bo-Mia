@@ -459,7 +459,11 @@ class MainActivity : ComponentActivity() {
         }
         // The phone's screen time by day (kept ones and the last week), for home and the overview.
         val screenDays = androidx.compose.runtime.produceState(emptyMap<LocalDate, Int>(), refresh) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.tend.monitor.ScreenTime.days(this@MainActivity, LocalDate.now().minusYears(3)) }
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                // The finished days' app use is kept too (for a day's breakdown), before Android forgets it.
+                app.tend.monitor.DayLog.keep(this@MainActivity)
+                app.tend.monitor.ScreenTime.days(this@MainActivity, LocalDate.now().minusYears(3))
+            }
         }.value
         // Each page (as a function, so `this` inside stays the activity).
         val pageContent: @Composable (String) -> Unit = { p ->
