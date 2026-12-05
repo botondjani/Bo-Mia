@@ -388,8 +388,11 @@ private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Co
  * day (the phone down, plants, the phone), and the way into the stats.
  */
 @Composable
-fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: Modifier = Modifier, avatar: app.tend.core.Avatar? = null, onOpen: () -> Unit) = Column(
-    modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Open the stats", "A statisztika megnyitása"), onClick = onOpen).padding(16.dp),
+fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: Modifier = Modifier, avatar: app.tend.core.Avatar? = null, onOpen: () -> Unit) {
+    var openToday by rememberSaveable { mutableStateOf(false) }
+    Column(
+    // A tap opens today in detail; "Stats" at the bottom opens the stats page.
+    modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Today, in detail", "A mai nap részletesen")) { openToday = true }.padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     val today = LocalDate.now()
@@ -411,15 +414,17 @@ fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: 
         }
     }
     if (todays.isEmpty()) Text(tr("Still empty. Put the phone down, and the first one grows here.", "Még üres. Tedd le a telefont, és itt nő az első."), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    // Today's numbers open today's breakdown (the rest of the card opens the stats).
-    var openToday by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).tappable(label = tr("Today, in detail", "A mai nap részletesen")) { openToday = true }.padding(vertical = 4.dp)) {
+    Row(Modifier.fillMaxWidth()) {
         Mini(tr("phone down", "telefon nélkül"), InsightsOf.hours(s.minutes), null, null, true, Modifier.weight(1f))
         Mini(tr("plants", "növény"), "${s.grown}", null, null, true, Modifier.weight(1f))
         Mini(tr("on the phone", "telefonon"), screen[today]?.let { InsightsOf.hours(it) } ?: "–", null, null, false, Modifier.weight(1f))
     }
-    Text(tr("Stats →", "Statisztika →"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    Text(
+        tr("Stats →", "Statisztika →"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable(label = tr("Open the stats", "A statisztika megnyitása"), onClick = onOpen).heightIn(min = 40.dp).wrapContentHeight(),
+    )
     if (openToday) DaySheet(today, plants) { openToday = false }
+}
 }
 
 @Composable

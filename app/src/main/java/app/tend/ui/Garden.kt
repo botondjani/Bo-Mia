@@ -672,13 +672,15 @@ fun PlantCard(
     /** Without its own card: inside a sheet that already is one. */
     flat: Boolean = false,
     onStart: () -> Unit,
-) = Column(Modifier.fillMaxWidth().then(if (flat) Modifier else Modifier.surface(radius = 26.dp).padding(16.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+) = Column(Modifier.fillMaxWidth().then(if (flat) Modifier else Modifier.surface(radius = 26.dp).padding(horizontal = 16.dp, vertical = 12.dp)), verticalArrangement = Arrangement.spacedBy(if (flat) 12.dp else 6.dp)) {
+    // On home it's a little smaller, so today's garden below has more room.
+    val compact = !flat
     val bloom = app.tend.core.Bloom.of(minutes)
     var choosing by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         // What will grow, as it will look; a tap to choose another seed.
         Box(
-            Modifier.size(116.dp).clip(RoundedCornerShape(24.dp))
+            Modifier.size(if (compact) 92.dp else 116.dp).clip(RoundedCornerShape(if (compact) 20.dp else 24.dp))
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(if (Brand.dark) listOf(Color(0xFF233A2E), Color(0xFF1A2A21)) else listOf(Color(0xFFE6F3FA), Color(0xFFF1F8EC))))
                 .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true },
         ) {
@@ -687,9 +689,9 @@ fun PlantCard(
             }
         }
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
             Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.bodySmall)
-            Text(lengthText(minutes), style = MaterialTheme.typography.headlineMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(lengthText(minutes), style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Text("${chosen.title} · ${bloom.title.lowercase()}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
@@ -698,11 +700,11 @@ fun PlantCard(
         }
     }
     // How long.
-    MinutesSlider(minutes, onMinutes)
+    MinutesSlider(minutes, onMinutes, ends = !compact)
     // The seed, round, beside Start: the same height, Start takes the rest.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(56.dp).clip(CircleShape)
+            Modifier.size(if (compact) 52.dp else 56.dp).clip(CircleShape)
                 .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,
@@ -734,7 +736,7 @@ fun PlantCard(
 /** How long the phone goes down: 15 minutes to two hours, by 5 minutes, with the ends said under it. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun MinutesSlider(minutes: Int, onMinutes: (Int) -> Unit) = Column {
+internal fun MinutesSlider(minutes: Int, onMinutes: (Int) -> Unit, ends: Boolean = true) = Column {
         val range = app.tend.core.Tasks.TIMER_MIN.toFloat()..app.tend.core.Tasks.TIMER_MAX.toFloat()
         androidx.compose.material3.Slider(
             value = minutes.toFloat(),
@@ -753,7 +755,7 @@ internal fun MinutesSlider(minutes: Int, onMinutes: (Int) -> Unit) = Column {
                 }
             },
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+        if (ends) Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
             Text(lengthText(app.tend.core.Tasks.TIMER_MIN), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             Text(lengthText(app.tend.core.Tasks.TIMER_MAX), style = MaterialTheme.typography.bodySmall)
         }
