@@ -319,7 +319,7 @@ private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Co
  * day (the phone down, plants, the phone), and the way into the stats.
  */
 @Composable
-fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: Modifier = Modifier, onOpen: () -> Unit) = Column(
+fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: Modifier = Modifier, avatar: app.tend.core.Avatar? = null, onOpen: () -> Unit) = Column(
     modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Open the stats", "A statisztika megnyitása"), onClick = onOpen).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
@@ -332,7 +332,14 @@ fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: 
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         val w = minOf(maxWidth, maxHeight / ISLAND_HEIGHT, 340.dp)
-        GardenBed(todays, Modifier.width(w))
+        Box(Modifier.width(w)) {
+            GardenBed(todays, Modifier.width(w))
+            // Bo lives here: by the sign while it's empty, else among the plants.
+            if (avatar != null) {
+                var tap by remember { mutableStateOf(0) }
+                BoOnIsland(avatar, todays, w, { islandLine(todays, tap++) })
+            }
+        }
     }
     if (todays.isEmpty()) Text(tr("Still empty. Put the phone down, and the first one grows here.", "Még üres. Tedd le a telefont, és itt nő az első."), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth()) {

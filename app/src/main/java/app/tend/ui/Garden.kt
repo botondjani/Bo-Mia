@@ -202,6 +202,12 @@ private fun spots(plants: List<Plant>, decor: Int): Pair<List<Spot>, List<Spot>>
     return p to dd
 }
 
+/** Where the shown plants stand, as fractions of the island's width (x, y of the foot): for Bo to walk to. */
+internal fun islandSpots(plants: List<Plant>): List<Offset> = spots(finest(plants), 0).first.map { Offset(it.x, it.y) }
+
+/** The island's middle, its half-width and half-depth of the top, as fractions of the width. */
+internal val IslandTop = floatArrayOf(ISLAND_CX, ISLAND_CY, ISLAND_RX, ISLAND_RY)
+
 /** Draws [block] a little hazed toward [tint] ([f] 0 to 1): things further back, softer, so the near ones stand out. */
 private inline fun DrawScope.hazed(f: Float, tint: Color, block: DrawScope.() -> Unit) {
     if (f < 0.01f) { block(); return }

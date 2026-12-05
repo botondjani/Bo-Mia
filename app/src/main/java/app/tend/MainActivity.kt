@@ -754,7 +754,7 @@ class MainActivity : ComponentActivity() {
             onDismiss = { quickPlant = false },
         )
         news?.let { (p, more) ->
-            app.tend.ui.PlantNewsSheet(p, more, onAgain = { news = null; plantWith = null; quickPlant = true }, onDismiss = { news = null })
+            app.tend.ui.PlantNewsSheet(p, more, onAgain = { news = null; plantWith = null; quickPlant = true }, onDismiss = { news = null }, avatar = store.avatar)
         }
         if (signUp) androidx.compose.ui.window.Dialog(onDismissRequest = { signUp = false }) {
             androidx.compose.foundation.layout.Column(

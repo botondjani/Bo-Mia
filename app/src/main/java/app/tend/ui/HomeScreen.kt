@@ -301,7 +301,7 @@ fun HomeScreen(
 
         if (main != "phone") PhoneDown()
 
-        TodayGardenCard(garden, screenDays, onOpen = onOpenGarden)
+        TodayGardenCard(garden, screenDays, avatar = avatar, onOpen = onOpenGarden)
     }
     }
 }
@@ -373,6 +373,8 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
         if (sky.night) tr("The stars are out. A good time to rest.", "Kint vannak a csillagok. Jó idő pihenni.") else tr("Look how it's coming along!", "Nézd, hogy halad!"),
         tr("I'll keep an eye on it.", "Figyelek rá."),
         tr("The apps can wait. This can't.", "Az appok várhatnak. Ez nem."),
+        speciesLine(species),
+        seasonLine(app.tend.core.Season.of(java.time.LocalDate.now())),
     )
     var said by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(if (progress < 0.05f) tr("Here we go! I'll stay right here.", "Kezdjük! Itt leszek melletted.") else tr("I'm here, keeping an eye on it.", "Itt vagyok, vigyázok rá.")) }
     var tap by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -408,7 +410,21 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
         said = if (now.size <= 2) tr("Gently, it's still small!", "Óvatosan, még pici!") else tr("Lovely, isn't it?", "Ugye milyen szép?")
         awakeUntil = System.currentTimeMillis() + 20_000
     }
-    androidx.compose.runtime.LaunchedEffect(now) { if (now != lastBloom) { said = tr("It's ${now.title.lowercase()} now!", "${now.title} lett belőle!"); lastBloom = now; jump() } }
+    // When it gets finer, Bo goes over and waters it, then back to his place.
+    val walk = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    var watering by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val t2 = androidx.compose.animation.core.rememberInfiniteTransition(label = "drip")
+    val drip by t2.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = androidx.compose.animation.core.LinearEasing)), label = "drip")
+    androidx.compose.runtime.LaunchedEffect(now) {
+        if (now != lastBloom) {
+            said = tr("It's ${now.title.lowercase()} now!", "${now.title} lett belőle!"); lastBloom = now; jump()
+            walk.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            watering = true; shake(plantWiggle)
+            kotlinx.coroutines.delay(2600)
+            watering = false
+            walk.animateTo(0f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+    }
     val half = progress >= 0.5f
     androidx.compose.runtime.LaunchedEffect(half) { if (half && said == null && progress < 0.55f) said = tr("Halfway there!", "Félúton vagyunk!") }
     val nearEnd = secondsLeft in 1..120
@@ -481,7 +497,9 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                     }
                     // Bo on the grass, to the right; what he says above him.
                     val bo = d * 0.2f
-                    Box(Modifier.align(Alignment.Center).offset(x = d * 0.2f, y = d * 0.13f - bo / 2)) {
+                    Box(Modifier.align(Alignment.Center).offset(x = d * 0.2f, y = d * 0.13f - bo / 2).graphicsLayer { translationX = -d.toPx() * 0.09f * walk.value }) {
+                        // The can, held out toward the plant, water falling.
+                        if (watering) WateringCan(bo * 0.6f, -1f, drip, Modifier.align(Alignment.TopStart).offset(x = -bo * 0.42f, y = bo * 0.18f))
                         Box(
                             Modifier.graphicsLayer { translationY = -14f * density * hop.value; rotationZ = 14f * wiggle.value }
                                 .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { pokeBo() },

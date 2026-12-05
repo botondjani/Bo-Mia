@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,7 +72,7 @@ fun QuickPlantSheet(
  * that wilted (gently, and it can be tried again). [more] counts others that ended meanwhile.
  */
 @Composable
-fun PlantNewsSheet(plant: Plant, more: Int, onAgain: () -> Unit, onDismiss: () -> Unit) = PopupSheet(onDismiss = onDismiss, centered = true) {
+fun PlantNewsSheet(plant: Plant, more: Int, onAgain: () -> Unit, onDismiss: () -> Unit, avatar: app.tend.core.Avatar = app.tend.core.Avatar.BO) = PopupSheet(onDismiss = onDismiss, centered = true) {
     val bloom = Bloom.of(plant.minutes)
     Box(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(20.dp)).background(
         Brush.verticalGradient(if (plant.grown) listOf(Color(0xFFFFF4D6), Color(0xFFE8F4E2)) else listOf(Color(0xFFEDE8E0), Color(0xFFE6E2DA))),
@@ -90,6 +92,12 @@ fun PlantNewsSheet(plant: Plant, more: Int, onAgain: () -> Unit, onDismiss: () -
             }
             plantOnIsland(plant.species, bloom.size, size.width, size.height, (plant.start % 1000).toInt(), grown = plant.grown)
         }
+        // Bo beside it: hopping for joy, or leaning in, kind about it.
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "joy")
+        val joy by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(520), androidx.compose.animation.core.RepeatMode.Reverse), label = "joy")
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp).graphicsLayer {
+            if (plant.grown) translationY = -10.dp.toPx() * joy else rotationZ = -6f
+        }) { CharacterView(avatar, app.tend.core.Mood.HAPPY, 58.dp) }
     }
     val name = plant.species.the.replaceFirstChar { it.uppercase() }
     Text(
