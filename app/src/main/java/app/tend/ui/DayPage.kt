@@ -59,9 +59,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * One day's details, under its island on the stats page: how long on the phone and with it down, the
- * day as a strip from midnight to midnight (a tap opens the day to the minute, [onInOrder]), and every app
- * used 5 minutes or more as small tiles (a tap marks its stretches on the strip). Kept for a month (see [DayLog]).
+ * One day's details, under its island on the stats page: the day as a wide strip over the hours it was
+ * used (a tap opens the day to the minute, [onInOrder]), and the six apps used most as small cards (a tap
+ * marks its stretches on the strip). Kept for a month (see [DayLog]).
  */
 @Composable
 fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.m)) {
@@ -92,44 +92,35 @@ fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modi
         style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     )
     else if (list != null) {
-        DayStrip(date, list, dayPlants, colorOf, marked, onInOrder)
-        // The six apps used most, as six cards (3 and 3) that fill what's left of the screen: each its icon,
-        // name and time, on a soft wash of its colour (the same as on the strip). A tap marks it above.
-        if (used.isNotEmpty()) Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The day takes what's left of the screen; the apps under it stay small.
+        DayStrip(date, list, dayPlants, colorOf, marked, onInOrder, Modifier.weight(1f))
+        // The six apps used most, as six small cards (3 and 3): each its icon, name and time, on a soft
+        // wash of its colour (the same as on the strip). A tap marks it above.
+        if (used.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label(tr("USED MOST", "LEGTÖBBET HASZNÁLT"))
             val six = used.map { it.key to it.value } + List(6 - used.size) { null }
             six.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { item ->
-                        if (item == null) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brand.Card.copy(alpha = 0.45f)))
+                        if (item == null) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Brand.Card.copy(alpha = 0.45f)))
                         else {
                             val (pkg, ms) = item
                             val on = marked == pkg
                             val c = colorOf.getValue(pkg)
-                            androidx.compose.foundation.layout.BoxWithConstraints(
-                                Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(RoundedCornerShape(18.dp))
+                            Row(
+                                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp))
                                     .background(Brand.Card).background(c.copy(alpha = if (on) 0.26f else 0.1f))
-                                    .border(1.5.dp, if (on) c else Color.Transparent, RoundedCornerShape(18.dp))
+                                    .border(1.5.dp, if (on) c else Color.Transparent, RoundedCornerShape(14.dp))
                                     .tappable(label = tr("Mark it on the day", "Kiemelés a napon")) { marked = if (on) null else pkg }
                                     .clearAndSetSemantics { contentDescription = (if (named) apps.label(pkg) + ", " else "") + InsightsOf.hours((ms / 60_000).toInt()); selected = on }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                val name = if (named) apps.label(pkg) else ""
-                                val time = InsightsOf.hours((ms / 60_000).toInt())
-                                // Tall enough: the icon over the name and time; else side by side.
-                                if (maxHeight >= 80.dp) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    AppIcon(if (named) apps.icon(pkg) else null, 32.dp)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(name, style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                                    Text(time, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
-                                } else Row(verticalAlignment = Alignment.CenterVertically) {
-                                    AppIcon(if (named) apps.icon(pkg) else null, 26.dp)
-                                    Spacer(Modifier.width(6.dp))
-                                    Column {
-                                        Text(name, style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(time, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
-                                    }
+                                AppIcon(if (named) apps.icon(pkg) else null, 24.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Column {
+                                    Text(if (named) apps.label(pkg) else "", style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(InsightsOf.hours((ms / 60_000).toInt()), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
                                 }
                             }
                         }
@@ -211,25 +202,51 @@ private fun InOrder(list: List<DayLog.Use>, dayPlants: List<Plant>, apps: AppNam
         }
 }
 
-/** The day from midnight to midnight: each app stretch in its colour (others grey), plants in green. */
+/**
+ * The hours the phone was used that day, from the first use (or plant) to the last, so the day is drawn
+ * wide: each app stretch in its colour (others grey), plants in green. Whole hours, a step of 1–6 hours
+ * between the marks, at least two hours.
+ */
+internal fun stripHours(uses: List<DayLog.Use>, plants: List<Plant>, dayStart: Long, dayEnd: Long): Triple<Int, Int, Int> {
+    val hour = 3_600_000L
+    val starts = uses.map { it.start } + plants.map { it.start }
+    val ends = uses.map { it.end } + plants.map { it.start + it.minutes * 60_000L }
+    if (starts.isEmpty()) return Triple(0, 24, 6)
+    var from = (((starts.min() - dayStart) / hour).toInt()).coerceIn(0, 23)
+    var to = ((((ends.max().coerceAtMost(dayEnd)) - dayStart + hour - 1) / hour).toInt()).coerceIn(from + 1, 24)
+    if (to - from < 2) { to = minOf(24, from + 2); from = to - 2 }
+    val step = listOf(1, 2, 3, 4, 6).first { (to - from + it - 1) / it <= 6 }
+    from = from / step * step
+    to = minOf(24, (to + step - 1) / step * step)
+    return Triple(from, to, step)
+}
+
 @Composable
-private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant>, colorOf: Map<String, Color>, marked: String? = null, onOpen: () -> Unit) = Column(
-    Modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("The day in order, to the minute", "A nap menete, percre pontosan"), onClick = onOpen).padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 8.dp),
+private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant>, colorOf: Map<String, Color>, marked: String?, onOpen: () -> Unit, modifier: Modifier) = Column(
+    modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("The day in order, to the minute", "A nap menete, percre pontosan"), onClick = onOpen).padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
 ) {
     val zone = ZoneId.systemDefault()
-    val from = date.atStartOfDay(zone).toInstant().toEpochMilli()
-    val span = 86_400_000f
-    Canvas(Modifier.fillMaxWidth().height(34.dp).clearAndSetSemantics { contentDescription = tr("The day, hour by hour", "A nap, óráról órára") }) {
+    val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
+    val (fromH, toH, step) = remember(uses, plants) { stripHours(uses, plants, dayStart, date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()) }
+    val from = dayStart + fromH * 3_600_000L
+    val span = (toH - fromH) * 3_600_000f
+    // A small title; a tap opens the day to the minute, said small at the end.
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("THROUGH THE DAY", "A NAP MENETE"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.weight(1f).semantics { heading() })
+        Text(tr("to the minute", "percre pontosan"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss)
+        Icon(TendIcons.vector("chevron"), null, tint = Brand.Moss, modifier = Modifier.size(14.dp))
+    }
+    Canvas(Modifier.fillMaxWidth().weight(1f).heightIn(min = 34.dp).clearAndSetSemantics { contentDescription = tr("The day, hour by hour", "A nap, óráról órára") }) {
         // The track sits in the middle; a marked app's stretches stand taller above and below it.
         val lift = 5.dp.toPx()
         val top = lift; val h = size.height - 2 * lift
-        drawRoundRect(Brand.Mint.copy(alpha = 0.16f), Offset(0f, top), Size(size.width, h), CornerRadius(8.dp.toPx()))
+        drawRoundRect(Brand.Mint.copy(alpha = 0.16f), Offset(0f, top), Size(size.width, h), CornerRadius(10.dp.toPx()))
         fun x(t: Long) = size.width * ((t - from) / span).coerceIn(0f, 1f)
         fun bar(s: Long, e: Long, c: Color) = drawRect(c, Offset(x(s), top), Size((x(e) - x(s)).coerceAtLeast(1.5f), h))
         plants.forEach { bar(it.start, it.start + it.minutes * 60_000L, if (it.grown) Brand.Moss else Brand.Moss.copy(alpha = 0.35f)) }
         uses.forEach { u -> bar(u.start, u.end, colorOf[u.pkg] ?: Brand.Muted.copy(alpha = 0.6f)) }
-        // Every six hours, a thin tick.
-        for (k in 1..3) drawLine(Brand.Card, Offset(size.width * k / 4f, top), Offset(size.width * k / 4f, top + h), 1.dp.toPx())
+        // At each hour mark, a thin line.
+        for (hh in fromH + step until toH step step) { val xx = size.width * (hh - fromH) / (toH - fromH); drawLine(Brand.Card, Offset(xx, top), Offset(xx, top + h), 1.dp.toPx()) }
         // The marked app: the same stretches, taller and outlined; the others stay as they are.
         if (marked != null) uses.filter { it.pkg == marked }.forEach { u ->
             val c = colorOf[u.pkg] ?: Brand.Moss
@@ -238,13 +255,14 @@ private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant
             drawRoundRect(Brand.Ink.copy(alpha = 0.55f), Offset(x(u.start), 0f), Size(w, size.height), CornerRadius(3.dp.toPx()), style = Stroke(1.5.dp.toPx()))
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        listOf("0", "6", "12", "18").forEachIndexed { i, t ->
-            Text(t, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = if (i == 0) TextAlign.Start else TextAlign.Center, modifier = Modifier.weight(1f))
+    // The hours under their marks (the ends kept inside).
+    val hours = (fromH..toH step step).toList()
+    androidx.compose.ui.layout.Layout({ hours.forEach { Text("$it", style = MaterialTheme.typography.bodySmall, color = Brand.Muted) } }, Modifier.fillMaxWidth().padding(top = 4.dp)) { ms, c ->
+        val ps = ms.map { it.measure(c.copy(minWidth = 0)) }
+        val w = c.maxWidth
+        layout(w, ps.maxOf { it.height }) {
+            ps.forEachIndexed { i, p -> p.place((w * (hours[i] - fromH) / (toH - fromH) - p.width / 2).coerceIn(0, w - p.width), 0) }
         }
-        // A tap opens the day to the minute: said small, at the end.
-        Text(tr("to the minute", "percre pontosan"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss)
-        Icon(TendIcons.vector("chevron"), null, tint = Brand.Moss, modifier = Modifier.size(14.dp))
     }
 }
 
