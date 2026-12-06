@@ -230,25 +230,25 @@ enum class Tab(val icon: String, val label: String) {
     FRIENDS("friends", tr("Friends", "Barátok")),
 }
 
-/** The four places, on a small floating card at the bottom: close together, centred. */
+/** The four places, on a floating card at the bottom, clear of the screen's edges. */
 @Composable
-fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Box(Modifier.fillMaxWidth().background(Brand.Sage).padding(top = 2.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Box(Modifier.fillMaxWidth().background(Brand.Sage).padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
     Row(
-        Modifier.shadow(10.dp, RoundedCornerShape(28.dp), ambientColor = Brand.Shade.copy(alpha = 0.08f), spotColor = Brand.Shade.copy(alpha = 0.14f))
-            .clip(RoundedCornerShape(28.dp)).background(Brand.Card).padding(horizontal = 6.dp, vertical = 4.dp).selectableGroup(),
+        Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(30.dp), ambientColor = Brand.Shade.copy(alpha = 0.08f), spotColor = Brand.Shade.copy(alpha = 0.14f))
+            .clip(RoundedCornerShape(30.dp)).background(Brand.Card).padding(horizontal = 6.dp, vertical = 4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Tab.entries.forEach { t ->
             val on = t == selected
             Column(
-                Modifier.width(76.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(22.dp))
+                Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(24.dp))
                     .semantics { this.selected = on }.tappable(role = Role.Tab) { onSelect(t) }.padding(vertical = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Box(Modifier.size(width = 42.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(if (on) Brand.Picked else Color.Transparent), contentAlignment = Alignment.Center) {
-                    TendIcons.Glyph(t.icon, 19.dp, tint = if (on) Brand.Moss else Brand.Muted)
+                Box(Modifier.size(width = 48.dp, height = 28.dp).clip(RoundedCornerShape(50)).background(if (on) Brand.Picked else Color.Transparent), contentAlignment = Alignment.Center) {
+                    TendIcons.Glyph(t.icon, 21.dp, tint = if (on) Brand.Moss else Brand.Muted)
                 }
-                Text(t.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = androidx.compose.ui.unit.TextUnit(11.5f, androidx.compose.ui.unit.TextUnitType.Sp)), color = if (on) Brand.Moss else Brand.Muted, maxLines = 1)
+                Text(t.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)), color = if (on) Brand.Moss else Brand.Muted, maxLines = 1)
             }
         }
     }
