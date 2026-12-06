@@ -71,6 +71,9 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     var inviting by rememberSaveable { mutableStateOf(openInvite && signedIn) }
     LaunchedEffect(openInvite) { if (openInvite && signedIn) inviting = true }
     var typing by rememberSaveable { mutableStateOf(false) }
+    // A friend's garden and the invite open out of what was tapped (and close back into it).
+    val origins = rememberOrigins()
+    var inviteFrom by remember { mutableStateOf("invite") }
     var asking by remember { mutableStateOf<Pair<String, Friends.Friend>?>(null) }
     var removing by remember { mutableStateOf<Friends.Friend?>(null) }
     var blocking by remember { mutableStateOf<Friends.Friend?>(null) }
@@ -131,12 +134,12 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             PrimaryButton(tr("Log in", "Belépés"), onOpenSettings)
         } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Adding someone: invite, or type the code someone sent.
-            SecondaryButton(tr("Invite a friend", "Meghívás"), { inviting = true }, modifier = Modifier.weight(1f))
+            SecondaryButton(tr("Invite a friend", "Meghívás"), { inviteFrom = "invite"; inviting = true }, modifier = Modifier.weight(1f).origin(origins, "invite"))
             SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f))
         }
         if (signedIn) {
             val list = friends.orEmpty()
-            WeekGoalCard(list, onInvite = { inviting = true }) { coins -> note = tr("The shared goal is reached: +$coins coins!", "Megvan a közös cél: +$coins érme!"); onChanged() }
+            Box(Modifier.origin(origins, "goal")) { WeekGoalCard(list, onInvite = { inviteFrom = "goal"; inviting = true }) { coins -> note = tr("The shared goal is reached: +$coins coins!", "Megvan a közös cél: +$coins érme!"); onChanged() } }
             if (notes.isNotEmpty()) Card { notes.forEach { n -> NoteRow(n) { onPlantWith(n.name) } } }
             Text(if (list.isEmpty()) tr("YOUR FRIENDS", "A BARÁTAID") else tr("YOUR FRIENDS · ${list.size}", "A BARÁTAID · ${list.size}"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             if (list.isEmpty()) Text(
@@ -145,7 +148,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             )
             list.forEach { f ->
                 FriendRow(
-                    f, onVisit = { visiting = f },
+                    f, onVisit = { visiting = f }, modifier = Modifier.origin(origins, f.id),
                     called = f.id in called,
                     // Planting together: they get a call, and you choose what to plant right away.
                     // Planting together: you choose what to plant; they're called only once your own plant has started.
@@ -159,8 +162,10 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
     }
 
-    if (inviting) InviteDialog { inviting = false }
-    visiting?.let { f -> FriendGarden(f, onPlant = { visiting = null; onPlantWith(f.name) }) { visiting = null } }
+    if (inviting) ExpandFrom(origins, inviteFrom, onClosed = { inviting = false }, overPage = true, color = Brand.Card) { close -> InviteDialog(close) }
+    visiting?.let { f ->
+        ExpandFrom(origins, f.id, onClosed = { visiting = null }, overPage = true, color = Brand.Card) { close -> FriendGarden(f, onPlant = { visiting = null; onPlantWith(f.name) }, onClose = close) }
+    }
     if (typing) EnterCodeDialog(onDismiss = { typing = false }) { code -> typing = false; note = null; scope.launch { lookUp(code) } }
     asking?.let { (code, owner) ->
         androidx.compose.material3.AlertDialog(
@@ -207,8 +212,8 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
 
 /** A friend: their week's island, how they're doing, and asking them to plant together; the rest behind ⋮. */
 @Composable
-private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = false, onCall: () -> Unit = {}, onJoin: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(
-    Modifier.fillMaxWidth().surface(radius = 22.dp).tappable(label = tr("See ${f.name}'s garden", "${f.name} kertje"), onClick = onVisit).padding(10.dp),
+private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, modifier: Modifier = Modifier, called: Boolean = false, onCall: () -> Unit = {}, onJoin: () -> Unit = {}, onBlock: () -> Unit = {}, onRemove: () -> Unit) = Row(
+    modifier.fillMaxWidth().surface(radius = 22.dp).tappable(label = tr("See ${f.name}'s garden", "${f.name} kertje"), onClick = onVisit).padding(10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val shared = remember(f.garden) { app.tend.core.GardenShare.decode(f.garden) }
@@ -291,9 +296,9 @@ private fun NoteRow(n: Friends.Note, onPlant: () -> Unit) = Row(Modifier.fillMax
 
 /** A friend's garden: their companion as they're dressed, and their latest plants with their decorations. */
 @Composable
-private fun FriendGarden(f: Friends.Friend, onPlant: () -> Unit, onClose: () -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+private fun FriendGarden(f: Friends.Friend, onPlant: () -> Unit, onClose: () -> Unit) {
     val shared = remember(f.garden) { app.tend.core.GardenShare.decode(f.garden) }
-    Column(Modifier.fillMaxWidth().surface(radius = 28.dp).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.runtime.CompositionLocalProvider(LocalAccessories provides shared.worn.map { it.accessory }.toSet()) {
                 CharacterView(runCatching { Avatar.valueOf(f.companion) }.getOrDefault(Avatar.BO), app.tend.core.Mood.HAPPY, 56.dp, lightweight = true)
@@ -334,8 +339,8 @@ private fun InviteDialog(onDismiss: () -> Unit) {
     var code by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { code = Friends.myInvite(context); failed = code == null }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().surface(radius = 28.dp).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    run {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(tr("Invite a friend", "Hívj meg egy barátot"), style = MaterialTheme.typography.titleLarge)
             val c = code
             when {

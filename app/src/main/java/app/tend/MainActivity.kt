@@ -707,6 +707,8 @@ class MainActivity : ComponentActivity() {
         }
         // Shared between pages: today's garden on home and on its day's page is one and the same.
         @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+        // Away from the shop (once it has closed back into the coins): the next one may come from the tab bar.
+        LaunchedEffect(page) { if (page != "SHOP" && page != "COLLECTION") { delay(700); app.tend.ui.ShopFromCoins.on = false } }
         androidx.compose.animation.SharedTransitionLayout {
         androidx.compose.animation.AnimatedContent(
             page, label = "page",
@@ -726,7 +728,7 @@ class MainActivity : ComponentActivity() {
             }
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
                 // Settings and the collection open out of what was tapped (the gear, the collection's row).
-                val opened = when (p) { "SETTINGS" -> "settings"; "COLLECTION" -> "collection"; else -> null }
+                val opened = when (p) { "SETTINGS" -> "settings"; "COLLECTION" -> "collection"; "SHOP" -> "shop".takeIf { app.tend.ui.ShopFromCoins.on }; else -> null }
                 // A card opened from deep inside a page (the seeds from their bag) sits on the page's own layer.
                 val overlay = remember { app.tend.ui.PageOverlay() }
                 androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalPageOverlay provides overlay) {
@@ -736,7 +738,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (tab != null) app.tend.ui.TabBar(tab) { t ->
-                    screen = when (t) { app.tend.ui.Tab.HOME -> Screen.HOME; app.tend.ui.Tab.WEEK -> Screen.GARDEN; app.tend.ui.Tab.SHOP -> { shopBack = Screen.HOME; Screen.SHOP }; app.tend.ui.Tab.FRIENDS -> Screen.FRIENDS }
+                    screen = when (t) { app.tend.ui.Tab.HOME -> Screen.HOME; app.tend.ui.Tab.WEEK -> Screen.GARDEN; app.tend.ui.Tab.SHOP -> { shopBack = Screen.HOME; app.tend.ui.ShopFromCoins.on = false; Screen.SHOP }; app.tend.ui.Tab.FRIENDS -> Screen.FRIENDS }
                 }
             }
             }

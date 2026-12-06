@@ -569,7 +569,7 @@ fun ShopScreen(
         }
         // The collection: every kind in one place (here, by the seeds).
         Row(
-            Modifier.fillMaxWidth().sharedPage("collection").surface(radius = 20.dp).tappable(label = tr("Collection", "Gyűjtemény"), onClick = onCollection).padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().sharedPage("collection", source = true).surface(radius = 20.dp).tappable(label = tr("Collection", "Gyűjtemény"), onClick = onCollection).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(if (grownKinds.isEmpty()) 32.dp else (32 + 18 * (minOf(grownKinds.size, 3) - 1)).dp).height(32.dp)) {

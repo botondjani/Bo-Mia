@@ -295,15 +295,16 @@ fun PageHeader(
         overline()
         Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
+    // The shop grows out of the coins, and closes back into them.
     CoinPill(
         coins,
         Modifier.height(40.dp).then(
-            if (onCoins != null) Modifier.clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása"), onClick = onCoins) else Modifier,
+            if (onCoins != null) Modifier.sharedPage("shop", source = true).clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása")) { ShopFromCoins.on = true; onCoins() } else Modifier,
         ),
     )
     Spacer(Modifier.width(8.dp))
     // Settings open out of the gear, and close back into it.
-    IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings, Modifier.sharedPage("settings"))
+    IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings, Modifier.sharedPage("settings", source = true))
 }
 
 /** Today, as the headers say it: "Saturday, December 5" / "december 5., szombat". */

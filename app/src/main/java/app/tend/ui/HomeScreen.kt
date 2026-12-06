@@ -165,7 +165,11 @@ fun HomeScreen(
     var widgetGuide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (widgetGuide) WidgetGuideDialog(avatar) { widgetGuide = false }
     var explain by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    if (explain) MinutesDialog(cfg, canClose = permissions.overlay, onDayOff = onDayOff, onChange = onChangeRules) { explain = false }
+    val origins = rememberOrigins()
+    // How the minutes work: out of the line tapped, and back into it.
+    if (explain) ExpandFrom(origins, "minutes", onClosed = { explain = false }, overPage = true, fromColor = Brand.Sage, color = Brand.Card) { close ->
+        MinutesDialog(cfg, canClose = permissions.overlay, onDayOff = onDayOff, onChange = onChangeRules, onDismiss = close)
+    }
     val remaining = Budget.remainingMinutes(cfg, day)
     val context = androidx.compose.ui.platform.LocalContext.current
     // The page fills the screen (the week's garden takes the rest) and still gives a little when pulled.
@@ -179,7 +183,7 @@ fun HomeScreen(
     ) {
         // The same header as every page; here the small line also says today's minutes (a tap: how they work).
         PageHeader(greeting(), coins, onOpenShop, onOpenSettings) {
-            Row(Modifier.tappable(label = tr("How the minutes work", "Hogyan működnek a percek")) { explain = true }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.origin(origins, "minutes").tappable(label = tr("How the minutes work", "Hogyan működnek a percek")) { explain = true }, verticalAlignment = Alignment.CenterVertically) {
                 Text(day.date.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · ", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 Text(
                     when {

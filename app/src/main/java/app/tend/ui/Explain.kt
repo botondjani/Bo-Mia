@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import app.tend.core.Budget
 import app.tend.core.BudgetConfig
 
@@ -31,11 +33,11 @@ fun MinutesDialog(cfg: BudgetConfig, canClose: Boolean = true, onDayOff: (() -> 
     val store = androidx.compose.runtime.remember { app.tend.data.TendStore(ctx) }
     val wait = app.tend.core.Budget.openDelaySeconds(store.effectiveStrict)
     val peek = app.tend.monitor.Peek.EVERY_MS / 60_000
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("How tend protects you today", "Így véd ma a tend")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+    // A card (it opens out of the line tapped): the title, the rules, and the ways on.
+    Column(Modifier.padding(start = 22.dp, end = 14.dp, top = 22.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(tr("How tend protects you today", "Így véd ma a tend"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 8.dp))
+        run {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 if (store.isPaused) Rule("sun", tr("Day off", "Szabadnap"), tr("Today nothing is paused, locked or counted.", "Ma semmi nem állít meg, nem zár és nem számol."))
                 val base = store.baseConfig
                 Rule("hourglass", tr("Up to ${app.tend.core.InsightsOf.hours(base.freeMinutes)} a day", "Legfeljebb napi ${app.tend.core.InsightsOf.hours(base.freeMinutes)}"),
@@ -47,16 +49,13 @@ fun MinutesDialog(cfg: BudgetConfig, canClose: Boolean = true, onDayOff: (() -> 
                 if (store.isStrict) Rule("star", tr("Strict mode", "Szigorú mód"), tr("10-second pause for every picked app, a break after 15 minutes in a row, 5 to 25 minutes a plant for the phone down, minutes only go down, no day off. Ending it takes a 7-second hold, and it ends at midnight.", "10 mp Megállító minden kiválasztott appnál, 15 perc egyhuzamban után szünet, növényenként 5–25 perc a letett telefonért, a keret csak csökkenhet, nincs szabadnap. Kikapcsolni 7 mp nyomva tartással lehet, és éjfélkor ér véget."))
                 Rule("flower", tr("Coins come from plants", "Az érme a növényekből jön"), tr("Put the phone down, and what grows pays. Minutes aren't for sale.", "Tedd le a telefont, és ami kinő, az fizet. Percet nem lehet venni."))
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Got it", "Értem"), color = Brand.Moss) } },
-        dismissButton = {
-            Row {
-                if (onDayOff != null && !store.isStrict && !store.isPaused) TextButton(onClick = { onDismiss(); onDayOff() }) { Text(tr("Day off", "Szabadnap"), color = Brand.Moss) }
-                if (onChange != null) TextButton(onClick = { onDismiss(); onChange() }) { Text(tr("Change", "Módosítás"), color = Brand.Moss) }
-            }
-        },
-        containerColor = Brand.Card,
-    )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (onDayOff != null && !store.isStrict && !store.isPaused) TextButton(onClick = { onDismiss(); onDayOff() }) { Text(tr("Day off", "Szabadnap"), color = Brand.Moss) }
+            if (onChange != null) TextButton(onClick = { onDismiss(); onChange() }) { Text(tr("Change", "Módosítás"), color = Brand.Moss) }
+            TextButton(onClick = onDismiss) { Text(tr("Got it", "Értem"), color = Brand.Moss) }
+        }
+    }
 }
 
 /** One rule: an icon, what it is, what it does. */

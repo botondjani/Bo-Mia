@@ -135,11 +135,14 @@ fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modi
 @Composable
 fun DayInOrderPage(date: LocalDate, plants: List<Plant>, onBack: () -> Unit) {
     val context = LocalContext.current
+    val apps = remember(date) { AppNames(context) }
+    // The day and its apps' names and icons, all off the main thread: nothing stutters as the page opens.
     val uses by produceState<List<DayLog.Use>?>(null, date) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DayLog.uses(context, date) }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            DayLog.uses(context, date).also { l -> l.map { it.pkg }.distinct().forEach { apps.label(it); apps.icon(it) } }
+        }
     }
     val dayPlants = remember(plants, date) { app.tend.core.Garden.between(plants, date, date).filter { !it.species.together }.sortedBy { it.start } }
-    val apps = remember(uses) { AppNames(context) }
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(Brand.Sage).padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
@@ -151,7 +154,13 @@ fun DayInOrderPage(date: LocalDate, plants: List<Plant>, onBack: () -> Unit) {
             }
         }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
-            InOrder(uses.orEmpty(), dayPlants, apps, ZoneId.systemDefault())
+            // The list comes once the page has opened (its data meanwhile, off the main thread): the
+            // opening itself stays smooth.
+            var opened by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(420); opened = true }
+            androidx.compose.animation.AnimatedVisibility(opened && uses != null, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220))) {
+                uses?.let { InOrder(it, dayPlants, apps, ZoneId.systemDefault()) }
+            }
         }
     }
 }
@@ -167,7 +176,7 @@ private fun dayTitle(date: LocalDate, today: LocalDate): String =
 private fun InOrder(list: List<DayLog.Use>, dayPlants: List<Plant>, apps: AppNames, zone: ZoneId) {
         val fmt = DateTimeFormatter.ofPattern("H:mm")
         fun at(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalTime().format(fmt)
-        val rows = (list.filter { it.millis >= 60_000L }.map { Triple(it.start, it as Any, it.end) } +
+        val rows = (worthShowing(list, dayPlants).map { Triple(it.start, it as Any, it.end) } +
             dayPlants.map { Triple(it.start, it as Any, it.start + it.minutes * 60_000L) }).sortedBy { it.first }
         Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(horizontal = 14.dp, vertical = 6.dp)) {
             if (rows.isEmpty()) Text(tr("Only short glances today.", "Ma csak rövid pillantások."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, modifier = Modifier.padding(vertical = 12.dp))
@@ -182,21 +191,22 @@ private fun InOrder(list: List<DayLog.Use>, dayPlants: List<Plant>, apps: AppNam
                             Text(apps.label(what.pkg), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Text(InsightsOf.hours((what.millis / 60_000).toInt()), style = MaterialTheme.typography.labelLarge, color = Brand.Ink)
                         }
+                        // A plant, as quietly as an app: its name, and a soft word of how it went.
                         is Plant -> {
                             SpeciesIcon(what.species, 28.dp)
                             Spacer(Modifier.width(10.dp))
-                            Text(
-                                if (what.grown) tr("${what.species.title} grew", "${what.species.title} nőtt") else tr("Phone down", "Telefon le"),
-                                style = MaterialTheme.typography.bodyLarge, color = Brand.Moss, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                            )
-                            Text(InsightsOf.hours(what.minutes), style = MaterialTheme.typography.labelLarge, color = Brand.Moss)
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                Text(what.species.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text(if (what.grown) tr(" · grew", " · kinőtt") else tr(" · wilted", " · elhervadt"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+                            }
+                            Text(InsightsOf.hours(what.minutes), style = MaterialTheme.typography.labelLarge, color = Brand.Ink)
                         }
                     }
                 }
             }
-            val glances = list.count { it.millis < 60_000L }
+            val glances = list.size - worthShowing(list, dayPlants).size
             if (glances > 0) Text(
-                tr("and $glances short glance${if (glances == 1) "" else "s"} (under a minute)", "és még $glances rövid pillantás (egy percnél rövidebb)"),
+                tr("and $glances short glance${if (glances == 1) "" else "s"}", "és még $glances rövid pillantás"),
                 style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(vertical = 10.dp),
             )
         }
@@ -210,7 +220,7 @@ private fun InOrder(list: List<DayLog.Use>, dayPlants: List<Plant>, apps: AppNam
  */
 internal fun stripHours(all: List<DayLog.Use>, plants: List<Plant>, dayStart: Long, dayEnd: Long): Triple<Int, Int, Int> {
     val hour = 3_600_000L
-    val uses = nightLeftOut(all, dayStart)
+    val uses = nightLeftOut(worthShowing(all, plants), dayStart)
     val starts = uses.map { it.start } + plants.map { it.start }
     val ends = uses.map { it.end } + plants.map { it.start + it.minutes * 60_000L }
     if (starts.isEmpty()) return Triple(0, 24, 6)
@@ -224,6 +234,15 @@ internal fun stripHours(all: List<DayLog.Use>, plants: List<Plant>, dayStart: Lo
 }
 
 private const val NIGHT_MIN = 15
+
+/**
+ * The stretches worth a place on the strip and in the list: a minute or more, and while a plant grew,
+ * two minutes or more (a quick look then is no news). Shorter ones are only counted.
+ */
+internal fun worthShowing(uses: List<DayLog.Use>, plants: List<Plant>): List<DayLog.Use> = uses.filter { u ->
+    val during = plants.any { p -> u.start < p.start + p.minutes * 60_000L && u.end > p.start }
+    u.millis >= if (during) 120_000L else 60_000L
+}
 
 /** The day's uses, without the night's (before 6) when they add up to under [NIGHT_MIN] minutes. */
 internal fun nightLeftOut(uses: List<DayLog.Use>, dayStart: Long): List<DayLog.Use> {
@@ -243,7 +262,7 @@ private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant
     val to = dayStart + toH * 3_600_000L
     val span = (toH - fromH) * 3_600_000f
     // Only what falls in the hours shown.
-    val shown = remember(uses, fromH, toH) { uses.filter { it.end > from && it.start < to } }
+    val shown = remember(uses, plants, fromH, toH) { worthShowing(uses, plants).filter { it.end > from && it.start < to } }
     // A small title; a tap opens the day to the minute, said small at the end.
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("THROUGH THE DAY", "A NAP MENETE"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.weight(1f).semantics { heading() })

@@ -76,13 +76,18 @@ fun Modifier.swimIn(fromLeft: Boolean, delayMs: Int = 0): Modifier {
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.sharedPage(key: String, radius: androidx.compose.ui.unit.Dp = 24.dp): Modifier {
+fun Modifier.sharedPage(key: String, radius: androidx.compose.ui.unit.Dp = 24.dp, source: Boolean = false): Modifier {
     val s = LocalShared.current ?: return this
     return with(s.shared) {
         this@sharedPage.sharedBounds(
             rememberSharedContentState("page-$key"), s.visibility,
-            enter = fadeIn(tween(260, 80)), exit = fadeOut(tween(160)),
+            // What was tapped keeps its size and fades at once; the page fades in as it grows.
+            enter = if (source) fadeIn(tween(180, 240)) else fadeIn(tween(260, 80)),
+            exit = if (source) fadeOut(tween(90)) else fadeOut(tween(160)),
             boundsTransform = { _, _ -> tween(420, easing = FastOutSlowInEasing) },
+            // The page as it is, cut to the growing frame from its top: it comes out of the very spot tapped.
+            resizeMode = if (source) SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.None, Alignment.Center)
+                else SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.Crop, Alignment.TopCenter),
             clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(radius)),
         )
     }
@@ -92,6 +97,9 @@ fun Modifier.sharedPage(key: String, radius: androidx.compose.ui.unit.Dp = 24.dp
 class PageOverlay { var content by mutableStateOf<(@Composable () -> Unit)?>(null) }
 
 val LocalPageOverlay = compositionLocalOf<PageOverlay?> { null }
+
+/** The shop was opened from the coins in a header (it grows out of them, and back), not from the tab bar. */
+object ShopFromCoins { var on by mutableStateOf(false) }
 
 /** Where the things a card can open out of sit on screen, and which one is open (it steps aside meanwhile). */
 class Origins {
