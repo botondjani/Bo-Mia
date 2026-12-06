@@ -255,7 +255,7 @@ class InterstitialActivity : ComponentActivity() {
         figure = { PauseBo(store.avatar, Mood.TIRED) },
         title = AnnotatedString(if (store.unlockable > 0) tr("That's all that's open now.", "Most ennyi volt nyitva.") else tr("That's all for today.", "Mára ennyi volt.")),
         // More can open with the phone down: minute for minute, up to the day's.
-        body = if (store.unlockable > 0) tr("Put the phone down: every minute it rests opens one more (up to ${store.unlockable} today).", "Tedd le a telefont: minden letett perc egy újat nyit (ma még ${store.unlockable}).")
+        body = if (store.unlockable > 0) tr("Put the phone down: a plant that grows opens more (up to ${store.unlockable} today).", "Tedd le a telefont: a kinőtt növény újabb perceket nyit (ma még ${store.unlockable}).")
             else tr("Tomorrow starts fresh. Till then, the time can grow something.", "Holnap tiszta lappal indulsz. Addig nőhet belőle valami."),
     ) {
         PrimaryButton(tr("Plant something instead", "Ültess inkább valamit"), {

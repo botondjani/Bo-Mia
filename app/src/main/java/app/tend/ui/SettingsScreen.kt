@@ -423,7 +423,8 @@ internal fun MinutesSetting(cfg: BudgetConfig, strict: Boolean, onConfig: (Budge
     ) { n -> onConfig(cfg.copy(freeMinutes = n).let { c -> c.copy(morningMinutes = cfg.morningMinutes.coerceAtMost(app.tend.core.Budget.morningMax(c))) }) }
     MinutesRow(
         "sun", tr("Open in the morning", "Reggel elérhető"),
-        tr("The rest opens with the phone down, minute for minute", "A többi a letett telefonnal oldódik fel, percre pontosan"),
+        if (strict) tr("The rest opens with the phone down: 5 to 25 minutes a plant", "A többi a letett telefonnal oldódik fel: növényenként 5–25 perc")
+        else tr("The rest opens with the phone down, minute for minute", "A többi a letett telefonnal oldódik fel, percre pontosan"),
         cfg.morningMinutes, 0, app.tend.core.Budget.morningMax(cfg), canRaise = !strict,
     ) { n -> onConfig(cfg.copy(morningMinutes = n)) }
 }
@@ -544,7 +545,10 @@ private fun StrictPage(strict: Boolean, endsAt: Long, onStrict: (Boolean, Int) -
     Group(tr("WHILE IT HOLDS", "AMÍG TART")) {
         listOf(
             Triple("hourglass", tr("A 10-second pause", "10 mp várakozás"), tr("Before a picked app opens, not 5", "Egy kiválasztott app előtt, 5 helyett")),
-            Triple("lock", tr("Minutes only go down", "A keret csak csökkenhet"), tr("And no app can be taken off", "És appot elvenni sem lehet")),
+            Triple("lock", tr("Minutes only go down", "A keret csak csökkenhet"), tr("The day's and the morning's too; and no app can be taken off", "A napi és a reggeli is; appot elvenni sem lehet")),
+            Triple("dial", tr("The pause for every picked app", "Minden kiválasztott appnál Megállító"), tr("\"Only Reels and Shorts closed\" waits until it ends", "A „Csak Reels és Shorts zárva” addig szünetel")),
+            Triple("clock", tr("A break after 15 minutes", "15 perc után szünet"), tr("In a row in picked apps: back to the home screen", "Egyhuzamban a kiválasztott appokban: vissza a főképernyőre")),
+            Triple("sprout", tr("Fewer minutes for the phone down", "Kevesebb perc a letett telefonért"), tr("5 to 25 minutes a plant, not minute for minute", "Növényenként 5–25 perc, nem percre pontosan")),
             Triple("moon", tr("Night rest stays", "Az éjszakai pihenő marad"), tr("Once on, it can't be turned off", "Ha be van kapcsolva, nem kapcsolható ki")),
             Triple("sun", tr("No day off", "Nincs szabadnap"), null),
         ).forEachIndexed { i, (icon, title, sub) -> if (i > 0) Divider(); SettingItem(icon, title, sub) }
@@ -572,7 +576,7 @@ private fun StrictPage(strict: Boolean, endsAt: Long, onStrict: (Boolean, Int) -
             text = {
                 Text(
                     (when (days) { 7 -> tr("For a week, ", "Egy hétig "); 30 -> tr("For a month, ", "Egy hónapig "); else -> tr("Until you turn it off, ", "Amíg ki nem kapcsolod, ") }) +
-                        tr("a picked app waits 10 seconds before it opens, your minutes can only go down, no app can be taken off, and there's no day off.\n\nTo end it early, hold the button for 7 seconds on this page: it ends at midnight.", "a kiválasztott appok 10 másodperc után nyílnak, a keret csak csökkenhet, appot elvenni nem lehet, és nincs szabadnap.\n\nHa korábban abbahagynád, ezen az oldalon tartsd nyomva a gombot 7 másodpercig: éjfélkor véget ér."),
+                        tr("a picked app waits 10 seconds before it opens (every picked app, Reels and Shorts only too), after 15 minutes in a row it's back to the home screen, the phone down opens 5 to 25 minutes a plant, the day's and the morning's minutes can only go down, no app can be taken off, night rest stays on if it's on, and there's no day off.\n\nTo end it early, hold the button for 7 seconds on this page: it ends at midnight.", "a kiválasztott appok 10 másodperc után nyílnak (mindegyik Megállítóval, a Reels/Shorts-os is), 15 perc egyhuzamban után a főképernyő jön, a letett telefon növényenként 5–25 percet nyit, a napi és a reggeli keret csak csökkenhet, appot elvenni nem lehet, a bekapcsolt éjszakai pihenő marad, és nincs szabadnap.\n\nHa korábban abbahagynád, ezen az oldalon tartsd nyomva a gombot 7 másodpercig: éjfélkor véget ér.")
                 )
             },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm = false; onStrict(true, days) }) { Text(tr("Turn it on", "Bekapcsolom"), color = Brand.Moss) } },

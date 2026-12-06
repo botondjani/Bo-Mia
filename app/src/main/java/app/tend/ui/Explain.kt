@@ -30,7 +30,7 @@ fun MinutesDialog(cfg: BudgetConfig, canClose: Boolean = true, onDayOff: (() -> 
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val store = androidx.compose.runtime.remember { app.tend.data.TendStore(ctx) }
     val wait = app.tend.core.Budget.openDelaySeconds(store.effectiveStrict)
-    val peek = app.tend.monitor.Peek.everyMs(store.effectiveStrict) / 60_000
+    val peek = app.tend.monitor.Peek.EVERY_MS / 60_000
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("How tend protects you today", "Így véd ma a tend")) },
@@ -39,12 +39,12 @@ fun MinutesDialog(cfg: BudgetConfig, canClose: Boolean = true, onDayOff: (() -> 
                 if (store.isPaused) Rule("sun", tr("Day off", "Szabadnap"), tr("Today nothing is paused, locked or counted.", "Ma semmi nem állít meg, nem zár és nem számol."))
                 val base = store.baseConfig
                 Rule("hourglass", tr("Up to ${app.tend.core.InsightsOf.hours(base.freeMinutes)} a day", "Legfeljebb napi ${app.tend.core.InsightsOf.hours(base.freeMinutes)}"),
-                    if (canClose) tr("For the apps you picked, together. ${app.tend.core.InsightsOf.hours(base.morningMinutes)} open in the morning; each minute with the phone down opens one more. At 0 they stay closed until more opens.", "A kiválasztott appokra, együtt. Reggel ${app.tend.core.InsightsOf.hours(base.morningMinutes)} nyitva, minden letett perc egy újat nyit. Nullánál zárva maradnak, amíg újabb nem nyílik.")
+                    if (canClose) tr("For the apps you picked, together. ${app.tend.core.InsightsOf.hours(base.morningMinutes)} open in the morning; the phone down opens more${if (store.isStrict) " (5 to 25 minutes a plant)" else ", minute for minute"}. At 0 they stay closed until more opens.", "A kiválasztott appokra, együtt. Reggel ${app.tend.core.InsightsOf.hours(base.morningMinutes)} nyitva, a letett telefon újabbakat nyit${if (store.isStrict) " (növényenként 5–25 perc)" else ", percre pontosan"}. Nullánál zárva maradnak, amíg újabb nem nyílik.")
                     else tr("At 0 you get a note, but tend can't close the apps without \"display over other apps\".", "Nullánál szólunk, de a „más appok fölött” engedély nélkül a tend nem tudja bezárni őket."))
                 Rule("dial", tr("A $wait-second pause", "$wait másodperc szünet"), tr("Before a picked app opens: then \"Not now\" or \"Open\". Often the pause is enough.", "Mielőtt egy kiválasztott app megnyílik: utána „Most nem” vagy „Megnyitás”. Gyakran ennyi is elég."))
                 if (store.eveningMode == app.tend.core.EveningMode.LOCK) Rule("moon", tr("Night rest from ${store.eveningFrom}:00", "Éjszakai pihenő ${store.eveningFrom}:00-tól"), tr("The picked apps are closed until 7:00.", "A kiválasztott appok reggel 7-ig zárva."))
                 Rule("friends", tr("Bo peeks in", "Bo benéz"), tr("After $peek minutes in a row in a picked app: a small face at the edge.", "$peek perc egyhuzamban egy kiválasztott appban: egy kis arc a képernyő szélén."))
-                if (store.isStrict) Rule("star", tr("Strict mode", "Szigorú mód"), tr("No day off, and the minutes only get fewer. Off only from the next day.", "Nincs szabadnap, és a keret csak csökkenhet. Kikapcsolni csak másnaptól lehet."))
+                if (store.isStrict) Rule("star", tr("Strict mode", "Szigorú mód"), tr("10-second pause for every picked app, a break after 15 minutes in a row, 5 to 25 minutes a plant for the phone down, minutes only go down, no day off. Ending it takes a 7-second hold, and it ends at midnight.", "10 mp Megállító minden kiválasztott appnál, 15 perc egyhuzamban után szünet, növényenként 5–25 perc a letett telefonért, a keret csak csökkenhet, nincs szabadnap. Kikapcsolni 7 mp nyomva tartással lehet, és éjfélkor ér véget."))
                 Rule("flower", tr("Coins come from plants", "Az érme a növényekből jön"), tr("Put the phone down, and what grows pays. Minutes aren't for sale.", "Tedd le a telefont, és ami kinő, az fizet. Percet nem lehet venni."))
             }
         },

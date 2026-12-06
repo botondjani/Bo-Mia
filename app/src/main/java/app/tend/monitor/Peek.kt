@@ -22,9 +22,9 @@ import app.tend.core.Mood
 import app.tend.ui.CharacterPainter
 
 /**
- * The companion peeking in from the edge of the screen after a long stretch in a paused app: a
- * small face and the minutes, then gone again. Tapped, it opens into a little card: come along, or
- * a bit more. Kind, never in the way: no focus taken, gone by itself after a few seconds.
+ * The companion peeking in from the edge of the screen after a stretch in a picked app: a small face and,
+ * beside it, only the minutes ("12 min"). Gone again by itself; a tap opens tend. And in strict mode,
+ * after a quarter of an hour in a row: back to the home screen, with a small card to plant instead.
  */
 class Peek(private val context: Context) {
     private val wm = context.getSystemService(WindowManager::class.java)
@@ -42,122 +42,103 @@ class Peek(private val context: Context) {
     private val onMoss = if (dark) 0xFF0E1A13.toInt() else 0xFFFFFFFF.toInt()
     private val tonal = if (dark) 0xFF233029.toInt() else 0xFFE8F5EE.toInt()
     private val card = if (dark) 0xFF1E201F.toInt() else 0xFFFFFFFF.toInt()
-    private val heading = runCatching { context.resources.getFont(app.tend.R.font.fredoka) }.getOrNull()
+    private val heading = runCatching { context.resources.getFont(app.tend.R.font.fredoka).let { if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(it, 600, false) else it } }.getOrNull()
     private val body = runCatching { context.resources.getFont(app.tend.R.font.nunito).let { if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(it, 600, false) else it } }.getOrNull()
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics)
 
-    /**
-     * Peek in after [minutes] in [label]: just a small face, tilted, half round the screen's edge. With
-     * [total] (every half hour), a little bubble beside it too: today's minutes in the apps so far.
-     * Gone again after a few seconds unless tapped.
-     */
-    fun show(avatar: Avatar, worn: Set<Accessory>, minutes: Int, label: String, total: Int? = null, onCome: () -> Unit, onMore: () -> Unit, onIgnored: () -> Unit = {}) {
-        if (root != null) return
-        val (frame, slide, face) = build(avatar, worn, minutes, label, total)
-        frame.getChildAt(0).setOnClickListener { open(frame, avatar, minutes, label, onCome, onMore) }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            y = (context.resources.displayMetrics.heightPixels * 0.28f).toInt()
-        }
-        runCatching { wm.addView(frame, params) }.onFailure { return }
-        root = frame
-        // In from the edge, a curious lean further in, and back.
-        val rest = slide.translationX
-        slide.translationX = rest + dp(80f)
-        slide.animate().translationX(rest).setDuration(520).setInterpolator(OvershootInterpolator(1.2f)).withEndAction {
-            face.animate().rotation(face.rotation - 8f).setDuration(220).withEndAction { face.animate().rotation(face.rotation + 8f).setDuration(320).start() }.start()
-        }.start()
-        hideLater = Runnable { hide(); onIgnored() }.also { handler.postDelayed(it, SHOW_MS) }
+    private fun face(avatar: Avatar, worn: Set<Accessory>, mood: Mood, sizeDp: Float, look: Float) = ImageView(context).apply {
+        val size = dp(sizeDp).toInt()
+        setImageBitmap(android.graphics.Bitmap.createBitmap(size * 2, size * 2, android.graphics.Bitmap.Config.ARGB_8888).also {
+            CharacterPainter.draw(android.graphics.Canvas(it), avatar, mood, size * 2f, CharacterPainter.Pose(look = look, shadow = false), worn)
+        })
+        layoutParams = LinearLayout.LayoutParams(size, size)
     }
 
-    /** The peek itself, laid out: the frame, the part that slides in, and the face. */
-    internal fun build(avatar: Avatar, worn: Set<Accessory>, minutes: Int, label: String, total: Int?): Triple<FrameLayout, android.view.View, ImageView> {
-        val mood = if (minutes >= 20) Mood.SLEEPY else Mood.HAPPY
-        val size = dp(FACE_DP).toInt()
-        val face = ImageView(context).apply {
-            // No ground under it, eyes turned in towards the screen.
-            setImageBitmap(android.graphics.Bitmap.createBitmap(size * 2, size * 2, android.graphics.Bitmap.Config.ARGB_8888).also {
-                CharacterPainter.draw(android.graphics.Canvas(it), avatar, mood, size * 2f, CharacterPainter.Pose(look = -1f, shadow = false), worn)
-            })
-            layoutParams = LinearLayout.LayoutParams(size, size)
+    private fun params(gravity: Int, y: Int) = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply { this.gravity = gravity; this.y = y }
+
+    /**
+     * Peek in after [minutes] in a row: a small face, tilted, half round the screen's edge, and a little
+     * bubble with just the minutes. Gone after a few seconds; a tap opens tend ([onTap]).
+     */
+    fun show(avatar: Avatar, worn: Set<Accessory>, minutes: Int, onTap: () -> Unit, onIgnored: () -> Unit = {}) {
+        if (root != null) return
+        val size = dp(FACE_DP)
+        val face = face(avatar, worn, Mood.HAPPY, FACE_DP, -1f).apply {
             // Leaning in from the right edge, head tilted, looking in.
-            rotation = -32f
+            rotation = -28f
             pivotX = size * 0.8f; pivotY = size * 0.9f
             elevation = dp(3f)
+        }
+        val bubble = TextView(context).apply {
+            text = tr("$minutes min", "$minutes perc")
+            setTextColor(moss); textSize = 15f
+            typeface = heading ?: android.graphics.Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply { setColor(card); cornerRadius = dp(18f) }
+            elevation = dp(6f)
+            setPadding(dp(12f).toInt(), dp(6f).toInt(), dp(12f).toInt(), dp(6f).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(4f).toInt() }
+            scaleX = 0f; scaleY = 0f
         }
         val slide = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false
-            if (total != null) addView(TextView(context).apply {
-                text = tr("$total min today", "Ma eddig $total perc")
-                setTextColor(ink)
-                textSize = 12f
-                typeface = heading ?: android.graphics.Typeface.DEFAULT_BOLD
-                background = GradientDrawable().apply { setColor(card); cornerRadius = dp(16f) }
-                elevation = dp(6f)
-                setPadding(dp(10f).toInt(), dp(5f).toInt(), dp(10f).toInt(), dp(5f).toInt())
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(2f).toInt() }
-            })
-            addView(face)
+            addView(bubble); addView(face)
             // Partly round the edge: only the face's left side shows.
-            translationX = size * 0.32f
-            contentDescription = (total?.let { tr("$it minutes in your apps today. ", "Ma eddig $it perc az appokban. ") } ?: "") +
-                tr("${avatar.displayName}: $minutes minutes in $label. Tap for a break.", "${avatar.displayName}: $minutes perce megy ez: $label. Koppints, és megállunk egy kicsit.")
+            translationX = size * 0.3f
+            contentDescription = tr("${avatar.displayName}: $minutes minutes in a row. Tap to open tend.", "${avatar.displayName}: $minutes perce egyhuzamban. Koppints, és megnyílik a tend.")
+            setOnClickListener { hide(); onTap() }
         }
         val frame = FrameLayout(context).apply {
             setPadding(dp(8f).toInt(), dp(10f).toInt(), 0, dp(10f).toInt())
-            clipToPadding = false
-            clipChildren = false
+            clipToPadding = false; clipChildren = false
             addView(slide)
         }
-        return Triple(frame, slide, face)
+        runCatching { wm.addView(frame, params(Gravity.TOP or Gravity.END, (context.resources.displayMetrics.heightPixels * 0.28f).toInt())) }.onFailure { return }
+        root = frame
+        // In from the edge, the bubble pops, a curious lean, and back.
+        val rest = slide.translationX
+        slide.translationX = rest + dp(90f)
+        slide.animate().translationX(rest).setDuration(480).setInterpolator(OvershootInterpolator(1.2f)).withEndAction {
+            bubble.pivotX = bubble.width.toFloat(); bubble.pivotY = bubble.height / 2f
+            bubble.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(OvershootInterpolator(2f)).start()
+            face.animate().rotation(face.rotation - 8f).setDuration(220).withEndAction { face.animate().rotation(face.rotation + 8f).setDuration(320).start() }.start()
+        }.start()
+        hideLater = Runnable { hide(); onIgnored() }.also { handler.postDelayed(it, SHOW_MS) }
     }
 
-    /** Tapped: the little card, with the two ways on. */
-    private fun open(frame: FrameLayout, avatar: Avatar, minutes: Int, label: String, onCome: () -> Unit, onMore: () -> Unit) {
-        hideLater?.let { handler.removeCallbacks(it) }
+    /**
+     * Strict mode, a quarter of an hour in a row: the app is left (the caller goes home), and this small
+     * card drops in from the top: Bo, the minutes, and a quick way to plant instead. Gone by itself.
+     */
+    fun kick(avatar: Avatar, worn: Set<Accessory>, minutes: Int, onPlant: () -> Unit) {
+        hide()
         val sheet = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply { setColor(card); cornerRadius = dp(26f) }
             elevation = dp(12f)
-            setPadding(dp(18f).toInt(), dp(16f).toInt(), dp(18f).toInt(), dp(16f).toInt())
-            layoutParams = FrameLayout.LayoutParams(dp(280f).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT)
+            setPadding(dp(16f).toInt(), dp(14f).toInt(), dp(16f).toInt(), dp(14f).toInt())
+            layoutParams = FrameLayout.LayoutParams(dp(320f).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT)
         }
-        // Who's talking: Bo's face and name, then what he says, like his bubbles in the app.
         sheet.addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val size = dp(40f).toInt()
-            addView(ImageView(context).apply {
-                setImageBitmap(android.graphics.Bitmap.createBitmap(size * 2, size * 2, android.graphics.Bitmap.Config.ARGB_8888).also {
-                    CharacterPainter.draw(android.graphics.Canvas(it), avatar, if (minutes >= 20) Mood.SLEEPY else Mood.HAPPY, size * 2f, CharacterPainter.Pose(shadow = false), emptySet())
-                })
+            addView(face(avatar, worn, Mood.SCROLLING, 46f, 0f).apply {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(tonal) }
                 setPadding(dp(3f).toInt(), dp(3f).toInt(), dp(3f).toInt(), dp(3f).toInt())
-                layoutParams = LinearLayout.LayoutParams(size, size)
             })
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(10f).toInt(), 0, 0, 0)
-                addView(TextView(context).apply { text = avatar.displayName; setTextColor(ink); textSize = 16f; typeface = heading ?: android.graphics.Typeface.DEFAULT_BOLD })
-                addView(TextView(context).apply { text = tr("$minutes min in $label", "$minutes perc · $label"); setTextColor(muted); textSize = 13f; typeface = body; maxLines = 1 })
+                setPadding(dp(12f).toInt(), 0, 0, 0)
+                addView(TextView(context).apply { text = tr("$minutes minutes in a row", "$minutes perc egyhuzamban"); setTextColor(ink); textSize = 17f; typeface = heading ?: android.graphics.Typeface.DEFAULT_BOLD })
+                addView(TextView(context).apply { text = tr("Strict mode: a break now. Plant something meanwhile?", "Szigorú mód: most szünet. Ültetsz addig valamit?"); setTextColor(muted); textSize = 14f; typeface = body })
             })
-        })
-        sheet.addView(TextView(context).apply {
-            text = when {
-                minutes >= 30 -> tr("I could use a walk. You?", "Rám férne egy séta. Rád is?")
-                minutes >= 20 -> tr("I'm getting sleepy here. A break?", "Kezdek elálmosodni. Szünet?")
-                else -> tr("Psst. Still the plan?", "Pszt. Még mindig ez a terv?")
-            }
-            setTextColor(ink); textSize = 17f; typeface = heading ?: android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(0, dp(12f).toInt(), 0, 0)
         })
         fun button(text: String, filled: Boolean, onTap: () -> Unit) = TextView(context).apply {
             this.text = text
@@ -168,24 +149,28 @@ class Peek(private val context: Context) {
             background = GradientDrawable().apply { setColor(if (filled) moss else tonal); cornerRadius = dp(16f) }
             minHeight = dp(48f).toInt()
             setPadding(dp(8f).toInt(), dp(12f).toInt(), dp(8f).toInt(), dp(12f).toInt())
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f).toInt() }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, if (filled) 1.4f else 1f).apply { if (!filled) marginStart = dp(8f).toInt() }
             setOnClickListener { hide(); onTap() }
         }
-        sheet.addView(android.widget.Space(context).apply { layoutParams = LinearLayout.LayoutParams(1, dp(6f).toInt()) })
-        sheet.addView(button(tr("Come with ${avatar.displayName}", "Gyere, ${avatar.displayName} vár"), true, onCome))
-        sheet.addView(button(tr("A bit more", "Még egy kicsit"), false, onMore))
-        val card = sheet
-        frame.removeAllViews()
-        frame.setPadding(0, dp(8f).toInt(), dp(12f).toInt(), dp(8f).toInt())
-        frame.addView(card)
-        card.alpha = 0f
-        card.scaleX = 0.85f; card.scaleY = 0.85f
-        card.pivotX = dp(280f); card.pivotY = 0f
-        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(OvershootInterpolator(1.1f)).start()
-        hideLater = Runnable { hide() }.also { handler.postDelayed(it, OPEN_MS) }
+        sheet.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(12f).toInt(), 0, 0)
+            addView(button(tr("Plant", "Ültetek"), true, onPlant))
+            addView(button(tr("OK", "Rendben"), false) {})
+        })
+        val frame = FrameLayout(context).apply {
+            setPadding(dp(12f).toInt(), dp(12f).toInt(), dp(12f).toInt(), dp(12f).toInt())
+            clipToPadding = false; clipChildren = false
+            addView(sheet)
+        }
+        runCatching { wm.addView(frame, params(Gravity.TOP or Gravity.CENTER_HORIZONTAL, dp(36f).toInt())) }.onFailure { return }
+        root = frame
+        sheet.translationY = -dp(160f); sheet.alpha = 0f
+        sheet.animate().translationY(0f).alpha(1f).setDuration(360).setInterpolator(OvershootInterpolator(1.05f)).start()
+        hideLater = Runnable { hide() }.also { handler.postDelayed(it, KICK_MS) }
     }
 
-    /** Out to the edge again, then gone. */
+    /** Away again (to the edge, or up), then gone. */
     fun hide() {
         val frame = root ?: return
         root = null
@@ -193,18 +178,18 @@ class Peek(private val context: Context) {
         val child = frame.getChildAt(0)
         val remove = { runCatching { wm.removeView(frame) }; Unit }
         if (child == null || !frame.isAttachedToWindow) { remove(); return }
-        child.animate().translationX(dp(300f)).alpha(0.4f).setDuration(260).setInterpolator(AccelerateInterpolator()).withEndAction(remove).start()
+        val up = (frame.layoutParams as? WindowManager.LayoutParams)?.gravity?.and(Gravity.CENTER_HORIZONTAL) == Gravity.CENTER_HORIZONTAL
+        (if (up) child.animate().translationY(-dp(160f)) else child.animate().translationX(dp(300f))).alpha(0f).setDuration(240).setInterpolator(AccelerateInterpolator()).withEndAction(remove).start()
     }
 
     companion object {
-        private const val SHOW_MS = 7_000L
+        private const val SHOW_MS = 5_000L
+        /** How long the strict mode's card stays. */
+        private const val KICK_MS = 9_000L
         /** The face's size: small, a glance in, not a card. */
         private const val FACE_DP = 48f
-        private const val OPEN_MS = 15_000L
 
-        /** How long in a row in picked apps before a peek: Easy 20, Balanced 15, Strict 10 minutes. */
-        fun everyMs(level: app.tend.core.StrictLevel) = when (level) {
-            app.tend.core.StrictLevel.EASY -> 20; app.tend.core.StrictLevel.BALANCED -> 15; app.tend.core.StrictLevel.STRICT -> 10
-        } * 60_000L
+        /** How long in a row in picked apps between peeks: 10 minutes, the same in every mode. */
+        const val EVERY_MS = 10 * 60_000L
     }
 }

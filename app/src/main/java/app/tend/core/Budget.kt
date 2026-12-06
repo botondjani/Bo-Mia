@@ -36,6 +36,14 @@ data class DayState(
 
 object Budget {
 
+    /**
+     * Minutes a grown plant of [minutes] opens: as many in the usual mode; in strict mode far fewer, by
+     * its bloom (under 25 minutes nothing, then 5, 10, 15, and 25 for two hours).
+     */
+    fun unlockFor(minutes: Int, strict: Boolean): Int = if (!strict) minutes else when (Bloom.of(minutes)) {
+        Bloom.SMALL -> 0; Bloom.BUDDING -> 5; Bloom.BUNCH -> 10; Bloom.BUSH -> 15; Bloom.SPLENDID -> 25
+    }
+
     /** The most the morning can open: half the day's minutes, in 5-minute steps. */
     fun morningMax(cfg: BudgetConfig): Int = cfg.freeMinutes / 10 * 5
 

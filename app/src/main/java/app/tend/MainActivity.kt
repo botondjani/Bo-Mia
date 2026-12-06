@@ -413,6 +413,8 @@ class MainActivity : ComponentActivity() {
         // The quick picker (from outside the app, or a friend planting): who with, if anyone.
         var quickPlant by remember { mutableStateOf(false) }
         var plantWith by remember { mutableStateOf<String?>(null) }
+        // A friend to call once your own plant starts (not before: no call for a plant that never began).
+        var callFriend by remember { mutableStateOf<String?>(null) }
         val startFocus: (app.tend.core.TaskDef) -> Unit = { task ->
             TaskSync.startTimer(this@MainActivity, task)
             // The moment notes make sense: "Bo will tell you when it's done". Asked once; asked again at
@@ -565,7 +567,8 @@ class MainActivity : ComponentActivity() {
                 { screen = Screen.SETTINGS }, { saveProfile(); refresh++ }, openInvite.also { if (it) openInvite = false },
                 coins = store.coins, onShop = { shopBack = Screen.FRIENDS; screen = Screen.SHOP },
                 // Planting with a friend: the quick picker, their name on it (unless one is already growing).
-                onPlantWith = { name -> if (store.focusStartedAt == 0L) { plantWith = name; quickPlant = true } },
+                onPlantWith = { name -> if (store.focusStartedAt == 0L) { plantWith = name; callFriend = null; quickPlant = true } },
+                onCallFriend = { id, name -> if (store.focusStartedAt == 0L) { plantWith = name; callFriend = id; quickPlant = true } },
             )
 
             p == "PERMISSIONS" -> PermissionsScreen(store.avatar, permissionActions()) {
@@ -712,8 +715,20 @@ class MainActivity : ComponentActivity() {
         }
         if (quickPlant) app.tend.ui.QuickPlantSheet(
             seeds = app.tend.core.Species.entries.filter { it in store.seeds }, chosen = store.focusSpecies, minutes = store.focusTimerMinutes, with = plantWith,
-            onStart = { sp, m -> store.focusSpecies = sp; quickPlant = false; startFocus(app.tend.core.Tasks.timer(m)) },
-            onDismiss = { quickPlant = false },
+            onStart = { sp, m ->
+                store.focusSpecies = sp; quickPlant = false; startFocus(app.tend.core.Tasks.timer(m))
+                // Now that yours is growing: the friend gets the call.
+                callFriend?.let { id ->
+                    val name = plantWith
+                    callFriend = null
+                    lifecycleScope.launch {
+                        val ok = app.tend.data.Friends.send(this@MainActivity, id, app.tend.data.Friends.Kind.FIRE)
+                        if (ok) app.tend.data.Stats.log(this@MainActivity, "fire_call")
+                        android.widget.Toast.makeText(this@MainActivity, if (ok) tr("$name got your call.", "$name megkapta a hívást.") else tr("Couldn't call $name right now (once an hour to each friend).", "Most nem sikerült hívni: $name (egy barátot óránként egyszer lehet)."), android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onDismiss = { quickPlant = false; callFriend = null },
         )
         // Said on home (where the garden is), not over settings or another page: it waits until then.
         news?.takeIf { page == "HOME" }?.let { (p, more, with) ->

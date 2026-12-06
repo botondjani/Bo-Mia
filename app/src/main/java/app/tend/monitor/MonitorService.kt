@@ -66,8 +66,6 @@ class MonitorService : Service() {
     private var streakStart = 0L
     private var lastLeft = 0L
     private var nextPeekAt = Long.MAX_VALUE
-    /** Peeks in a row that went by untouched. */
-    private var peeksIgnored = 0
     private val peek by lazy { Peek(this) }
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main) // store writes stay on the main thread, like the poll
     private var interceptedPkg: String? = null
@@ -253,6 +251,11 @@ class MonitorService : Service() {
                 app.tend.reminder.Notes.checkLowMinutes(this)
             }
             maybePeek(fg, now)
+            // Strict mode: a quarter of an hour in a row, and it's over for now (home, and a card to plant instead).
+            if (store.isStrict && streakStart > 0 && now - streakStart >= STRICT_STRETCH_MS) {
+                kick(fg, now)
+                return
+            }
             // The day's minutes are used up.
             if (seconds > 0 && store.isLocked()) {
                 endSession(now)
@@ -309,13 +312,9 @@ class MonitorService : Service() {
             if (sessionPkg != null) endSession(now) // another paused app: the pause takes over
             val closed = (store.isLocked() && !store.borrowing(new)) || scheduledLock(new) != null
             val pass = if (closed) null else store.consumePass(new)
-            // Back in the same app within a few seconds (slipped out by mistake, a quick look elsewhere),
-            // or within a few minutes with its chosen time not up yet (not in strict mode): no second
-            // pause, the same minutes carry on. Never when it's closed.
-            // (The few minutes only after a time chosen on the pause screen: an app that was let in without
-            // a pause, then had its pause turned on, gets it on the very next open.)
-            val back = !closed && pass == null && new == leftPkg && now < leftEnds &&
-                (now - lastLeft < QUICK_BACK_MS || (!store.isStrict && leftEnds != Long.MAX_VALUE && now - lastLeft < REENTRY_MS))
+            // Back in the same app within 10 seconds (slipped out by mistake, a quick look elsewhere), in
+            // either mode: no second pause, the same minutes carry on. Never when it's closed.
+            val back = !closed && pass == null && new == leftPkg && now < leftEnds && now - lastLeft < QUICK_BACK_MS
             // No pause asked for this app (only the minutes count): straight in, time running, until they're gone.
             val free = !closed && pass == null && !back && !store.pausesOnOpen(new)
             if (free) {
@@ -343,6 +342,20 @@ class MonitorService : Service() {
 
     private fun scheduledLock(pkg: String) = store.activeLock(pkg)
 
+    /** Strict mode's end of a stretch: back home, the stretch starts over, and Bo offers planting instead. */
+    private fun kick(pkg: String, now: Long) {
+        val minutes = ((now - streakStart) / 60_000L).toInt()
+        endSession(now)
+        leftPkg = null // no way straight back in: the next open gets the pause
+        streakStart = 0L
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        app.tend.data.Stats.log(this, "strict_stretch_end", mapOf("minutes" to minutes))
+        if (android.provider.Settings.canDrawOverlays(this)) peek.kick(store.avatar, store.wornAccessories, minutes) {
+            app.tend.data.Stats.log(this, "strict_stretch_plant")
+            startActivity(app.tend.reminder.RecapReminder.plantIntent(this))
+        }
+    }
+
     /**
      * Every ten minutes in a row in paused apps, the companion peeks in from the edge: not right
      * after a pause screen, and not when one is about to come anyway.
@@ -354,25 +367,20 @@ class MonitorService : Service() {
         if (!android.provider.Settings.canDrawOverlays(this)) return
         if (now - sessionStart < 90_000L || sessionEnds - now < 60_000L) return
         val minutes = ((now - streakStart) / 60_000L).toInt()
-        val label = runCatching { packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString() }.getOrDefault(tr("this app", "ez az app"))
         app.tend.data.Stats.log(this, "peek", mapOf("minutes" to minutes))
-        // Every half hour of it, today's minutes in the apps so far (all of today, not just this stretch).
-        val total = if (minutes >= 28 && (minutes + 2) / 30 != (minutes - 8) / 30) app.tend.core.Budget.usedMinutes(store.today()) else null
         peek.show(
-            store.avatar, store.wornAccessories, minutes, label, total,
-            onCome = {
-                peeksIgnored = 0
+            store.avatar, store.wornAccessories, minutes,
+            onTap = {
                 app.tend.data.Stats.log(this, "peek_come", mapOf("minutes" to minutes))
                 startActivity(Intent(this, app.tend.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             },
-            onMore = { peeksIgnored = 0; app.tend.data.Stats.log(this, "peek_more", mapOf("minutes" to minutes)) },
             // Twice in a row let go by: the next one comes after twice the time.
-            onIgnored = { if (++peeksIgnored == 2) nextPeekAt += Peek.everyMs(store.effectiveStrict) },
+            onIgnored = {},
         )
     }
 
-    /** Time between peeks: the strictness's, doubled after two let go by in a row. */
-    private fun peekEvery() = Peek.everyMs(store.effectiveStrict) * (if (peeksIgnored >= 2) 2 else 1)
+    /** Time between peeks: 10 minutes, always. */
+    private fun peekEvery() = Peek.EVERY_MS
 
     private fun intercept(pkg: String, now: Long, timeUp: Boolean = false) {
         if (!android.provider.Settings.canDrawOverlays(this)) return nudge(pkg)
@@ -494,9 +502,10 @@ class MonitorService : Service() {
         private const val INBOX_EVERY_MS = 5 * 60_000L
         private const val STREAK_GAP_MS = 3 * 60_000L
         /** Back in the same app within this long (and within its chosen time): no second pause. */
-        private const val REENTRY_MS = 5 * 60_000L
+        /** Strict mode: this long in a row in picked apps, and it's back home. */
+        private const val STRICT_STRETCH_MS = 15 * 60_000L
         /** Back in the same app within this long: no pause, whatever was chosen (strict too), unless it's closed. */
-        const val QUICK_BACK_MS = 5_000L
+        const val QUICK_BACK_MS = 10_000L
         /** The most one poll can count: polls are 0.3 s apart, so anything longer was the phone asleep. */
         private const val MAX_TICK_SECONDS = 3L
         /** How far back each poll looks for events Android hands over late. */

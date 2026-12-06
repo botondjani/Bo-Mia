@@ -63,4 +63,9 @@ class BudgetTest {
         assertEquals(60, Budget.unlocked(c.copy(morningMinutes = 100), 0))
         assertEquals(20, BudgetConfig(freeMinutes = 45).morningMinutes)
     }
+
+    @Test fun `strict mode opens fewer minutes, by bloom`() {
+        assertEquals(listOf(0, 5, 10, 15, 25), listOf(20, 25, 45, 75, 120).map { Budget.unlockFor(it, strict = true) })
+        assertEquals(45, Budget.unlockFor(45, strict = false))
+    }
 }

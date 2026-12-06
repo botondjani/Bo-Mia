@@ -306,13 +306,15 @@ class TendStore(private val context: Context) {
     /** Today's budget: what's open so far (the morning's minutes and what the phone down opened since). */
     val config: BudgetConfig get() = baseConfig.let { it.copy(freeMinutes = Budget.unlocked(it, earnedToday)) }
 
-    /** Minutes with the phone down today (grown plants): each opens one more minute in the picked apps. */
+    /** Minutes opened today with the phone down (grown plants): minute for minute, or by bloom in strict mode. */
     val earnedToday: Int get() {
         val today = LocalDate.now()
-        if (prefs.getString("earned_day", "") == today.toString()) return prefs.getInt("earned_min", 0)
-        // Once a day (and after each plant), from the garden itself; then kept, as this is read often.
-        val n = garden().filter { it.grown && !it.species.together && it.date() == today }.sumOf { it.minutes }
-        prefs.edit().putString("earned_day", today.toString()).putInt("earned_min", n).apply()
+        val strict = isStrict
+        val key = "$today|$strict"
+        if (prefs.getString("earned_day", "") == key) return prefs.getInt("earned_min", 0)
+        // Once a day (and after each plant, or strict mode switched), from the garden itself; then kept, as this is read often.
+        val n = garden().filter { it.grown && !it.species.together && it.date() == today }.sumOf { Budget.unlockFor(it.minutes, strict) }
+        prefs.edit().putString("earned_day", key).putInt("earned_min", n).apply()
         return n
     }
 

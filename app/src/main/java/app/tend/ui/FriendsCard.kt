@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
  * Without an account it says what an account gives and links to Settings.
  */
 @Composable
-fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvite: Boolean = false, onPlantWith: (String) -> Unit = {}) {
+fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvite: Boolean = false, onPlantWith: (String) -> Unit = {}, onCallFriend: (id: String, name: String) -> Unit = { _, n -> onPlantWith(n) }) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val signedIn = Account.user(context) != null
@@ -148,13 +148,8 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                     f, onVisit = { visiting = f },
                     called = f.id in called,
                     // Planting together: they get a call, and you choose what to plant right away.
-                    onCall = {
-                        called = called + f.id
-                        scope.launch {
-                            if (Friends.send(context, f.id, Friends.Kind.FIRE)) { note = tr("${f.name} got your call.", "${f.name} megkapta a hívást."); app.tend.data.Stats.log(context, "fire_call"); onPlantWith(f.name) }
-                            else { called = called - f.id; note = tr("Couldn't call ${f.name} right now (once an hour to each friend).", "Most nem sikerült hívni: ${f.name} (egy barátot óránként egyszer lehet).") }
-                        }
-                    },
+                    // Planting together: you choose what to plant; they're called only once your own plant has started.
+                    onCall = { onCallFriend(f.id, f.name) },
                     // Already planting: no call needed, just join.
                     onJoin = { onPlantWith(f.name) },
                     onBlock = { blocking = f },
@@ -262,6 +257,7 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, called: Boolean = 
 fun FriendsScreen(
     onOpenSettings: () -> Unit, onChanged: () -> Unit, openInvite: Boolean, coins: Int, onShop: () -> Unit,
     onPlantWith: (String) -> Unit = {},
+    onCallFriend: (id: String, name: String) -> Unit = { _, n -> onPlantWith(n) },
 ) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
     // Like home: it fits the screen, and only gives a little when pulled.
     val screenH = maxHeight
@@ -271,7 +267,7 @@ fun FriendsScreen(
         verticalArrangement = Arrangement.spacedBy(Space.m),
     ) {
         PageHeader(tr("Friends", "Barátok"), coins, onShop, onOpenSettings)
-        FriendsCard(onOpenSettings, onChanged, openInvite, onPlantWith)
+        FriendsCard(onOpenSettings, onChanged, openInvite, onPlantWith, onCallFriend)
     }
 }
 

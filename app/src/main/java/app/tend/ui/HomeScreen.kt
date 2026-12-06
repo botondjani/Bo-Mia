@@ -214,7 +214,7 @@ fun HomeScreen(
             // Phone down for as long as you like (15 to 120 minutes), and every app waits.
             if (focusSecondsLeft == null) {
                 var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(app.tend.core.Tasks.clampTimer(timerMinutes)) }
-                PlantCard(seeds, seed, onSeed, onOpenShop, minutes, { minutes = it; onTimerMinutes(it) }, unlocks = minOf(minutes, unlockable)) { onStartFocus(app.tend.core.Tasks.timer(minutes)) }
+                PlantCard(seeds, seed, onSeed, onOpenShop, minutes, { minutes = it; onTimerMinutes(it) }, unlocks = minOf(app.tend.core.Budget.unlockFor(minutes, strict), unlockable)) { onStartFocus(app.tend.core.Tasks.timer(minutes)) }
             }
         }
         when (main) {
