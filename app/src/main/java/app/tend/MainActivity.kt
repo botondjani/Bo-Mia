@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
     private enum class Launched { NONE, TRIP, APP_INFO, OVERLAY, USAGE }
 
-    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, GARDEN, SHOP, FRIENDS, COLLECTION }
+    private enum class Screen { HOME, SETTINGS, PERMISSIONS, RECAP, SLEEP, INSIGHTS, GARDEN, SHOP, FRIENDS, COLLECTION, DAY }
 
     /** Set when the evening notification was tapped. */
     private var openRecap by mutableStateOf(false)
@@ -350,6 +350,9 @@ class MainActivity : ComponentActivity() {
         // Settings go back where they were opened from.
         var settingsBack by rememberSaveable { mutableStateOf(Screen.HOME) }
         var lastScreen by rememberSaveable { mutableStateOf(Screen.HOME) }
+        // A day on its own page: which, and where back goes (home or the stats).
+        var dayShown by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+        var dayBack by rememberSaveable { mutableStateOf(Screen.HOME) }
         // The shop goes back where it was opened from: the garden or home.
         var shopBack by rememberSaveable { mutableStateOf(Screen.GARDEN) }
         LaunchedEffect(screen) {
@@ -391,7 +394,7 @@ class MainActivity : ComponentActivity() {
         }
         // System back always leads home from inner pages.
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
-            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; Screen.COLLECTION -> Screen.GARDEN; else -> Screen.HOME }
+            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; Screen.COLLECTION -> Screen.GARDEN; Screen.DAY -> dayBack; else -> Screen.HOME }
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
@@ -587,8 +590,11 @@ class MainActivity : ComponentActivity() {
                 store.avatar, remember(refresh) { store.garden() }, store.coins, screenDays, remember(refresh) { appDays() },
                 goal = store.screenGoal.takeIf { it > 0 },
                 onCollection = { screen = Screen.COLLECTION },
+                onOpenDay = { d -> dayShown = d.toEpochDay(); dayBack = Screen.GARDEN; screen = Screen.DAY },
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
             ) { screen = Screen.SETTINGS }
+
+            p == "DAY" -> app.tend.ui.DayPage(LocalDate.ofEpochDay(dayShown), remember(refresh) { store.garden() }, store.avatar) { screen = dayBack }
 
             p == "COLLECTION" -> app.tend.ui.CollectionScreen(
                 remember(refresh) { store.garden() }, store.seeds,
@@ -663,6 +669,7 @@ class MainActivity : ComponentActivity() {
                 onAnswerCall = answerCall,
                 onDismissCall = { app.tend.data.Friends.doneFireCall(this@MainActivity); refresh++ },
                 unlockable = store.unlockable,
+                onOpenToday = { dayShown = LocalDate.now().toEpochDay(); dayBack = Screen.HOME; screen = Screen.DAY },
                 gentleDaysLeft = store.dayOfUse.takeIf { store.gentleDays && !store.gentleSeen }?.let { TendStore.GENTLE_DAYS + 1 - it },
                 onGentleSeen = { store.gentleSeen = true; refresh++ },
                 // Right after setup; after a "Not now", the important ones once more a week later.
@@ -696,22 +703,34 @@ class MainActivity : ComponentActivity() {
             )
         }
         }
+        // Shared between pages: today's garden on home and on its day's page is one and the same.
+        @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+        androidx.compose.animation.SharedTransitionLayout {
         androidx.compose.animation.AnimatedContent(
             page, label = "page",
             transitionSpec = {
-                // Overlapping, never a blank moment between the two pages.
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(360)) togetherWith
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300))
+                // Overlapping, never a blank moment between the two pages. To and from a day: quicker, as
+                // its garden carries over and the rest swims in on its own.
+                val day = targetState == "DAY" || initialState == "DAY"
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (day) 220 else 360)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (day) 200 else 300))
             },
         ) { p ->
+            androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalShared provides app.tend.ui.SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)) {
             // The four places stay at hand at the bottom; elsewhere (setup, phone down, settings) the page has the screen.
-            val tab = when (p) { "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS", "COLLECTION" -> app.tend.ui.Tab.WEEK; "SHOP" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS; else -> null }
+            val tab = when (p) {
+                "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS", "COLLECTION" -> app.tend.ui.Tab.WEEK; "SHOP" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS
+                "DAY" -> if (dayBack == Screen.HOME) app.tend.ui.Tab.HOME else app.tend.ui.Tab.WEEK
+                else -> null
+            }
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { pageContent(p) }
                 if (tab != null) app.tend.ui.TabBar(tab) { t ->
                     screen = when (t) { app.tend.ui.Tab.HOME -> Screen.HOME; app.tend.ui.Tab.WEEK -> Screen.GARDEN; app.tend.ui.Tab.SHOP -> { shopBack = Screen.HOME; Screen.SHOP }; app.tend.ui.Tab.FRIENDS -> Screen.FRIENDS }
                 }
             }
+            }
+        }
         }
         if (quickPlant) app.tend.ui.QuickPlantSheet(
             seeds = app.tend.core.Species.entries.filter { it in store.seeds }, chosen = store.focusSpecies, minutes = store.focusTimerMinutes, with = plantWith,

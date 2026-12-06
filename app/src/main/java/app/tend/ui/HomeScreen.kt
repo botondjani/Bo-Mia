@@ -130,6 +130,8 @@ fun HomeScreen(
     fireCall: String? = null,
     onAnswerCall: () -> Unit = {},
     onDismissCall: () -> Unit = {},
+    /** Opens today on its own page (from today's garden). */
+    onOpenToday: () -> Unit = {},
     /** Minutes still to open today with the phone down (each minute down opens one). */
     unlockable: Int = 0,
     /** The first week: days left of the gentle start (null after). */
@@ -300,7 +302,7 @@ fun HomeScreen(
         // The week at a glance: which days something grew.
         WeekStrip(garden, onOpenGarden)
 
-        TodayGardenCard(garden, screenDays, avatar = avatar, onOpen = onOpenGarden)
+        TodayGardenCard(garden, screenDays, avatar = avatar, onOpenToday = onOpenToday, onOpen = onOpenGarden)
     }
     }
 }

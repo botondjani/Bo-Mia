@@ -108,6 +108,8 @@ fun OverviewScreen(
     goal: Int? = null,
     /** Opens the collection: every kind, found or still to find. */
     onCollection: () -> Unit = {},
+    /** Opens a day on its own page. */
+    onOpenDay: (LocalDate) -> Unit = {},
     onShop: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -119,8 +121,6 @@ fun OverviewScreen(
     val cur = remember(period, anchor, plants, screen, apps) { PeriodStats.of(range, plants, screen, apps, today) }
     val prev = remember(period, anchor, plants, screen, apps) { PeriodStats.of(period.range(period.shift(day, -1)), plants, screen, apps, today) }
     val shown = remember(range, plants) { app.tend.core.Garden.between(plants, range.start, range.endInclusive) }
-    // A day opened from its bar: its breakdown.
-    var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
     // Paging: which way the island (and the chart) slide.
     var direction by remember { mutableStateOf(1) }
     // Like home: the page fits the screen (the chart takes what's left) and only gives a little when pulled.
@@ -310,14 +310,13 @@ fun OverviewScreen(
                         onTap = { i ->
                             val b = buckets.getOrNull(i) ?: return@Bars
                             if (b.start > today) return@Bars
-                            if (p == Period.YEAR) { period = Period.MONTH; anchor = b.start.toEpochDay() } else openDay = b.start.toEpochDay()
+                            if (p == Period.YEAR) { period = Period.MONTH; anchor = b.start.toEpochDay() } else onOpenDay(b.start)
                         },
                     )
                 }
             }
         }
     }
-    openDay?.let { d -> DaySheet(LocalDate.ofEpochDay(d), plants) { openDay = null } }
     }
 }
 
@@ -388,11 +387,10 @@ private fun Bars(values: List<Int?>, labels: List<String>, today: Int, color: Co
  * day (the phone down, plants, the phone), and the way into the stats.
  */
 @Composable
-fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: Modifier = Modifier, avatar: app.tend.core.Avatar? = null, onOpen: () -> Unit) {
-    var openToday by rememberSaveable { mutableStateOf(false) }
+fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: Modifier = Modifier, avatar: app.tend.core.Avatar? = null, onOpenToday: () -> Unit = {}, onOpen: () -> Unit) {
     Column(
     // A tap opens today in detail; "Stats" at the bottom opens the stats page.
-    modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Today, in detail", "A mai nap részletesen")) { openToday = true }.padding(16.dp),
+    modifier.fillMaxWidth().surface(radius = 24.dp).tappable(label = tr("Today, in detail", "A mai nap részletesen"), onClick = onOpenToday).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     val today = LocalDate.now()
@@ -405,7 +403,7 @@ fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         val w = minOf(maxWidth, maxHeight / ISLAND_HEIGHT, 340.dp)
         Box(Modifier.width(w)) {
-            GardenBed(todays, Modifier.width(w))
+            GardenBed(todays, Modifier.width(w).sharedGarden(today.toString()))
             // Bo lives here: by the sign while it's empty, else among the plants.
             if (avatar != null) {
                 var tap by remember { mutableStateOf(0) }
@@ -423,7 +421,6 @@ fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: 
         tr("Stats →", "Statisztika →"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable(label = tr("Open the stats", "A statisztika megnyitása"), onClick = onOpen).heightIn(min = 40.dp).wrapContentHeight(),
     )
-    if (openToday) DaySheet(today, plants) { openToday = false }
 }
 }
 
