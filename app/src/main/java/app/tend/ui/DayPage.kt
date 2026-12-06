@@ -75,8 +75,8 @@ fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modi
     // An app tapped in the list: its stretches stand out on the strip.
     var marked by androidx.compose.runtime.saveable.rememberSaveable(date) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val list = uses
-    // Every app used 5 minutes or more, most first; each its colour (the same on the strip).
-    val used = remember(list) { list.orEmpty().groupBy { it.pkg }.mapValues { (_, u) -> u.sumOf { it.millis } }.entries.filter { it.value >= 5 * 60_000L }.sortedByDescending { it.value } }
+    // The six apps used most, most first; each its colour (the same on the strip).
+    val used = remember(list) { list.orEmpty().groupBy { it.pkg }.mapValues { (_, u) -> u.sumOf { it.millis } }.entries.filter { it.value >= 60_000L }.sortedByDescending { it.value }.take(6) }
     val palette = listOf(Color(0xFFE76649), Color(0xFF8EC4E8), Color(0xFFF6B84B), Color(0xFFB9A3E0), Color(0xFFE995B5), Color(0xFF7FC9B5), Color(0xFFD9A066))
     val colorOf = used.mapIndexed { i, e -> e.key to palette[i % palette.size] }.toMap()
     val onPhone = list?.sumOf { it.millis }?.let { (it / 60_000).toInt() }
@@ -96,26 +96,30 @@ fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modi
         // Every app used 5 minutes or more, as small tiles that all fit: a tap marks it on the strip above.
         if (used.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label(tr("USED MOST", "LEGTÖBBET HASZNÁLT"))
-            // Small chips: the app's icon (its colour dot) and the time; the name is said to TalkBack.
-            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                used.forEach { (pkg, ms) ->
-                    val on = marked == pkg
-                    val c = colorOf.getValue(pkg)
-                    Row(
-                        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50))
-                            .background(if (on) c.copy(alpha = 0.2f) else Brand.Card)
-                            .border(1.5.dp, if (on) c else Color.Transparent, RoundedCornerShape(50))
-                            .tappable(label = tr("${apps.label(pkg)}, ${InsightsOf.hours((ms / 60_000).toInt())}: mark it on the day", "${apps.label(pkg)}, ${InsightsOf.hours((ms / 60_000).toInt())}: kiemelés a napon")) { marked = if (on) null else pkg }
-                            .clearAndSetSemantics { contentDescription = "${apps.label(pkg)}, ${InsightsOf.hours((ms / 60_000).toInt())}"; selected = on }
-                            .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(contentAlignment = Alignment.BottomEnd) {
-                            AppIcon(apps.icon(pkg), 28.dp)
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(Brand.Card).padding(2.dp).clip(CircleShape).background(c))
+            // Full rows of equal chips (3 and 3; fewer apps, fewer per row): the app's icon and its time,
+            // on a soft wash of its colour (the same as on the strip); the name is said to TalkBack.
+            val perRow = when (used.size) { 1, 2, 3 -> used.size; 4 -> 2; else -> 3 }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                used.chunked(perRow).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { (pkg, ms) ->
+                            val on = marked == pkg
+                            val c = colorOf.getValue(pkg)
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp))
+                                    .background(Brand.Card).background(c.copy(alpha = if (on) 0.26f else 0.1f))
+                                    .border(1.5.dp, if (on) c else Color.Transparent, RoundedCornerShape(16.dp))
+                                    .tappable(label = tr("${apps.label(pkg)}, ${InsightsOf.hours((ms / 60_000).toInt())}: mark it on the day", "${apps.label(pkg)}, ${InsightsOf.hours((ms / 60_000).toInt())}: kiemelés a napon")) { marked = if (on) null else pkg }
+                                    .clearAndSetSemantics { contentDescription = "${apps.label(pkg)}, ${InsightsOf.hours((ms / 60_000).toInt())}"; selected = on }
+                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AppIcon(apps.icon(pkg), 28.dp)
+                                Spacer(Modifier.width(7.dp))
+                                Text(InsightsOf.hours((ms / 60_000).toInt()), style = MaterialTheme.typography.labelLarge, color = Brand.Ink, maxLines = 1)
+                            }
                         }
-                        Spacer(Modifier.width(7.dp))
-                        Text(InsightsOf.hours((ms / 60_000).toInt()), style = MaterialTheme.typography.labelLarge, color = Brand.Ink, maxLines = 1)
                     }
                 }
             }

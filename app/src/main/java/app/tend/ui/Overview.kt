@@ -260,7 +260,7 @@ fun OverviewScreen(
         // Below the island: a day's details, or the collection and the chart; switching zooms like the island.
         androidx.compose.animation.AnimatedContent(
             targetState = dayMode,
-            transitionSpec = { zoom(if (initialState) null else period, if (targetState) null else period, day, ::chartOrigin) },
+            transitionSpec = { zoom(if (initialState) null else period, if (targetState) null else period, day, ::chartOrigin, island = false) },
             modifier = Modifier.fillMaxWidth().swim(fromLeft = false, delayMs = 60),
             label = "below",
         ) { isDay ->
@@ -309,7 +309,7 @@ fun OverviewScreen(
                 targetState = Triple(period, anchor, screenBars),
                 transitionSpec = {
                     // Another view: the chart zooms into the bar that becomes it (or back out), with the island.
-                    if (initialState.first != targetState.first) zoom(initialState.first, targetState.first, LocalDate.ofEpochDay(if (level(targetState.first) < level(initialState.first)) targetState.second else initialState.second), ::chartOrigin)
+                    if (initialState.first != targetState.first) zoom(initialState.first, targetState.first, LocalDate.ofEpochDay(if (level(targetState.first) < level(initialState.first)) targetState.second else initialState.second), ::chartOrigin, island = false)
                     else if (initialState.second == targetState.second) androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(160))
                     else (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
                         (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
@@ -383,19 +383,37 @@ private fun chartOrigin(coarse: Period?, anchor: LocalDate): androidx.compose.ui
 
 /**
  * From one view to another, like a camera: to a finer one it zooms into the part that becomes it (the
- * old view grows past and fades, the new one grows out of that spot); to a coarser one, back out.
+ * old view grows past and fades, the new one grows out of that spot); to a coarser one, back out. How
+ * far it zooms is the part's real size ([island]: a month's tile is a quarter, a week's a third).
+ * Between a day and its week (one island in the same place) only the plants change: a soft crossfade.
  */
 private fun zoom(
     from: Period?, to: Period?, anchor: LocalDate,
     origin: (Period?, LocalDate) -> androidx.compose.ui.graphics.TransformOrigin,
+    island: Boolean = true,
 ): androidx.compose.animation.ContentTransform {
     val inward = level(to) < level(from)
-    val o = origin(if (inward) from else to, anchor)
-    val spec = tween<Float>(460, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-    return if (inward) (androidx.compose.animation.scaleIn(spec, initialScale = 0.3f, transformOrigin = o) + androidx.compose.animation.fadeIn(tween(320, 90))) togetherWith
-        (androidx.compose.animation.scaleOut(spec, targetScale = 2.4f, transformOrigin = o) + androidx.compose.animation.fadeOut(tween(260)))
-    else (androidx.compose.animation.scaleIn(spec, initialScale = 2.4f, transformOrigin = o) + androidx.compose.animation.fadeIn(tween(320))) togetherWith
-        (androidx.compose.animation.scaleOut(spec, targetScale = 0.3f, transformOrigin = o) + androidx.compose.animation.fadeOut(tween(260, 90)))
+    val coarse = if (inward) from else to
+    val o = origin(coarse, anchor)
+    val small = when {
+        coarse == Period.YEAR -> 0.26f
+        coarse == Period.MONTH -> 0.33f
+        else -> 0.94f
+    }
+    val big = 1f / small
+    val ease = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    val spec = tween<Float>(if (small > 0.9f) 380 else 520, easing = ease)
+    // Charts and the parts below: never two on top of each other; the old one goes, the new one comes
+    // in after it with a slight zoom from the bar it's about.
+    if (!island) return (androidx.compose.animation.fadeIn(tween(280, 130)) + androidx.compose.animation.scaleIn(tween(420, 90, ease), initialScale = if (inward) 0.94f else 1.06f, transformOrigin = o)) togetherWith
+        androidx.compose.animation.fadeOut(tween(130))
+    // Day and week: the same island, just other plants on it.
+    if (small > 0.9f) return (androidx.compose.animation.fadeIn(tween(340, 60)) + androidx.compose.animation.scaleIn(spec, initialScale = 0.97f)) togetherWith
+        androidx.compose.animation.fadeOut(tween(220))
+    return if (inward) (androidx.compose.animation.scaleIn(spec, initialScale = small, transformOrigin = o) + androidx.compose.animation.fadeIn(tween(300, 120))) togetherWith
+        (androidx.compose.animation.scaleOut(spec, targetScale = big, transformOrigin = o) + androidx.compose.animation.fadeOut(tween(300, 40)))
+    else (androidx.compose.animation.scaleIn(spec, initialScale = big, transformOrigin = o) + androidx.compose.animation.fadeIn(tween(300, 40))) togetherWith
+        (androidx.compose.animation.scaleOut(spec, targetScale = small, transformOrigin = o) + androidx.compose.animation.fadeOut(tween(300, 120)))
 }
 
 /** A day, as the stats say it: "Today", or "December 4, Thursday". */
