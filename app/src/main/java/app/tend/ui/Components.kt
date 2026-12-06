@@ -123,8 +123,8 @@ fun ChipButton(text: String, onClick: () -> Unit, filled: Boolean = true) = Text
 )
 
 @Composable
-fun IconButtonSoft(icon: ImageVector, description: String, onClick: () -> Unit) = Box(
-    Modifier.size(48.dp).surface(radius = 24.dp).tappable(onClick = onClick),
+fun IconButtonSoft(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
+    modifier.size(48.dp).surface(radius = 24.dp).tappable(onClick = onClick),
     contentAlignment = Alignment.Center,
 ) { Icon(icon, description, tint = Brand.Ink, modifier = Modifier.size(22.dp)) }
 
@@ -302,7 +302,8 @@ fun PageHeader(
         ),
     )
     Spacer(Modifier.width(8.dp))
-    IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings)
+    // Settings open out of the gear, and close back into it.
+    IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings, Modifier.sharedPage("settings"))
 }
 
 /** Today, as the headers say it: "Saturday, December 5" / "december 5., szombat". */

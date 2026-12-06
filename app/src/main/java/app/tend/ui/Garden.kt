@@ -535,11 +535,13 @@ fun ShopScreen(
     var note by remember { mutableStateOf<String?>(null) }
     // A seed opened: how it grows, bloom by bloom.
     var detail by remember { mutableStateOf<Species?>(null) }
+    // It opens out of its tile, and closes back into it.
+    val origins = rememberOrigins()
     fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)
     @Composable fun Items(list: List<Species>) = TileGrid(list, columns = 4) { item, m ->
-        ShopTile(item.title, item.whenSold.takeIf { tab == 1 && !item.forSale(today) }, item.price, coins, item in seeds, item.forSale(today), m, onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 44.dp) }
+        ShopTile(item.title, item.whenSold.takeIf { tab == 1 && !item.forSale(today) }, item.price, coins, item in seeds, item.forSale(today), m.origin(origins, item), onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 44.dp) }
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
     val screenH = maxHeight
@@ -567,7 +569,7 @@ fun ShopScreen(
         }
         // The collection: every kind in one place (here, by the seeds).
         Row(
-            Modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("Collection", "Gyűjtemény"), onClick = onCollection).padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().sharedPage("collection").surface(radius = 20.dp).tappable(label = tr("Collection", "Gyűjtemény"), onClick = onCollection).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(if (grownKinds.isEmpty()) 32.dp else (32 + 18 * (minOf(grownKinds.size, 3) - 1)).dp).height(32.dp)) {
@@ -619,18 +621,14 @@ fun ShopScreen(
             }
         }
     }
+    // A seed, as it grows: the bloom it reaches at each length, and buying it.
+    detail?.let { sp ->
+        ExpandFrom(origins, sp, onClosed = { detail = null }) { close ->
+            SpeciesDetail(sp, coins, owned = sp in seeds, forSale = sp.forSale(today), onBuy = { buy(sp.price, onBuySeed(sp)); close() })
+        }
     }
-    detail?.let { sp -> SpeciesSheet(sp, coins, owned = sp in seeds, forSale = sp.forSale(today), onBuy = { buy(sp.price, onBuySeed(sp)); detail = null }) { detail = null } }
+    }
 }
-
-/**
- * A seed, as it grows: the bloom it reaches at each length (15 minutes to 2 hours), each shown on its
- * island with the coins it pays, and buying it.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-fun SpeciesSheet(sp: Species, coins: Int, owned: Boolean, forSale: Boolean, onBuy: () -> Unit, onClose: () -> Unit) =
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, containerColor = Brand.Sage, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) { SpeciesDetail(sp, coins, owned, forSale, onBuy) }
 
 /** The sheet's content: the bloom picked, its picture, the blooms to pick from, the coins, buying. */
 @Composable
@@ -639,7 +637,7 @@ internal fun SpeciesDetail(sp: Species, coins: Int, owned: Boolean, forSale: Boo
         var minutes by rememberSaveable { mutableStateOf(45) }
         val stage = app.tend.core.Bloom.of(minutes)
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(sp.title, style = MaterialTheme.typography.headlineSmall)
@@ -714,6 +712,7 @@ fun PlantCard(
     val compact = !flat
     val bloom = app.tend.core.Bloom.of(minutes)
     var choosing by rememberSaveable { mutableStateOf(false) }
+    val origins = rememberOrigins()
     Row(verticalAlignment = Alignment.CenterVertically) {
         // What will grow, as it will look; a tap to choose another seed.
         Box(
@@ -744,7 +743,7 @@ fun PlantCard(
     // The seed, round, beside Start: the same height, Start takes the rest.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(if (compact) 52.dp else 56.dp).clip(CircleShape)
+            Modifier.size(if (compact) 52.dp else 56.dp).origin(origins, "seeds").clip(CircleShape)
                 .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,
@@ -767,8 +766,9 @@ fun PlantCard(
         }
         PrimaryButton(tr("Start", "Indítás"), onStart, modifier = Modifier.weight(1f))
     }
-    if (choosing) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { choosing = false }, containerColor = Brand.Sage) {
-        SeedSheet(seeds, chosen, bloom, { onPick(it); choosing = false }, onMore?.let { more -> { choosing = false; more() } })
+    // The seeds open out of the bag, and close back into it.
+    if (choosing) ExpandFrom(origins, "seeds", onClosed = { choosing = false }, overPage = true, fromColor = Color(0xFFE2C38E)) { close ->
+        SeedSheet(seeds, chosen, bloom, { onPick(it); close() }, onMore?.let { more -> { choosing = false; more() } })
     }
 }
 
@@ -804,7 +804,7 @@ internal fun MinutesSlider(minutes: Int, onMinutes: (Int) -> Unit, ends: Boolean
 /** The seeds to choose from, each as it would grow now; the ones still in the shop below, with their price. */
 @Composable
 internal fun SeedSheet(seeds: List<Species>, chosen: Species, bloom: app.tend.core.Bloom, onPick: (Species) -> Unit, onShop: (() -> Unit)?) = Column(
-    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
+    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 22.dp, bottom = 22.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Text(tr("What will you plant?", "Mit ültetsz?"), style = MaterialTheme.typography.headlineSmall)

@@ -69,6 +69,17 @@ object TaskSync {
         if (!store.togetherWith.containsAll(names)) store.togetherWith = store.togetherWith + names
     }
 
+    /**
+     * Before a session that's due is credited: who planted alongside is heard from first (a few seconds
+     * at most), so a friend who started while this phone slept still counts.
+     */
+    suspend fun hearFriendsIfDue(context: Context) {
+        val store = TendStore(context)
+        val start = store.focusStartedAt.takeIf { it > 0 } ?: return
+        if (System.currentTimeMillis() < start + store.focusTask.target * 60_000L || app.tend.data.Account.user(context) == null) return
+        kotlinx.coroutines.withTimeoutOrNull(6_000L) { runCatching { app.tend.data.Friends.list(context) } }
+    }
+
     /** Credits a session that has run its course; ends a phone-free one the phone interrupted. */
     fun checkTimer(context: Context): TimerResult? {
         val store = TendStore(context)
@@ -85,8 +96,11 @@ object TaskSync {
             PhoneFree.Outcome.DONE -> {
                 stopTimer(context)
                 val p = app.tend.core.Plant(start, task.target, store.focusSpecies, grown = true)
-                // With a friend planting at the same time: the twinflower first, so the plant stays the newest.
-                if (store.togetherWith.isNotEmpty()) store.plantTogether(p)
+                // With a friend planting at the same time (seen while it grew, or their session as last
+                // heard overlapping it): the twinflower first, so the plant stays the newest.
+                val with = store.togetherWith + app.tend.data.Friends.plantedWith(context, start, now)
+                if (with != store.togetherWith) store.togetherWith = with
+                if (with.isNotEmpty()) store.plantTogether(p)
                 store.plant(p)
                 TimerResult.DONE
             }

@@ -123,7 +123,8 @@ fun OverviewScreen(
     val range = rangeOf(day)
     val cur = remember(dayMode, period, anchor, plants, screen, apps) { PeriodStats.of(range, plants, screen, apps, today) }
     val prev = remember(dayMode, period, anchor, plants, screen, apps) { PeriodStats.of(rangeOf(shifted(day, -1)), plants, screen, apps, today) }
-    if (inOrder) { DayInOrderPage(day, plants) { inOrder = false }; return }
+    // The day to the minute opens out of its strip (and closes back into it).
+    val origins = rememberOrigins()
     // A day opened from the week or month: back goes to it.
     androidx.activity.compose.BackHandler(enabled = dayMode && openDay == null) { dayMode = false }
     // Opened from today's garden on home: everything but the island swims in from the sides.
@@ -198,9 +199,9 @@ fun OverviewScreen(
                     null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         GardenBed(app.tend.core.Garden.between(plants, d, d), Modifier.width(islandW).sharedGarden(d.toString()), date = d)
                     }
-                    // A week: its island.
+                    // A week: its island (this week's comes over from home's card, as a day's does).
                     Period.WEEK -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(islandW), date = minOf(r.endInclusive, today))
+                        GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(islandW).then(if (today in r) Modifier.sharedGarden(today.toString()) else Modifier), date = minOf(r.endInclusive, today))
                     }
                     // A month: an island for each week; a year: one for each month. A tap opens it.
                     else -> {
@@ -278,7 +279,7 @@ fun OverviewScreen(
             },
             modifier = Modifier.fillMaxSize(),
             label = "day",
-        ) { a -> DayDetails(LocalDate.ofEpochDay(a), plants, onInOrder = { inOrder = true }, modifier = Modifier.fillMaxSize()) }
+        ) { a -> DayDetails(LocalDate.ofEpochDay(a), plants, onInOrder = { inOrder = true }, modifier = Modifier.fillMaxSize(), origins = origins) }
         else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.m)) {
         // One chart: how long you were on the phone each day (a year: each month's daily average).
         val buckets = remember(period, anchor) { period.buckets(day) }
@@ -342,6 +343,7 @@ fun OverviewScreen(
         }
         }
     }
+    if (inOrder) ExpandFrom(origins, "day", onClosed = { inOrder = false }, page = true) { close -> DayInOrderPage(day, plants, onBack = close) }
     }
 }
 
@@ -492,7 +494,8 @@ fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: 
         Text(tr("TODAY'S GARDEN", "A MAI KERT"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
         Text(today.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)), style = MaterialTheme.typography.bodySmall)
     }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+    // A touch above the middle: the plants and Bo stand on the island, so its weight sits low.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(bottom = 20.dp), contentAlignment = Alignment.Center) {
         val w = minOf(maxWidth, maxHeight / ISLAND_HEIGHT, 340.dp)
         Box(Modifier.width(w)) {
             GardenBed(todays, Modifier.width(w).sharedGarden(today.toString()))

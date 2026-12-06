@@ -22,6 +22,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.togetherWith
+import app.tend.ui.sharedPage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -367,7 +368,9 @@ class MainActivity : ComponentActivity() {
         // What ended since it was last shown (here, or in the background while tend was closed): the
         // newest one, in a small sheet; how many others ended too. Before this existed: nothing is news.
         var news by remember { mutableStateOf<Triple<app.tend.core.Plant, Int, Set<String>?>?>(null) }
-        fun sync() {
+        suspend fun sync() {
+            // A plant that's due: who planted alongside is heard from first (for the twinflower).
+            TaskSync.hearFriendsIfDue(this@MainActivity)
             TaskSync.sync(this@MainActivity)
             val garden = store.garden()
             // By time, not by the file's order (a restored backup needn't be in order).
@@ -708,9 +711,9 @@ class MainActivity : ComponentActivity() {
         androidx.compose.animation.AnimatedContent(
             page, label = "page",
             transitionSpec = {
-                // Overlapping, never a blank moment between the two pages. To and from a day: quicker, as
-                // its garden carries over and the rest swims in on its own.
-                val day = (targetState == "GARDEN" && initialState == "HOME" && statsDay != null) || (initialState == "GARDEN" && targetState == "HOME")
+                // Overlapping, never a blank moment between the two pages. Home and stats: quicker, as
+                // today's garden carries over.
+                val day = (targetState == "GARDEN" && initialState == "HOME") || (initialState == "GARDEN" && targetState == "HOME")
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (day) 220 else 360)) togetherWith
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (day) 200 else 300))
             },
@@ -722,7 +725,16 @@ class MainActivity : ComponentActivity() {
                 else -> null
             }
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { pageContent(p) }
+                // Settings and the collection open out of what was tapped (the gear, the collection's row).
+                val opened = when (p) { "SETTINGS" -> "settings"; "COLLECTION" -> "collection"; else -> null }
+                // A card opened from deep inside a page (the seeds from their bag) sits on the page's own layer.
+                val overlay = remember { app.tend.ui.PageOverlay() }
+                androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalPageOverlay provides overlay) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).then(if (opened != null) androidx.compose.ui.Modifier.sharedPage(opened) else androidx.compose.ui.Modifier)) {
+                        pageContent(p)
+                        overlay.content?.invoke()
+                    }
+                }
                 if (tab != null) app.tend.ui.TabBar(tab) { t ->
                     screen = when (t) { app.tend.ui.Tab.HOME -> Screen.HOME; app.tend.ui.Tab.WEEK -> Screen.GARDEN; app.tend.ui.Tab.SHOP -> { shopBack = Screen.HOME; Screen.SHOP }; app.tend.ui.Tab.FRIENDS -> Screen.FRIENDS }
                 }

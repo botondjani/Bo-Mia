@@ -55,14 +55,29 @@ fun ColumnScope.PauseLayout(
     fact: Pair<String, String>? = null,
     buttons: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (app != null) PauseApp(pkg, app, note)
+    // A phone on its side: the picture beside the words and buttons, so it all fits.
+    val c = androidx.compose.ui.platform.LocalConfiguration.current
+    if (c.screenWidthDp > c.screenHeightDp && c.screenHeightDp < 520) androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
         figure()
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = TextAlign.Center)
-        if (fact != null) PauseFact(fact.first, fact.second)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (app != null) PauseApp(pkg, app, note)
+            Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            if (body != null) Text(body, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center)
+            if (fact != null) PauseFact(fact.first, fact.second)
+            Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = buttons)
+        }
+    } else {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (app != null) PauseApp(pkg, app, note)
+            figure()
+            Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = TextAlign.Center)
+            if (fact != null) PauseFact(fact.first, fact.second)
+        }
+        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = buttons)
     }
-    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = buttons)
 }
 
 /** The app the pause is for, small: its icon, its name, and where this open stands. */

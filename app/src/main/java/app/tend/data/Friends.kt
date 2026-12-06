@@ -131,8 +131,9 @@ object Friends {
      */
     private fun keepAtFire(c: Context, friends: List<Friend>) {
         val now = System.currentTimeMillis()
-        val fresh = friends.filter { (it.focusUntil ?: 0) > now }.map { f ->
-            AtFire(f.id, f.name, f.companion, f.focusStarted ?: now, f.focusUntil!!, f.focusTask ?: "")
+        // Planting now, and (as the server keeps it for 4 hours) a session that has just ended.
+        val fresh = friends.filter { it.focusStarted != null && (it.focusUntil ?: 0) > now - 4 * 3_600_000L }.map { f ->
+            AtFire(f.id, f.name, f.companion, f.focusStarted!!, f.focusUntil!!, f.focusTask ?: "")
         }
         // Earlier sessions not in the fresh list end at the latest now (stopped early, or over).
         val earlier = atFire(c, now - 4 * 3_600_000L).filter { old -> fresh.none { it.id == old.id && it.started == old.started } }
@@ -171,6 +172,9 @@ object Friends {
     const val OPEN_JOIN = "join_fire"
 
     /** Friends phone-free right now, as last heard (no network). */
+    /** Friends whose session overlapped [from]..[to] (now or in the last 4 hours, as last heard): planted with you. */
+    fun plantedWith(c: Context, from: Long, to: Long): Set<String> = atFire(c, from).filter { it.started < to }.map { it.name }.toSet()
+
     fun atFire(c: Context, now: Long = System.currentTimeMillis()): List<AtFire> = runCatching {
         val a = JSONArray(prefs(c).getString("at_fire", "[]"))
         (0 until a.length()).map { i -> a.getJSONObject(i) }.map { o ->

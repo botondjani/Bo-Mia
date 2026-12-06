@@ -14,6 +14,7 @@ import app.tend.MainActivity
 import app.tend.R
 import app.tend.data.TendStore
 import app.tend.reminder.RecapReminder
+import kotlinx.coroutines.launch
 
 /** Finishes a running timer when its time is up, even if tend isn't open, and says so. */
 object TimerAlarm {
@@ -93,6 +94,13 @@ object TimerAlarm {
 
 class TimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        TaskSync.checkTimer(context)?.let { TimerAlarm.notify(context, it) }
+        // Friends heard from first (for the twinflower), then the plant is credited.
+        val done = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                TaskSync.hearFriendsIfDue(context)
+                TaskSync.checkTimer(context)?.let { TimerAlarm.notify(context, it) }
+            } finally { done.finish() }
+        }
     }
 }

@@ -64,7 +64,7 @@ import java.time.format.DateTimeFormatter
  * marks its stretches on the strip). Kept for a month (see [DayLog]).
  */
 @Composable
-fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.m)) {
+fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modifier: Modifier = Modifier, origins: Origins? = null) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.m)) {
     val context = LocalContext.current
     val uses by produceState<List<DayLog.Use>?>(null, date) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DayLog.uses(context, date) }
@@ -93,7 +93,7 @@ fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modi
     )
     else if (list != null) {
         // The day takes what's left of the screen; the apps under it stay small.
-        DayStrip(date, list, dayPlants, colorOf, marked, onInOrder, Modifier.weight(1f))
+        DayStrip(date, list, dayPlants, colorOf, marked, onInOrder, Modifier.weight(1f).then(if (origins != null) Modifier.origin(origins, "day") else Modifier))
         // The six apps used most, as six small cards (3 and 3): each its icon, name and time, on a soft
         // wash of its colour (the same as on the strip). A tap marks it above.
         if (used.isNotEmpty()) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -252,14 +252,19 @@ private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant
     }
     // The strip itself stays slim, in the middle of the card.
     Spacer(Modifier.weight(1f))
-    Canvas(Modifier.fillMaxWidth().height(34.dp).clearAndSetSemantics { contentDescription = tr("The day, hour by hour", "A nap, óráról órára") }) {
+    Canvas(Modifier.fillMaxWidth().height(46.dp).clearAndSetSemantics { contentDescription = tr("The day, hour by hour", "A nap, óráról órára") }) {
         // The track sits in the middle; a marked app's stretches stand taller above and below it.
-        val lift = 5.dp.toPx()
+        val lift = 7.dp.toPx()
         val top = lift; val h = size.height - 2 * lift
         drawRoundRect(Brand.Mint.copy(alpha = 0.16f), Offset(0f, top), Size(size.width, h), CornerRadius(10.dp.toPx()))
         fun x(t: Long) = size.width * ((t - from) / span).coerceIn(0f, 1f)
         fun bar(s: Long, e: Long, c: Color) = drawRect(c, Offset(x(s), top), Size((x(e) - x(s)).coerceAtLeast(1.5f), h))
-        plants.forEach { bar(it.start, it.start + it.minutes * 60_000L, if (it.grown) Brand.Moss else Brand.Moss.copy(alpha = 0.35f)) }
+        // The plants stand out: full height, deep green (a wilted one paler), the apps inside the track.
+        plants.forEach {
+            val s = x(it.start); val w = (x(it.start + it.minutes * 60_000L) - s).coerceAtLeast(3.dp.toPx())
+            drawRoundRect(if (it.grown) Brand.Moss else Brand.Moss.copy(alpha = 0.35f), Offset(s, 0f), Size(w, size.height), CornerRadius(4.dp.toPx()))
+            if (it.grown && w > 10.dp.toPx()) drawCircle(Brand.Mint, 2.5.dp.toPx(), Offset(s + w / 2, size.height / 2))
+        }
         shown.forEach { u -> bar(u.start, u.end, colorOf[u.pkg] ?: Brand.Muted.copy(alpha = 0.6f)) }
         // At each hour mark, a thin line.
         for (hh in fromH + step until toH step step) { val xx = size.width * (hh - fromH) / (toH - fromH); drawLine(Brand.Card, Offset(xx, top), Offset(xx, top + h), 1.dp.toPx()) }

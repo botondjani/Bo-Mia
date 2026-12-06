@@ -62,7 +62,6 @@ import java.time.LocalDate
  * Every kind of plant in one place: the ones that grew in your garden (how often, the finest), and
  * the ones still to find as silhouettes, with how to get them. A tap opens one.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: () -> Unit, onBack: () -> Unit) {
     val today = LocalDate.now()
@@ -72,6 +71,8 @@ fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: () -> Uni
     val streak = remember(plants) { Streak.current(plants, today) }
     val best = remember(plants) { Streak.best(plants) }
     var open by rememberSaveable { mutableStateOf<Species?>(null) }
+    // A kind opens out of its tile, and closes back into it.
+    val origins = rememberOrigins()
 
     // Like every page: what fits doesn't scroll, it only gives a little when pulled.
     BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
@@ -88,17 +89,17 @@ fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: () -> Uni
             Hero(found.size, Species.entries.size, found.take(3), streak, best, plants.count { it.grown && !it.species.together })
             if (found.isNotEmpty()) {
                 Label(tr("IN YOUR GARDEN · ${found.size}", "A KERTEDBEN · ${found.size}"))
-                Grid(found) { sp, m -> Tile(sp, all.getValue(sp), sp in seeds, m) { open = sp } }
+                Grid(found) { sp, m -> Tile(sp, all.getValue(sp), sp in seeds, m.origin(origins, sp)) { open = sp } }
             }
             if (missing.isNotEmpty()) {
                 Label(tr("STILL TO FIND · ${missing.size}", "MÉG HIÁNYZIK · ${missing.size}"))
-                Grid(missing) { sp, m -> Tile(sp, all.getValue(sp), sp in seeds, m) { open = sp } }
+                Grid(missing) { sp, m -> Tile(sp, all.getValue(sp), sp in seeds, m.origin(origins, sp)) { open = sp } }
             }
         }
-    }
-    open?.let { sp ->
-        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { open = null }, containerColor = Brand.Sage) {
-            Detail(all.getValue(sp), sp in seeds, sp.forSale(today), onShop = { open = null; onShop() })
+        open?.let { sp ->
+            ExpandFrom(origins, sp, onClosed = { open = null }) { _ ->
+                Detail(all.getValue(sp), sp in seeds, sp.forSale(today), onShop = { open = null; onShop() })
+            }
         }
     }
 }
@@ -205,7 +206,7 @@ private fun DrawScope.shade() = drawRect(if (Brand.dark) Color(0xFF3A4A40) else 
 /** One kind up close: its finest bloom (or its shape), what it is, and what you've grown of it. */
 @Composable
 private fun Detail(c: Collected, owned: Boolean, forSale: Boolean, onShop: () -> Unit) = Column(
-    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
