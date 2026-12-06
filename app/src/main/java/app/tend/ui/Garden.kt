@@ -523,6 +523,10 @@ fun ShopScreen(
     avatar: app.tend.core.Avatar, coins: Int,
     seeds: Set<Species>,
     onBuySeed: (Species) -> Boolean,
+    /** The collection: every kind, found or still to find. */
+    onCollection: () -> Unit = {},
+    /** Kinds grown so far, for the collection's row. */
+    grownKinds: List<Species> = emptyList(),
     onSettings: () -> Unit,
 ) {
     val today = LocalDate.now()
@@ -560,6 +564,22 @@ fun ShopScreen(
                     if (gold && special != null && !on) { Spacer(Modifier.width(6.dp)); Box(Modifier.size(7.dp).clip(CircleShape).background(Brand.Coral)) }
                 }
             }
+        }
+        // The collection: every kind in one place (here, by the seeds).
+        Row(
+            Modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("Collection", "Gyűjtemény"), onClick = onCollection).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(if (grownKinds.isEmpty()) 32.dp else (32 + 18 * (minOf(grownKinds.size, 3) - 1)).dp).height(32.dp)) {
+                if (grownKinds.isEmpty()) TendIcons.Glyph("book", 22.dp, tint = Brand.Moss)
+                grownKinds.takeLast(3).forEachIndexed { i, sp -> SpeciesIcon(sp, 32.dp, Modifier.padding(start = (18 * i).dp)) }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Collection", "Gyűjtemény"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("${grownKinds.size} of ${Species.entries.size} kinds grown", "${Species.entries.size} fajtából ${grownKinds.size} nőtt már"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+            }
+            androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         val special_ = remember(today) { Species.entries.filter { !it.together && (it.season != null || it.special != null) } }

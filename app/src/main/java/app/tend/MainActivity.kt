@@ -394,7 +394,7 @@ class MainActivity : ComponentActivity() {
         }
         // System back always leads home from inner pages.
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
-            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; Screen.COLLECTION -> Screen.GARDEN; else -> Screen.HOME }
+            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; Screen.COLLECTION -> Screen.SHOP; else -> Screen.HOME }
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
@@ -589,7 +589,6 @@ class MainActivity : ComponentActivity() {
             p == "GARDEN" || p == "INSIGHTS" -> app.tend.ui.OverviewScreen(
                 store.avatar, remember(refresh) { store.garden() }, store.coins, screenDays, remember(refresh) { appDays() },
                 goal = store.screenGoal.takeIf { it > 0 },
-                onCollection = { screen = Screen.COLLECTION },
                 openDay = statsDay?.let { LocalDate.ofEpochDay(it) },
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
             ) { screen = Screen.SETTINGS }
@@ -597,7 +596,7 @@ class MainActivity : ComponentActivity() {
             p == "COLLECTION" -> app.tend.ui.CollectionScreen(
                 remember(refresh) { store.garden() }, store.seeds,
                 onShop = { shopBack = Screen.COLLECTION; screen = Screen.SHOP },
-            ) { screen = Screen.GARDEN }
+            ) { screen = Screen.SHOP }
 
             p == "SHOP" -> {
                 val bought: (Boolean) -> Boolean = { ok -> if (ok) { app.tend.ui.Sounds.coins(this); saveProfile(); refresh++ }; ok }
@@ -605,6 +604,8 @@ class MainActivity : ComponentActivity() {
                     store.avatar, store.coins, store.seeds,
                     // A new seed is the one planted next.
                     onBuySeed = { bought(store.buySeed(it)).also { ok -> if (ok) store.focusSpecies = it } },
+                    onCollection = { screen = Screen.COLLECTION },
+                    grownKinds = remember(refresh) { store.garden().filter { it.grown }.map { it.species }.distinct() },
                 ) { screen = Screen.SETTINGS }
             }
 
@@ -717,7 +718,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalShared provides app.tend.ui.SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)) {
             // The four places stay at hand at the bottom; elsewhere (setup, phone down, settings) the page has the screen.
             val tab = when (p) {
-                "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS", "COLLECTION" -> app.tend.ui.Tab.WEEK; "SHOP" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS
+                "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS" -> app.tend.ui.Tab.WEEK; "SHOP", "COLLECTION" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS
                 else -> null
             }
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {

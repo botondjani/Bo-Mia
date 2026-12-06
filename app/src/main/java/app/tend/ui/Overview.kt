@@ -106,8 +106,6 @@ fun OverviewScreen(
     apps: Map<LocalDate, Int>,
     /** The phone-time goal, minutes a day (null: none). */
     goal: Int? = null,
-    /** Opens the collection: every kind, found or still to find. */
-    onCollection: () -> Unit = {},
     /** Open on this day (from today's garden on home: the island swims over and stays put). */
     openDay: LocalDate? = null,
     onShop: () -> Unit,
@@ -136,8 +134,11 @@ fun OverviewScreen(
     // Like home: the page fits the screen (the chart takes what's left) and only gives a little when pulled.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
     val screenH = maxHeight
+    // The island's size, the same for a day and a week: as big as the screen allows without scrolling.
+    // What's around it takes about 460 dp (a day's details included), so the page fits without scrolling.
+    val islandW = ((screenH - 460.dp) / ISLAND_HEIGHT).coerceIn(160.dp, 244.dp)
     FillLastColumn(
-        Space.m, minLast = 170.dp, growLast = dayMode,
+        Space.m, minLast = 150.dp, growLast = dayMode,
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m)
             .heightIn(min = screenH - Space.xs - Space.m),
     ) {
@@ -195,20 +196,23 @@ fun OverviewScreen(
                 when (p) {
                     // A day: its island, the very one on home's card.
                     null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        GardenBed(app.tend.core.Garden.between(plants, d, d), Modifier.width(244.dp).sharedGarden(d.toString()), date = d)
+                        GardenBed(app.tend.core.Garden.between(plants, d, d), Modifier.width(islandW).sharedGarden(d.toString()), date = d)
                     }
                     // A week: its island.
                     Period.WEEK -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(244.dp), date = minOf(r.endInclusive, today))
+                        GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(islandW), date = minOf(r.endInclusive, today))
                     }
                     // A month: an island for each week; a year: one for each month. A tap opens it.
                     else -> {
                         val parts = if (p == Period.MONTH) generateSequence(Period.WEEK.range(r.start)) { w -> Period.WEEK.range(w.start.plusWeeks(1)).takeIf { it.start <= r.endInclusive } }.toList()
                             else (0L until 12L).map { m -> Period.MONTH.range(r.start.plusMonths(m)) }
                         val columns = if (p == Period.MONTH) 3 else 4
-                        Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        // Never taller than the week's island: the little islands shrink to fit their rows.
+                        val rows = (parts.size + columns - 1) / columns
+                        val cellW = ((islandW * ISLAND_HEIGHT + 18.dp) / rows - 22.dp) / ISLAND_HEIGHT
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             parts.chunked(columns).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     row.forEach { part ->
                                         val inPart = app.tend.core.Garden.between(plants, part.start, part.endInclusive)
                                         val future = part.start > today
@@ -217,7 +221,7 @@ fun OverviewScreen(
                                                 .then(if (future) Modifier else Modifier.tappable(label = tr("Open", "Megnyitás")) { period = if (p == Period.MONTH) Period.WEEK else Period.MONTH; anchor = part.start.toEpochDay() }),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
-                                            GardenBed(finest(inPart, if (p == Period.MONTH) 10 else 7), date = minOf(part.endInclusive, today))
+                                            GardenBed(finest(inPart, if (p == Period.MONTH) 10 else 7), Modifier.widthIn(max = cellW), date = minOf(part.endInclusive, today))
                                             Text(
                                                 (if (p == Period.MONTH) part.start.dayOfMonth.toString() + "–" + part.endInclusive.dayOfMonth else part.start.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale)) +
                                                     " · ${inPart.count { it.grown }}",
@@ -237,7 +241,9 @@ fun OverviewScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(40.dp))
             Text(
-                tr("${cur.grown} grown", "${cur.grown} kinőtt") + tr(" · ${InsightsOf.hours(cur.phoneDown)} phone down", " · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül"),
+                // A day: the phone down and on (its plants are right above).
+                if (dayMode) tr("${InsightsOf.hours(cur.phoneDown)} down", "${InsightsOf.hours(cur.phoneDown)} letéve") + (cur.screenPerDay?.let { tr(" · ${InsightsOf.hours(it)} on the phone", " · ${InsightsOf.hours(it)} telefonon") } ?: "")
+                else tr("${cur.grown} grown", "${cur.grown} kinőtt") + tr(" · ${InsightsOf.hours(cur.phoneDown)} phone down", " · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül"),
                 style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
             val canShare = shown.any { it.grown }
@@ -273,24 +279,6 @@ fun OverviewScreen(
             label = "day",
         ) { a -> DayDetails(LocalDate.ofEpochDay(a), plants, onInOrder = { inOrder = true }) }
         else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        // The collection, one slim row: how many kinds have grown, and the way in.
-        val kinds = remember(plants) { plants.filter { it.grown }.map { it.species }.distinct() }
-        Row(
-            Modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("Collection", "Gyűjtemény"), onClick = onCollection).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(if (kinds.isEmpty()) 32.dp else (32 + 18 * (minOf(kinds.size, 3) - 1)).dp).height(32.dp)) {
-                if (kinds.isEmpty()) TendIcons.Glyph("book", 22.dp, tint = Brand.Moss)
-                kinds.takeLast(3).forEachIndexed { i, sp -> SpeciesIcon(sp, 32.dp, Modifier.padding(start = (18 * i).dp)) }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr("Collection", "Gyűjtemény"), style = MaterialTheme.typography.titleSmall)
-                Text(tr("${kinds.size} of ${app.tend.core.Species.entries.size} kinds grown", "${app.tend.core.Species.entries.size} fajtából ${kinds.size} nőtt már"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-            }
-            Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
-        }
-
         // One chart: how long you were on the phone each day (a year: each month's daily average).
         val buckets = remember(period, anchor) { period.buckets(day) }
         val labels = remember(period, anchor) { barLabels(period, day) }
