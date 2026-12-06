@@ -532,18 +532,18 @@ fun ShopScreen(
     ) {
         PageHeader(tr("Shop", "Bolt"), coins, null, onSettings)
         // Seeds, and what's special: that one marked, a little gold, with a dot while a special time is on.
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Card).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf(tr("Seeds", "Magok"), tr("Special", "Különleges")).forEachIndexed { i, label ->
                 val on = tab == i
                 val gold = i == 1
                 Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
                         .background(if (on) Brand.Moss else if (gold) Color(0xFFF2B51E).copy(alpha = 0.16f) else Color.Transparent)
-                        .semantics { selected = on }.tappable(role = Role.Tab) { tab = i; note = null }.heightIn(min = 48.dp),
+                        .semantics { selected = on }.tappable(role = Role.Tab) { tab = i; note = null }.heightIn(min = 38.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (gold) { Text("✦", style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else Color(0xFFC98A0E)); Spacer(Modifier.width(6.dp)) }
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) Brand.OnMoss else if (gold) Color(0xFF9A6A08) else Brand.Moss, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else if (gold) Color(0xFF9A6A08) else Brand.Moss, maxLines = 1)
                     if (gold && special != null && !on) { Spacer(Modifier.width(6.dp)); Box(Modifier.size(7.dp).clip(CircleShape).background(Brand.Coral)) }
                 }
             }

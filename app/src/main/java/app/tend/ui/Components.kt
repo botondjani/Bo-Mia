@@ -233,21 +233,21 @@ enum class Tab(val icon: String, val label: String) {
 @Composable
 fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Row(
     Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), ambientColor = Brand.Shade.copy(alpha = 0.06f), spotColor = Brand.Shade.copy(alpha = 0.1f))
-        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Brand.Card).padding(horizontal = 8.dp, vertical = 6.dp)
+        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(Brand.Card).padding(horizontal = 8.dp, vertical = 3.dp)
         .selectableGroup(),
     horizontalArrangement = Arrangement.SpaceEvenly,
 ) {
     Tab.entries.forEach { t ->
         val on = t == selected
         Column(
-            Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp))
-                .semantics { this.selected = on }.tappable(role = Role.Tab) { onSelect(t) }.padding(vertical = 6.dp),
+            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                .semantics { this.selected = on }.tappable(role = Role.Tab) { onSelect(t) }.padding(vertical = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Box(Modifier.size(width = 52.dp, height = 30.dp).clip(RoundedCornerShape(50)).background(if (on) Brand.Picked else Color.Transparent), contentAlignment = Alignment.Center) {
-                TendIcons.Glyph(t.icon, 22.dp, tint = if (on) Brand.Moss else Brand.Muted)
+            Box(Modifier.size(width = 46.dp, height = 26.dp).clip(RoundedCornerShape(50)).background(if (on) Brand.Picked else Color.Transparent), contentAlignment = Alignment.Center) {
+                TendIcons.Glyph(t.icon, 20.dp, tint = if (on) Brand.Moss else Brand.Muted)
             }
-            Text(t.label, style = MaterialTheme.typography.labelMedium, color = if (on) Brand.Moss else Brand.Muted, maxLines = 1)
+            Text(t.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)), color = if (on) Brand.Moss else Brand.Muted, maxLines = 1)
         }
     }
 }

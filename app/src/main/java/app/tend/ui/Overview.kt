@@ -143,14 +143,14 @@ fun OverviewScreen(
     ) {
         Box(Modifier.swim(fromLeft = true)) { PageHeader(tr("Stats", "Statisztika"), coins, onShop, onSettings) }
         // Day, week, month, year.
-        Row(Modifier.fillMaxWidth().swim(fromLeft = false, delayMs = 30).clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().swim(fromLeft = false, delayMs = 30).clip(RoundedCornerShape(14.dp)).background(Brand.Card).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf<Pair<Period?, String>>(null to tr("Day", "Nap"), Period.WEEK to tr("Week", "Hét"), Period.MONTH to tr("Month", "Hónap"), Period.YEAR to tr("Year", "Év")).forEach { (p, text) ->
                 val on = if (p == null) dayMode else !dayMode && period == p
                 Text(
-                    text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = if (on) Brand.OnMoss else Brand.Moss,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Brand.Moss else Color.Transparent)
+                    text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = if (on) Brand.OnMoss else Brand.Moss,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (on) Brand.Moss else Color.Transparent)
                         .semantics { selected = on }.tappable(role = Role.Tab) { if (p == null) dayMode = true else { dayMode = false; period = p }; anchor = today.toEpochDay() }
-                        .heightIn(min = 44.dp).wrapContentHeight(),
+                        .heightIn(min = 38.dp).wrapContentHeight(),
                 )
             }
         }
