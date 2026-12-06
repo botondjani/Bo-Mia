@@ -55,27 +55,21 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * One day, as a page of its own (the tabs stay below): the day's garden on top, how long on the phone
- * and with it down, the day as a strip from midnight to midnight, every app used 5 minutes or more
- * (a tap marks its stretches on the strip), and the day in order behind a button; and sharing it.
- * Opened from today's garden on home (the garden comes forward and the rest swims in) or a day's bar in
- * the stats. Kept for a month (see [DayLog]).
+ * One day's details, under its island on the stats page: how long on the phone and with it down, the
+ * day as a strip from midnight to midnight, every app used 5 minutes or more (a tap marks its stretches
+ * on the strip), and the day in order behind a button ([onInOrder]). Kept for a month (see [DayLog]).
  */
 @Composable
-fun DayPage(date: LocalDate, plants: List<Plant>, avatar: app.tend.core.Avatar, onBack: () -> Unit) {
+fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.m)) {
     val context = LocalContext.current
     val uses by produceState<List<DayLog.Use>?>(null, date) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DayLog.uses(context, date) }
     }
     val today = LocalDate.now()
-    val zone = ZoneId.systemDefault()
-    val dayAll = remember(plants, date) { app.tend.core.Garden.between(plants, date, date) }
-    val dayPlants = remember(dayAll) { dayAll.filter { !it.species.together }.sortedBy { it.start } }
+    val dayPlants = remember(plants, date) { app.tend.core.Garden.between(plants, date, date).filter { !it.species.together }.sortedBy { it.start } }
     val apps = remember(uses) { AppNames(context) }
-    var inOrder by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // An app tapped in the list: its stretches stand out on the strip.
-    var marked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    androidx.activity.compose.BackHandler { if (inOrder) inOrder = false else onBack() }
+    var marked by androidx.compose.runtime.saveable.rememberSaveable(date) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val list = uses
     // Every app used 5 minutes or more, most first; each its colour (the same on the strip).
     val used = remember(list) { list.orEmpty().groupBy { it.pkg }.mapValues { (_, u) -> u.sumOf { it.millis } }.entries.filter { it.value >= 5 * 60_000L }.sortedByDescending { it.value } }
@@ -83,96 +77,71 @@ fun DayPage(date: LocalDate, plants: List<Plant>, avatar: app.tend.core.Avatar, 
     val colorOf = used.mapIndexed { i, e -> e.key to palette[i % palette.size] }.toMap()
     val onPhone = list?.sumOf { it.millis }?.let { (it / 60_000).toInt() }
     val down = app.tend.core.Garden.summary(dayPlants).minutes
-
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
-        val pageH = maxHeight
-        val pageW = maxWidth
-        if (inOrder) Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
-                IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza")) { inOrder = false }
-                Spacer(Modifier.width(Space.m))
-                Column {
-                    Text(tr("The day in order", "A nap menete"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                    Text(dayTitle(date, today), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
-                }
-            }
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
-                InOrder(list.orEmpty(), dayPlants, apps, zone)
-            }
-        } else Column(
-            // Like every page: what fits doesn't scroll, it only gives a little when pulled.
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m).heightIn(min = pageH - Space.xs - Space.m),
-            verticalArrangement = Arrangement.spacedBy(Space.m),
-        ) {
-            // The same header place as every page: back, the day, and sharing it.
-            Row(Modifier.fillMaxWidth().height(64.dp).swimIn(fromLeft = true), verticalAlignment = Alignment.CenterVertically) {
-                IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
-                Spacer(Modifier.width(Space.m))
-                Column(Modifier.weight(1f)) {
-                    Text(date.format(DateTimeFormatter.ofPattern(tr("MMMM d, yyyy", "yyyy. MMMM d."), app.tend.core.Lang.locale)), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                    Text(
-                        if (date == today) tr("Today", "Ma") else date.format(DateTimeFormatter.ofPattern("EEEE", app.tend.core.Lang.locale)).replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.semantics { heading() },
-                    )
-                }
-                if (dayAll.any { it.grown }) IconButtonSoft(TendIcons.vector("share"), tr("Share as a picture", "Megosztás képként")) {
-                    ShareCard.share(
-                        context, avatar, if (date == today) tr("My day's garden", "A mai kertem") else tr("My garden that day", "A kertem aznap"),
-                        dayTitle(date, today), dayAll, date,
-                        tr("${dayPlants.count { it.grown }} grown · ${InsightsOf.hours(down)} with the phone down", "${dayPlants.count { it.grown }} növény · ${InsightsOf.hours(down)} telefon nélkül"),
-                        onPhone?.takeIf { list.isNotEmpty() }?.let { tr("On the phone ${InsightsOf.hours(it)}", "Telefonon ${InsightsOf.hours(it)}") },
-                    )
-                }
-            }
-            // The day's garden: the same as on home, come forward (it doesn't jump).
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(if (Brand.dark) listOf(Color(0xFF1F3A2C), Color(0xFF14241B)) else listOf(Color(0xFFDDEFD6), Color(0xFFF3F8EF))))
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) { GardenBed(dayAll, Modifier.width(minOf(260.dp, pageW * 0.66f)).sharedGarden(date.toString()), date = date) }
-            Row(Modifier.swimIn(fromLeft = false, delayMs = 40), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Fact(tr("on the phone", "telefonon"), onPhone?.takeIf { list.isNotEmpty() }?.let { InsightsOf.hours(it) } ?: "–", Modifier.weight(1f))
-                Fact(tr("phone down", "telefon nélkül"), InsightsOf.hours(down), Modifier.weight(1f))
-                Fact(tr("plants", "növény"), "${dayPlants.count { it.grown }}", Modifier.weight(1f))
-            }
-            if (list != null && list.isEmpty() && dayPlants.isEmpty()) Text(
-                if (date >= today.minusDays(DayLog.KEEP_DAYS.toLong())) tr("Nothing to show for this day: tend didn't see the phone's use then (usage access was off, or it was before tend kept days).", "Erről a napról nincs mit mutatni: a tend akkor nem látta a telefon használatát (nem volt használati hozzáférés, vagy ez még a napok őrzése előtt volt).")
-                else tr("Days are kept for a month; this one's details are gone. Its total stays in the chart.", "A napokat egy hónapig őrizzük; ennek a részletei már nincsenek meg. Az összesítése a grafikonon megmaradt."),
-                style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, modifier = Modifier.swimIn(fromLeft = true, delayMs = 80),
-            )
-            else if (list != null) {
-                Box(Modifier.swimIn(fromLeft = true, delayMs = 80)) { DayStrip(date, list, dayPlants, colorOf, marked) }
-                if (used.isNotEmpty()) Column(Modifier.swimIn(fromLeft = false, delayMs = 120), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Label(tr("USED MOST", "LEGTÖBBET HASZNÁLT"))
-                    Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        val most = used.first().value.toFloat()
-                        used.forEach { (pkg, ms) ->
-                            val on = marked == pkg
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
-                                    .background(if (on) colorOf.getValue(pkg).copy(alpha = 0.14f) else Color.Transparent)
-                                    .tappable(label = tr("Show ${apps.label(pkg)} on the day", "${apps.label(pkg)} a napon")) { marked = if (on) null else pkg }
-                                    .padding(horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AppIcon(apps.icon(pkg), 32.dp)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(apps.label(pkg), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Canvas(Modifier.fillMaxWidth().height(6.dp).padding(top = 2.dp)) {
-                                        drawRoundRect(Brand.Mint.copy(alpha = 0.2f), cornerRadius = CornerRadius(size.height))
-                                        drawRoundRect(colorOf.getValue(pkg), size = Size(size.width * ms / most, size.height), cornerRadius = CornerRadius(size.height))
-                                    }
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Text(InsightsOf.hours((ms / 60_000).toInt()), style = MaterialTheme.typography.titleSmall, color = Brand.Ink)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Fact(tr("on the phone", "telefonon"), onPhone?.takeIf { list.isNotEmpty() }?.let { InsightsOf.hours(it) } ?: "–", Modifier.weight(1f))
+        Fact(tr("phone down", "telefon nélkül"), InsightsOf.hours(down), Modifier.weight(1f))
+        Fact(tr("plants", "növény"), "${dayPlants.count { it.grown }}", Modifier.weight(1f))
+    }
+    if (list != null && list.isEmpty() && dayPlants.isEmpty()) Text(
+        if (date >= today.minusDays(DayLog.KEEP_DAYS.toLong())) tr("Nothing to show for this day: tend didn't see the phone's use then (usage access was off, or it was before tend kept days).", "Erről a napról nincs mit mutatni: a tend akkor nem látta a telefon használatát (nem volt használati hozzáférés, vagy ez még a napok őrzése előtt volt).")
+        else tr("Days are kept for a month; this one's details are gone. Its total stays in the week's chart.", "A napokat egy hónapig őrizzük; ennek a részletei már nincsenek meg. Az összesítése a heti grafikonon megmaradt."),
+        style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+    )
+    else if (list != null) {
+        DayStrip(date, list, dayPlants, colorOf, marked)
+        if (used.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Label(tr("USED MOST", "LEGTÖBBET HASZNÁLT"))
+            Column(Modifier.fillMaxWidth().surface(radius = 20.dp).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                val most = used.first().value.toFloat()
+                used.forEach { (pkg, ms) ->
+                    val on = marked == pkg
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (on) colorOf.getValue(pkg).copy(alpha = 0.14f) else Color.Transparent)
+                            .tappable(label = tr("Show ${apps.label(pkg)} on the day", "${apps.label(pkg)} a napon")) { marked = if (on) null else pkg }
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIcon(apps.icon(pkg), 32.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(apps.label(pkg), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Canvas(Modifier.fillMaxWidth().height(6.dp).padding(top = 2.dp)) {
+                                drawRoundRect(Brand.Mint.copy(alpha = 0.2f), cornerRadius = CornerRadius(size.height))
+                                drawRoundRect(colorOf.getValue(pkg), size = Size(size.width * ms / most, size.height), cornerRadius = CornerRadius(size.height))
                             }
                         }
+                        Spacer(Modifier.width(12.dp))
+                        Text(InsightsOf.hours((ms / 60_000).toInt()), style = MaterialTheme.typography.titleSmall, color = Brand.Ink)
                     }
                 }
-                SecondaryButton(tr("The day in order", "A nap menete"), { inOrder = true }, modifier = Modifier.swimIn(fromLeft = true, delayMs = 160))
             }
+        }
+        SecondaryButton(tr("The day in order", "A nap menete"), onInOrder)
+    }
+}
+
+/** The day in order, as a page of its own: each app from when to when, and each plant. */
+@Composable
+fun DayInOrderPage(date: LocalDate, plants: List<Plant>, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val uses by produceState<List<DayLog.Use>?>(null, date) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DayLog.uses(context, date) }
+    }
+    val dayPlants = remember(plants, date) { app.tend.core.Garden.between(plants, date, date).filter { !it.species.together }.sortedBy { it.start } }
+    val apps = remember(uses) { AppNames(context) }
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().background(Brand.Sage).padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
+            IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
+            Spacer(Modifier.width(Space.m))
+            Column {
+                Text(tr("The day in order", "A nap menete"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                Text(dayTitle(date, LocalDate.now()), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+            }
+        }
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
+            InOrder(uses.orEmpty(), dayPlants, apps, ZoneId.systemDefault())
         }
     }
 }

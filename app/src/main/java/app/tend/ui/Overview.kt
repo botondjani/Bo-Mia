@@ -108,18 +108,28 @@ fun OverviewScreen(
     goal: Int? = null,
     /** Opens the collection: every kind, found or still to find. */
     onCollection: () -> Unit = {},
-    /** Opens a day on its own page. */
-    onOpenDay: (LocalDate) -> Unit = {},
+    /** Open on this day (from today's garden on home: the island swims over and stays put). */
+    openDay: LocalDate? = null,
     onShop: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val today = LocalDate.now()
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
-    var anchor by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    // A single day: its island, then its details (the apps, the strip) instead of the chart.
+    var dayMode by rememberSaveable { mutableStateOf(openDay != null) }
+    var anchor by rememberSaveable { mutableStateOf((openDay ?: today).toEpochDay()) }
+    var inOrder by rememberSaveable { mutableStateOf(false) }
     val day = LocalDate.ofEpochDay(anchor)
-    val range = period.range(day)
-    val cur = remember(period, anchor, plants, screen, apps) { PeriodStats.of(range, plants, screen, apps, today) }
-    val prev = remember(period, anchor, plants, screen, apps) { PeriodStats.of(period.range(period.shift(day, -1)), plants, screen, apps, today) }
+    fun shifted(d: LocalDate, n: Long) = if (dayMode) d.plusDays(n) else period.shift(d, n)
+    fun rangeOf(d: LocalDate) = if (dayMode) d..d else period.range(d)
+    val range = rangeOf(day)
+    val cur = remember(dayMode, period, anchor, plants, screen, apps) { PeriodStats.of(range, plants, screen, apps, today) }
+    val prev = remember(dayMode, period, anchor, plants, screen, apps) { PeriodStats.of(rangeOf(shifted(day, -1)), plants, screen, apps, today) }
+    if (inOrder) { DayInOrderPage(day, plants) { inOrder = false }; return }
+    // A day opened from the week or month: back goes to it.
+    androidx.activity.compose.BackHandler(enabled = dayMode && openDay == null) { dayMode = false }
+    // Opened from today's garden on home: everything but the island swims in from the sides.
+    @Composable fun Modifier.swim(fromLeft: Boolean, delayMs: Int = 0) = if (openDay != null) this.swimIn(fromLeft, delayMs) else this
     val shown = remember(range, plants) { app.tend.core.Garden.between(plants, range.start, range.endInclusive) }
     // Paging: which way the island (and the chart) slide.
     var direction by remember { mutableStateOf(1) }
@@ -131,15 +141,15 @@ fun OverviewScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m)
             .heightIn(min = screenH - Space.xs - Space.m),
     ) {
-        PageHeader(tr("Stats", "Statisztika"), coins, onShop, onSettings)
-        // Week, month, year.
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(Period.WEEK to tr("Week", "Hét"), Period.MONTH to tr("Month", "Hónap"), Period.YEAR to tr("Year", "Év")).forEach { (p, text) ->
-                val on = period == p
+        Box(Modifier.swim(fromLeft = true)) { PageHeader(tr("Stats", "Statisztika"), coins, onShop, onSettings) }
+        // Day, week, month, year.
+        Row(Modifier.fillMaxWidth().swim(fromLeft = false, delayMs = 30).clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf<Pair<Period?, String>>(null to tr("Day", "Nap"), Period.WEEK to tr("Week", "Hét"), Period.MONTH to tr("Month", "Hónap"), Period.YEAR to tr("Year", "Év")).forEach { (p, text) ->
+                val on = if (p == null) dayMode else !dayMode && period == p
                 Text(
                     text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = if (on) Brand.OnMoss else Brand.Moss,
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Brand.Moss else Color.Transparent)
-                        .semantics { selected = on }.tappable(role = Role.Tab) { period = p; anchor = today.toEpochDay() }
+                        .semantics { selected = on }.tappable(role = Role.Tab) { if (p == null) dayMode = true else { dayMode = false; period = p }; anchor = today.toEpochDay() }
                         .heightIn(min = 44.dp).wrapContentHeight(),
                 )
             }
@@ -147,13 +157,13 @@ fun OverviewScreen(
 
         // The garden of the stretch, on its own little stage, with the way back and forth above it; the island
         // slides out to the side and the next one in (a swipe pages too).
-        fun page(n: Long) { direction = n.toInt(); anchor = period.shift(day, n).toEpochDay() }
-        val atEnd = period.range(period.shift(day, 1)).start > today
+        fun page(n: Long) { direction = n.toInt(); anchor = shifted(day, n).toEpochDay() }
+        val atEnd = rangeOf(shifted(day, 1)).start > today
         var drag by remember { mutableStateOf(0f) }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                 .background(Brush.verticalGradient(if (Brand.dark) listOf(Color(0xFF1F3A2C), Color(0xFF14241B)) else listOf(Color(0xFFDDEFD6), Color(0xFFF3F8EF))))
-                .pointerInput(period, anchor) {
+                .pointerInput(dayMode, period, anchor) {
                     detectHorizontalDragGestures(
                         onDragEnd = { if (drag > 120f) page(-1) else if (drag < -120f && !atEnd) page(1); drag = 0f },
                         onDragCancel = { drag = 0f },
@@ -165,13 +175,13 @@ fun OverviewScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Arrow(back = true, enabled = true) { page(-1) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label(period, day), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    Text(if (dayMode) dayLabel(day, today) else label(period, day), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                     SeasonLine(minOf(range.endInclusive, today))
                 }
                 Arrow(back = false, enabled = !atEnd) { page(1) }
             }
             androidx.compose.animation.AnimatedContent(
-                targetState = period to anchor,
+                targetState = (if (dayMode) null else period) to anchor,
                 transitionSpec = {
                     if (initialState.first != targetState.first) androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(160))
                     else (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
@@ -180,8 +190,12 @@ fun OverviewScreen(
                 label = "island",
             ) { (p, a) ->
                 val d = LocalDate.ofEpochDay(a)
-                val r = p.range(d)
+                val r = p?.range(d) ?: (d..d)
                 when (p) {
+                    // A day: its island, the very one on home's card.
+                    null -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        GardenBed(app.tend.core.Garden.between(plants, d, d), Modifier.width(244.dp).sharedGarden(d.toString()), date = d)
+                    }
                     // A week: its island.
                     Period.WEEK -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         GardenBed(app.tend.core.Garden.between(plants, r.start, r.endInclusive), Modifier.width(244.dp), date = minOf(r.endInclusive, today))
@@ -230,8 +244,9 @@ fun OverviewScreen(
                 Modifier.size(40.dp).clip(CircleShape).then(if (canShare) Modifier.tappable(label = tr("Share as a picture", "Megosztás képként")) {
                     ShareCard.share(
                         context, avatar,
-                        when (period) { Period.WEEK -> tr("My week's garden", "A heti kertem"); Period.MONTH -> tr("My month's garden", "A havi kertem"); Period.YEAR -> tr("My year's garden", "Az évem kertje") },
-                        label(period, day), shown, minOf(range.endInclusive, today),
+                        if (dayMode) (if (day == today) tr("My day's garden", "A mai kertem") else tr("My garden that day", "A kertem aznap"))
+                        else when (period) { Period.WEEK -> tr("My week's garden", "A heti kertem"); Period.MONTH -> tr("My month's garden", "A havi kertem"); Period.YEAR -> tr("My year's garden", "Az évem kertje") },
+                        if (dayMode) dayLabel(day, today) else label(period, day), shown, minOf(range.endInclusive, today),
                         tr("${cur.grown} grown · ${InsightsOf.hours(cur.phoneDown)} with the phone down", "${cur.grown} növény · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül"),
                         cur.screenPerDay?.let { tr("On the phone ${InsightsOf.hours(it)} a day", "Telefonon napi ${InsightsOf.hours(it)}") },
                     )
@@ -241,6 +256,17 @@ fun OverviewScreen(
             }
         }
 
+        // A day: its details, sliding with the island when paging (they swim in when opened from home).
+        if (dayMode) androidx.compose.animation.AnimatedContent(
+            targetState = anchor,
+            transitionSpec = {
+                (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
+                    (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
+            },
+            modifier = Modifier.swim(fromLeft = false, delayMs = 60),
+            label = "day",
+        ) { a -> DayDetails(LocalDate.ofEpochDay(a), plants, onInOrder = { inOrder = true }) }
+        else {
         // The collection, one slim row: how many kinds have grown, and the way in.
         val kinds = remember(plants) { plants.filter { it.grown }.map { it.species }.distinct() }
         Row(
@@ -310,14 +336,22 @@ fun OverviewScreen(
                         onTap = { i ->
                             val b = buckets.getOrNull(i) ?: return@Bars
                             if (b.start > today) return@Bars
-                            if (p == Period.YEAR) { period = Period.MONTH; anchor = b.start.toEpochDay() } else onOpenDay(b.start)
+                            if (p == Period.YEAR) { period = Period.MONTH; anchor = b.start.toEpochDay() } else { direction = 1; dayMode = true; anchor = b.start.toEpochDay() }
                         },
                     )
                 }
             }
         }
+        }
     }
     }
+}
+
+/** A day, as the stats say it: "Today", or "December 4, Thursday". */
+private fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
+    today -> tr("Today", "Ma") + " · " + d.format(DateTimeFormatter.ofPattern(tr("MMMM d", "MMMM d."), app.tend.core.Lang.locale))
+    today.minusDays(1) -> tr("Yesterday", "Tegnap") + " · " + d.format(DateTimeFormatter.ofPattern(tr("MMMM d", "MMMM d."), app.tend.core.Lang.locale))
+    else -> d.format(DateTimeFormatter.ofPattern(tr("MMMM d, EEEE", "MMMM d., EEEE"), app.tend.core.Lang.locale))
 }
 
 @Composable
