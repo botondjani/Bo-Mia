@@ -520,10 +520,6 @@ fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: 
         Mini(tr("plants", "növény"), "${s.grown}", null, null, true, Modifier.weight(1f))
         Mini(tr("on the phone", "telefonon"), screen[today]?.let { InsightsOf.hours(it) } ?: "–", null, null, false, Modifier.weight(1f))
     }
-    Text(
-        tr("Stats →", "Statisztika →"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss, textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tappable(label = tr("Open the stats", "A statisztika megnyitása"), onClick = onOpen).heightIn(min = 40.dp).wrapContentHeight(),
-    )
 }
 }
 

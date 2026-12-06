@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -242,7 +243,8 @@ private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, 
     val season = Season.of(date)
     val special = SpecialTime.on(date)
     val pSpots = remember(plants) { spots(plants) }
-    Canvas(
+    val picture = remember(plants, date) { arrayOfNulls<androidx.compose.ui.graphics.ImageBitmap>(1) }
+    androidx.compose.foundation.layout.Spacer(
         modifier.fillMaxWidth().aspectRatio(1f / ISLAND_HEIGHT)
             .then(if (onTap != null) Modifier.pointerInput(plants) {
                 detectTapGestures { at ->
@@ -253,10 +255,21 @@ private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, 
                         ?.let { (i, _) -> plants.getOrNull(i)?.let(onTap) }
                 }
             } else Modifier)
-            .semantics { contentDescription = gardenDescription(plants, season, special) },
-    ) {
-        drawGarden(plants, date)
-    }
+            .semantics { contentDescription = gardenDescription(plants, season, special) }
+            // Drawn once into a picture and then only shown (scaled): moving, zooming or resizing it in
+            // a transition doesn't redraw every plant on every frame. Redrawn when it grows a lot.
+            .drawWithCache {
+                val w = size.width.toInt().coerceAtLeast(1); val h = size.height.toInt().coerceAtLeast(1)
+                val have = picture[0]
+                val img = if (have != null && have.width >= w * 0.8f && have.width <= w * 1.6f) have else {
+                    val bmp = androidx.compose.ui.graphics.ImageBitmap(w, h)
+                    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bmp), Size(w.toFloat(), h.toFloat())) { drawGarden(plants, date) }
+                    picture[0] = bmp
+                    bmp
+                }
+                onDrawBehind { drawImage(img, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) }
+            },
+    )
 }
 
 /** The garden island itself, on any canvas (the app's screens and the home-screen widgets). */
