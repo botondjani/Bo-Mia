@@ -137,8 +137,8 @@ fun OverviewScreen(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
     val screenH = maxHeight
     FillLastColumn(
-        Space.m, minLast = 190.dp,
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m)
+        Space.m, minLast = 250.dp, growLast = dayMode,
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m)
             .heightIn(min = screenH - Space.xs - Space.m),
     ) {
         Box(Modifier.swim(fromLeft = true)) { PageHeader(tr("Stats", "Statisztika"), coins, onShop, onSettings) }
@@ -183,7 +183,8 @@ fun OverviewScreen(
             androidx.compose.animation.AnimatedContent(
                 targetState = (if (dayMode) null else period) to anchor,
                 transitionSpec = {
-                    if (initialState.first != targetState.first) androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(160))
+                    // Another view: into the part that becomes it (or back out of it), like a camera.
+                    if (initialState.first != targetState.first) zoom(initialState.first, targetState.first, LocalDate.ofEpochDay(if (level(targetState.first) < level(initialState.first)) targetState.second else initialState.second), ::islandOrigin)
                     else (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
                         (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
                 },
@@ -256,17 +257,22 @@ fun OverviewScreen(
             }
         }
 
-        // A day: its details, sliding with the island when paging (they swim in when opened from home).
-        if (dayMode) androidx.compose.animation.AnimatedContent(
+        // Below the island: a day's details, or the collection and the chart; switching zooms like the island.
+        androidx.compose.animation.AnimatedContent(
+            targetState = dayMode,
+            transitionSpec = { zoom(if (initialState) null else period, if (targetState) null else period, day, ::chartOrigin) },
+            modifier = Modifier.fillMaxWidth().swim(fromLeft = false, delayMs = 60),
+            label = "below",
+        ) { isDay ->
+        if (isDay) androidx.compose.animation.AnimatedContent(
             targetState = anchor,
             transitionSpec = {
                 (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
                     (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
             },
-            modifier = Modifier.swim(fromLeft = false, delayMs = 60),
             label = "day",
         ) { a -> DayDetails(LocalDate.ofEpochDay(a), plants, onInOrder = { inOrder = true }) }
-        else {
+        else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.m)) {
         // The collection, one slim row: how many kinds have grown, and the way in.
         val kinds = remember(plants) { plants.filter { it.grown }.map { it.species }.distinct() }
         Row(
@@ -294,7 +300,7 @@ fun OverviewScreen(
             if (days.isEmpty()) null else if (period == Period.YEAR) days.sum() / days.size else days.sum()
         }
         // It fills what's left of the screen, and slides with the island when paging.
-        Column(Modifier.fillMaxWidth().surface().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f).surface().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 if (period == Period.YEAR) tr("On the phone, a day, month by month", "Telefonon töltött idő naponta, havonta") else tr("On the phone, day by day", "Telefonon töltött idő naponta"),
                 style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -302,7 +308,9 @@ fun OverviewScreen(
             androidx.compose.animation.AnimatedContent(
                 targetState = Triple(period, anchor, screenBars),
                 transitionSpec = {
-                    if (initialState.first != targetState.first || initialState.second == targetState.second) androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(160))
+                    // Another view: the chart zooms into the bar that becomes it (or back out), with the island.
+                    if (initialState.first != targetState.first) zoom(initialState.first, targetState.first, LocalDate.ofEpochDay(if (level(targetState.first) < level(initialState.first)) targetState.second else initialState.second), ::chartOrigin)
+                    else if (initialState.second == targetState.second) androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(160))
                     else (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
                         (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
                 },
@@ -343,8 +351,51 @@ fun OverviewScreen(
             }
         }
         }
+        }
     }
     }
+}
+
+/** How fine a view is: a day 0, a week 1, a month 2, a year 3. */
+private fun level(p: Period?) = when (p) { null -> 0; Period.WEEK -> 1; Period.MONTH -> 2; Period.YEAR -> 3 }
+
+/** Where [anchor] sits in the island picture of the coarser view [coarse]: the tile to zoom into. */
+private fun islandOrigin(coarse: Period?, anchor: LocalDate): androidx.compose.ui.graphics.TransformOrigin = when (coarse) {
+    Period.YEAR -> { val m = anchor.monthValue - 1; androidx.compose.ui.graphics.TransformOrigin((m % 4 + 0.5f) / 4f, (m / 4 + 0.5f) / 3f) }
+    Period.MONTH -> {
+        val r = Period.MONTH.range(anchor)
+        val weeks = generateSequence(Period.WEEK.range(r.start)) { w -> Period.WEEK.range(w.start.plusWeeks(1)).takeIf { it.start <= r.endInclusive } }.toList()
+        val i = weeks.indexOfFirst { anchor in it }.coerceAtLeast(0)
+        val rows = (weeks.size + 2) / 3
+        androidx.compose.ui.graphics.TransformOrigin((i % 3 + 0.5f) / 3f, (i / 3 + 0.5f) / rows)
+    }
+    Period.WEEK -> androidx.compose.ui.graphics.TransformOrigin((anchor.dayOfWeek.value - 0.5f) / 7f, 0.55f)
+    null -> androidx.compose.ui.graphics.TransformOrigin.Center
+}
+
+/** Where [anchor]'s bar stands in the chart of the coarser view [coarse]: the bar to zoom into. */
+private fun chartOrigin(coarse: Period?, anchor: LocalDate): androidx.compose.ui.graphics.TransformOrigin = when (coarse) {
+    Period.YEAR -> androidx.compose.ui.graphics.TransformOrigin((anchor.monthValue - 0.5f) / 12f, 0.85f)
+    Period.MONTH -> androidx.compose.ui.graphics.TransformOrigin((anchor.dayOfMonth - 0.5f) / anchor.lengthOfMonth(), 0.85f)
+    Period.WEEK -> androidx.compose.ui.graphics.TransformOrigin((anchor.dayOfWeek.value - 0.5f) / 7f, 0.85f)
+    null -> androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.2f)
+}
+
+/**
+ * From one view to another, like a camera: to a finer one it zooms into the part that becomes it (the
+ * old view grows past and fades, the new one grows out of that spot); to a coarser one, back out.
+ */
+private fun zoom(
+    from: Period?, to: Period?, anchor: LocalDate,
+    origin: (Period?, LocalDate) -> androidx.compose.ui.graphics.TransformOrigin,
+): androidx.compose.animation.ContentTransform {
+    val inward = level(to) < level(from)
+    val o = origin(if (inward) from else to, anchor)
+    val spec = tween<Float>(460, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    return if (inward) (androidx.compose.animation.scaleIn(spec, initialScale = 0.3f, transformOrigin = o) + androidx.compose.animation.fadeIn(tween(320, 90))) togetherWith
+        (androidx.compose.animation.scaleOut(spec, targetScale = 2.4f, transformOrigin = o) + androidx.compose.animation.fadeOut(tween(260)))
+    else (androidx.compose.animation.scaleIn(spec, initialScale = 2.4f, transformOrigin = o) + androidx.compose.animation.fadeIn(tween(320))) togetherWith
+        (androidx.compose.animation.scaleOut(spec, targetScale = 0.3f, transformOrigin = o) + androidx.compose.animation.fadeOut(tween(260, 90)))
 }
 
 /** A day, as the stats say it: "Today", or "December 4, Thursday". */
