@@ -93,27 +93,46 @@ fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modi
     )
     else if (list != null) {
         DayStrip(date, list, dayPlants, colorOf, marked, onInOrder)
-        // Every app used 5 minutes or more, as small tiles that all fit: a tap marks it on the strip above.
-        if (used.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The six apps used most, as six cards (3 and 3) that fill what's left of the screen: each its icon,
+        // name and time, on a soft wash of its colour (the same as on the strip). A tap marks it above.
+        if (used.isNotEmpty()) Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label(tr("USED MOST", "LEGTÖBBET HASZNÁLT"))
-            // One full row of equal tiles, the six used most: the app's icon over its time, on a soft wash
-            // of its colour (the same as on the strip); the name is said to TalkBack.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                used.forEach { (pkg, ms) ->
-                    val on = marked == pkg
-                    val c = colorOf.getValue(pkg)
-                    Column(
-                        Modifier.weight(1f).heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Brand.Card).background(c.copy(alpha = if (on) 0.26f else 0.1f))
-                            .border(1.5.dp, if (on) c else Color.Transparent, RoundedCornerShape(16.dp))
-                            .tappable(label = tr("Mark it on the day", "Kiemelés a napon")) { marked = if (on) null else pkg }
-                            .clearAndSetSemantics { contentDescription = (if (named) apps.label(pkg) + ", " else "") + InsightsOf.hours((ms / 60_000).toInt()); selected = on }
-                            .padding(vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        AppIcon(if (named) apps.icon(pkg) else null, 28.dp)
-                        Text(short((ms / 60_000).toInt()), style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1)
+            val six = used.map { it.key to it.value } + List(6 - used.size) { null }
+            six.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { item ->
+                        if (item == null) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brand.Card.copy(alpha = 0.45f)))
+                        else {
+                            val (pkg, ms) = item
+                            val on = marked == pkg
+                            val c = colorOf.getValue(pkg)
+                            androidx.compose.foundation.layout.BoxWithConstraints(
+                                Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(RoundedCornerShape(18.dp))
+                                    .background(Brand.Card).background(c.copy(alpha = if (on) 0.26f else 0.1f))
+                                    .border(1.5.dp, if (on) c else Color.Transparent, RoundedCornerShape(18.dp))
+                                    .tappable(label = tr("Mark it on the day", "Kiemelés a napon")) { marked = if (on) null else pkg }
+                                    .clearAndSetSemantics { contentDescription = (if (named) apps.label(pkg) + ", " else "") + InsightsOf.hours((ms / 60_000).toInt()); selected = on }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val name = if (named) apps.label(pkg) else ""
+                                val time = InsightsOf.hours((ms / 60_000).toInt())
+                                // Tall enough: the icon over the name and time; else side by side.
+                                if (maxHeight >= 80.dp) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    AppIcon(if (named) apps.icon(pkg) else null, 32.dp)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(name, style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                    Text(time, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+                                } else Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AppIcon(if (named) apps.icon(pkg) else null, 26.dp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Column {
+                                        Text(name, style = MaterialTheme.typography.labelMedium, color = Brand.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(time, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

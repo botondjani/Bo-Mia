@@ -135,10 +135,10 @@ fun OverviewScreen(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
     val screenH = maxHeight
     // The island's size, the same for a day and a week: as big as the screen allows without scrolling.
-    // What's around it takes about 460 dp (a day's details included), so the page fits without scrolling.
-    val islandW = ((screenH - 460.dp) / ISLAND_HEIGHT).coerceIn(160.dp, 244.dp)
+    // What's around it takes about 510 dp (a day's details included), so the page fits without scrolling.
+    val islandW = ((screenH - 510.dp) / ISLAND_HEIGHT).coerceIn(150.dp, 244.dp)
     FillLastColumn(
-        Space.m, minLast = 150.dp, growLast = dayMode,
+        Space.m, minLast = if (dayMode) 196.dp else 150.dp,
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m)
             .heightIn(min = screenH - Space.xs - Space.m),
     ) {
@@ -276,8 +276,9 @@ fun OverviewScreen(
                 (androidx.compose.animation.slideInHorizontally(tween(320)) { it * direction } + androidx.compose.animation.fadeIn(tween(320))) togetherWith
                     (androidx.compose.animation.slideOutHorizontally(tween(320)) { -it * direction } + androidx.compose.animation.fadeOut(tween(240)))
             },
+            modifier = Modifier.fillMaxSize(),
             label = "day",
-        ) { a -> DayDetails(LocalDate.ofEpochDay(a), plants, onInOrder = { inOrder = true }) }
+        ) { a -> DayDetails(LocalDate.ofEpochDay(a), plants, onInOrder = { inOrder = true }, modifier = Modifier.fillMaxSize()) }
         else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.m)) {
         // One chart: how long you were on the phone each day (a year: each month's daily average).
         val buckets = remember(period, anchor) { period.buckets(day) }
