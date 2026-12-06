@@ -398,6 +398,67 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
                 roseHead(b, r * 0.7f, c, open = false, rng)
             }
         }
+        Species.FORGET_ME_NOT -> {
+            // Soft oblong leaves low down, then branching stems with sprays of tiny sky-blue flowers, each
+            // with a white ring and a yellow eye; pink buds still curled at the tips.
+            for (i in 0 until 7) leaf(at, -78f + i * 26f + rng.pm(6f), unit * (0.11f + 0.012f * size), unit * 0.06f, Color(0xFFA6CF92), Color(0xFF3F7445))
+            val sprays = (size + 1).coerceIn(2, 6) - if (size == 1) 1 else 0
+            val tops = (0 until sprays).map { k ->
+                val kx = if (sprays == 1) 0f else (k - (sprays - 1) / 2f) / ((sprays - 1) / 2f)
+                kx to Offset(cx + kx * unit * (0.08f + 0.02f * sprays) + rng.pm(unit * 0.015f), ground - h * (0.62f - kotlin.math.abs(kx) * 0.16f + rng.pm(0.04f)))
+            }.sortedBy { -it.second.y }
+            tops.forEach { (kx, top) ->
+                val base = at + Offset(kx * unit * 0.02f, 0f)
+                stem(base, top, sw * 0.6f, rng.pm(unit * 0.03f))
+                // Small soft leaves up the stem.
+                val mid = Offset((base.x + top.x) / 2, (base.y + top.y) / 2)
+                leaf(mid, (if (kx < 0) -1f else 1f) * 58f, unit * 0.06f, unit * 0.035f, Color(0xFFA6CF92), Color(0xFF3F7445))
+            }
+            tops.forEach { (_, top) ->
+                val n = 6 + size * 2
+                (0 until n).map { j ->
+                    val a = j * 2.39996f; val d = unit * (0.034f + 0.006f * size) * kotlin.math.sqrt((j + 0.5f) / n)
+                    top + Offset(cos(a) * d * 1.3f, sin(a) * d * 0.78f - unit * 0.012f)
+                }.sortedBy { it.y }.forEach { forgetMeNot(it, unit * (0.021f + 0.002f * size), rng) }
+                for (j in 0 until 3) drawCircle(Color(0xFFF2A7C3), unit * 0.008f, top + Offset(rng.pm(unit * 0.016f), -unit * (0.04f + j * 0.009f + 0.004f * size)))
+            }
+        }
+        Species.DANDELION -> {
+            // A rosette of deep-toothed leaves low to the ground, hollow stems with golden pom-poms; from a
+            // bunch up, one has gone to seed: a white clock, and a few seeds drifting off on the air.
+            for (i in 0 until 7) leaf(at, -84f + i * 28f + rng.pm(5f), unit * (0.12f + 0.016f * size), unit * 0.055f, Color(0xFF94C774), Color(0xFF3B7A3A), serrate = true)
+            spots(heads).sortedBy { -it.y }.forEachIndexed { i, s ->
+                val clock = size >= 3 && i == 0
+                val top = Offset(cx + s.x * 1.4f, ground - h * s.y * (if (clock) 1.05f else 0.88f))
+                stem(at + Offset(s.x * 0.2f, 0f), top, sw * 0.62f, rng.pm(unit * 0.05f), Color(0xFF6E9A4E), Color(0xFFC3DDA6))
+                if (clock) seedClock(top, r * 1.3f, rng) else if (size == 1) bud(top, r * 0.45f, Color(0xFF8DB55C)) else pomPom(top, r * 1.05f, rng)
+            }
+            if (size >= 4) for (k in 0 until size - 2) seed(Offset(cx + unit * (0.12f + 0.07f * k) + rng.pm(unit * 0.02f), ground - h * (1.1f + 0.12f * k)), unit * 0.03f, rng.pm(30f))
+        }
+        Species.FERN -> {
+            // Arching fronds from a low crown, the leaflets alternating along each and smaller to the tip;
+            // in the middle a fiddlehead still uncurling.
+            val fronds = 3 + size
+            for (k in 0 until fronds) {
+                val t = if (fronds == 1) 0f else k / (fronds - 1f) * 2f - 1f
+                frond(at, t * 58f + rng.pm(5f), h * (1.05f - kotlin.math.abs(t) * 0.28f), unit, rng)
+            }
+            fiddlehead(at, h * (0.35f + 0.03f * size), unit)
+        }
+        Species.HYDRANGEA -> {
+            // Broad toothed leaves in pairs, and the mopheads: round clouds of small four-petal florets,
+            // blue, pink or lilac, lighter where the light falls.
+            val col = listOf(Color(0xFF7FA6E8), Color(0xFFE59CC6), Color(0xFFB596E0))[(seed and 0x7fffffff) % 3]
+            val n = when (size) { 1, 2 -> 1; 3 -> 2; 4 -> 3; else -> 4 }
+            val tops = spots(n).sortedBy { -it.y }.map { s -> s to Offset(cx + s.x * 1.6f, ground - h * s.y * 0.72f) }
+            tops.forEach { (s, top) ->
+                stem(at + Offset(s.x * 0.2f, 0f), top, sw * 1.05f, rng.pm(unit * 0.04f), Color(0xFF5A6B3A), Color(0xFF9BB07A))
+                val node = Offset(at.x + (top.x - at.x) * 0.5f, at.y + (top.y - at.y) * 0.5f)
+                for (side in listOf(-1f, 1f)) leaf(node, side * 60f + rng.pm(6f), unit * 0.14f, unit * 0.095f, Color(0xFF86BB63), Color(0xFF2F5F33), serrate = true)
+            }
+            for (i in 0 until 5) leaf(at, -76f + i * 38f + rng.pm(6f), unit * 0.15f, unit * 0.1f, Color(0xFF86BB63), Color(0xFF2F5F33), serrate = true)
+            tops.forEach { (_, top) -> mophead(top, r * (if (size == 1) 0.85f else 1.2f + 0.04f * size), if (size == 1) lerp(col, Color(0xFFB9D79A), 0.55f) else col, rng) }
+        }
         Species.LILY_OF_THE_VALLEY -> {
             // Two broad leaves standing up, and arching stems hung with small white bells, the biggest lowest.
             leaf(at, -12f, h * 0.78f, unit * 0.12f, Color(0xFF8CC874), Color(0xFF2F6A3A)); leaf(at, 16f, h * 0.68f, unit * 0.11f, Color(0xFF8CC874), Color(0xFF2F6A3A))
@@ -615,6 +676,99 @@ private fun DrawScope.peonyHead(c: Offset, r: Float, col: Color, rng: Rng) = wit
     for (i in 0 until 7) { val a = i * 0.9f; drawCircle(Color(0xFFF2C94C), r * 0.035f, c + Offset(cos(a) * r * 0.14f, sin(a) * r * 0.12f)) }
 }
 
+/** A forget-me-not flower: five round sky-blue petals, a white ring, a yellow eye. */
+private fun DrawScope.forgetMeNot(c: Offset, r: Float, rng: Rng) {
+    val blue = listOf(Color(0xFF8CC4F2), Color(0xFF6FAEEA), Color(0xFF9FCBF5))[(rng.next() * 3).toInt().coerceIn(0, 2)]
+    val turn = rng.pm(36f)
+    withTransform({ scale(1f, 0.85f, c) }) {
+        for (i in 0 until 5) {
+            val a = (turn + i * 72f) * PI.toFloat() / 180
+            val p = c + Offset(sin(a) * r * 0.56f, -cos(a) * r * 0.56f)
+            drawCircle(Brush.radialGradient(listOf(blue.lighter(0.3f), blue, blue.darker(0.15f)), p - Offset(r * 0.12f, r * 0.15f), r * 0.75f), r * 0.52f, p)
+        }
+        drawCircle(Color.White, r * 0.3f, c)
+        drawCircle(Color(0xFFF5C842), r * 0.17f, c)
+    }
+}
+
+/** A dandelion head: rings of golden ray florets, the inner ones shorter and deeper, curled sepals under it. */
+private fun DrawScope.pomPom(c: Offset, r: Float, rng: Rng) {
+    for (side in listOf(-1f, 1f)) drawLine(Color(0xFF6E9A4E), c + Offset(side * r * 0.2f, r * 0.25f), c + Offset(side * r * 0.55f, r * 0.75f), r * 0.07f, StrokeCap.Round)
+    withTransform({ scale(1f, 0.82f, c) }) {
+        for (ring in 0..2) {
+            val len = r * (1f - ring * 0.27f); val n = 24 - ring * 6
+            for (j in 0 until n) petal(c, j * 360f / n + ring * 7f + rng.pm(4f), len, len * 0.2f, Color(0xFFE39A0A), if (ring == 0) Color(0xFFFFD84A) else Color(0xFFFFC21E), crease = false, notch = true)
+        }
+        ball(Color(0xFFF2A90C), r * 0.17f, c)
+    }
+}
+
+/** A dandelion clock: a white sphere of seeds, each on a fine stalk ending in a soft tuft. */
+private fun DrawScope.seedClock(c: Offset, r: Float, rng: Rng) {
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f)), c, r * 1.1f), r * 1.05f, c)
+    for (j in 0 until 46) {
+        val a = j * 2.39996f
+        val d = r * (0.88f + rng.pm(0.07f))
+        val tip = c + Offset(cos(a) * d, sin(a) * d)
+        drawLine(Color.White.copy(alpha = 0.7f), c, tip, r * 0.018f)
+        for (f in -2..2) { val fa = a + f * 0.28f; drawLine(Color.White.copy(alpha = 0.85f), tip, tip + Offset(cos(fa) * r * 0.13f, sin(fa) * r * 0.13f), r * 0.012f, StrokeCap.Round) }
+    }
+    ball(Color(0xFF9C7B4F), r * 0.12f, c)
+}
+
+/** One dandelion seed drifting off: a tiny brown seed, its stalk, and the white parachute. */
+private fun DrawScope.seed(c: Offset, len: Float, deg: Float) = withTransform({ rotate(deg, c) }) {
+    drawLine(Color.White.copy(alpha = 0.8f), c, c + Offset(0f, len), len * 0.04f)
+    drawOval(Color(0xFF8A6A45), Offset(c.x - len * 0.05f, c.y + len), Size(len * 0.1f, len * 0.22f))
+    for (f in -3..3) { val fa = (-90f + f * 22f) * PI.toFloat() / 180; drawLine(Color.White, c, c + Offset(cos(fa) * len * 0.32f, sin(fa) * len * 0.32f), len * 0.025f, StrokeCap.Round) }
+}
+
+/** A fern frond from [base], leaning [deg]: a curved stalk with paired leaflets, smaller to the tip. */
+private fun DrawScope.frond(base: Offset, deg: Float, len: Float, unit: Float, rng: Rng) = withTransform({ rotate(deg, base) }) {
+    val side = if (deg < 0) -1f else 1f
+    val tip = base + Offset(side * len * 0.32f, -len * 0.86f)
+    val rachis = Path().apply { moveTo(base.x, base.y); quadraticTo(base.x - side * len * 0.06f, base.y - len * 0.75f, tip.x, tip.y) }
+    val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(rachis, false) }
+    drawPath(rachis, Color(0xFF3F7A3A), style = Stroke(unit * 0.014f, cap = StrokeCap.Round))
+    val n = 16
+    for (i in 1..n) {
+        val f = i / (n + 1f)
+        val pos = m.getPosition(m.length * f)
+        val tan = m.getTangent(m.length * f)
+        val along = kotlin.math.atan2(tan.x, -tan.y) * 180f / PI.toFloat()
+        // Longest a third of the way up, tapering to the tip and a little at the foot.
+        val size = unit * 0.14f * (if (f < 0.3f) 0.7f + f else 1.15f - f * 1.05f).coerceAtLeast(0.12f) * (0.94f + rng.pm(0.05f))
+        for (s in listOf(-1f, 1f)) leaf(pos, along + s * (62f - f * 20f), size, size * 0.5f, Color(0xFFA8D985), Color(0xFF2E6B3A))
+    }
+}
+
+/** A young fern frond still rolled up: a short stalk ending in a tight green spiral. */
+private fun DrawScope.fiddlehead(base: Offset, h: Float, unit: Float) {
+    val top = base + Offset(unit * 0.015f, -h)
+    drawPath(Path().apply { moveTo(base.x, base.y); quadraticTo(base.x - unit * 0.02f, base.y - h * 0.6f, top.x, top.y) }, Color(0xFF5E9E4A), style = Stroke(unit * 0.016f, cap = StrokeCap.Round))
+    val spiral = Path().apply {
+        moveTo(top.x, top.y)
+        for (k in 0..40) { val t = k / 40f; val a = -PI.toFloat() / 2 + t * 3.4f * PI.toFloat(); val rr = unit * 0.045f * (1f - t * 0.85f); lineTo(top.x + unit * 0.035f + cos(a + PI.toFloat()) * rr, top.y + sin(a + PI.toFloat()) * rr) }
+    }
+    drawPath(spiral, Color(0xFF6DB04F), style = Stroke(unit * 0.02f, cap = StrokeCap.Round))
+    drawPath(spiral, Color(0xFFB9E08E).copy(alpha = 0.6f), style = Stroke(unit * 0.007f, cap = StrokeCap.Round))
+}
+
+/** A hydrangea mophead: a dome of four-petal florets, from the back to the front, lit from the top. */
+private fun DrawScope.mophead(c: Offset, r: Float, col: Color, rng: Rng) {
+    drawCircle(col.darker(0.45f).copy(alpha = 0.16f), r * 0.96f, c + Offset(0f, r * 0.12f))
+    val n = 38
+    (0 until n).map { j -> val a = j * 2.39996f; val d = r * 0.84f * kotlin.math.sqrt((j + 0.5f) / n); c + Offset(cos(a) * d, sin(a) * d * 0.86f) }
+        .sortedBy { it.y }.forEach { p ->
+            val shade = ((p.y - (c.y - r)) / (2 * r)).coerceIn(0f, 1f)
+            val fc = lerp(col.lighter(0.3f), col.darker(0.18f), shade)
+            val fr = r * 0.27f
+            val turn = rng.pm(45f)
+            for (i in 0 until 4) petal(p, turn + i * 90f, fr, fr * 0.95f, fc.darker(0.06f), fc.lighter(0.18f), crease = false)
+            drawCircle(fc.darker(0.35f), fr * 0.12f, p)
+        }
+}
+
 /** What a splendid one has around it: a butterfly, and a few sparkles. */
 private fun DrawScope.splendid(cx: Float, ground: Float, h: Float, unit: Float, rng: Rng) {
     for (i in 0 until 3) {
@@ -651,6 +805,10 @@ private fun petalColor(species: Species) = when (species) {
     Species.PEONY -> Color(0xFFF29BB5)
     Species.TWINFLOWER -> Color(0xFFF4B6C8)
     Species.LILY_OF_THE_VALLEY -> Color(0xFFF2F2E6)
+    Species.FORGET_ME_NOT -> Color(0xFF7DB8EE)
+    Species.DANDELION -> Color(0xFFF2C21E)
+    Species.FERN -> Color(0xFF5E9E6B)
+    Species.HYDRANGEA -> Color(0xFF8FA6E0)
     Species.FIR -> Color(0xFF5E8A5A)
     Species.MUSHROOM -> Color(0xFFD8402F)
     Species.POINSETTIA -> Color(0xFFD8342C)

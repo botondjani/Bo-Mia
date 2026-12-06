@@ -115,12 +115,14 @@ private fun tallness(p: Plant): Float = if (!p.grown) 0.6f + p.size * 0.1f else 
     Species.SUNFLOWER, Species.FIR -> 1.35f
     Species.CACTUS, Species.LAVENDER -> 1.1f
     Species.PUMPKIN, Species.STRAWBERRY -> 0.5f
+    Species.FORGET_ME_NOT, Species.DANDELION -> 0.7f
     else -> 0.9f
 }
 
 /** How much ground it needs around it, as a share of the plant unit: a clump spreads as it grows. */
 private fun footprint(p: Plant): Float = if (!p.grown) 0.3f else (0.26f + 0.07f * p.size) * when (p.species) {
     Species.PUMPKIN, Species.PEONY -> 1.3f
+    Species.FERN, Species.HYDRANGEA -> 1.25f
     Species.SUNFLOWER, Species.SNOWDROP -> 0.8f
     else -> 1f
 }

@@ -52,6 +52,10 @@ enum class Species(val title: String, val price: Int, val season: Season? = null
     BLUEBELL(tr("Bellflower", "Harangvirág"), 240),
     ROSE(tr("Rose", "Rózsa"), 320),
     PEONY(tr("Peony", "Bazsarózsa"), 420),
+    FORGET_ME_NOT(tr("Forget-me-not", "Nefelejcs"), 160),
+    DANDELION(tr("Dandelion", "Pitypang"), 140),
+    FERN(tr("Fern", "Páfrány"), 220),
+    HYDRANGEA(tr("Hydrangea", "Hortenzia"), 360),
     // More of the year's own: a season's, or a special time's.
     LILY_OF_THE_VALLEY(tr("Lily of the valley", "Gyöngyvirág"), 260, season = Season.SPRING),
     FIR(tr("Little fir", "Kis fenyő"), 260, season = Season.WINTER),
