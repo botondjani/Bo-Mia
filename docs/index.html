@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>tend – kevesebb görgetés, több a napodból</title>
-<meta name="description" content="A tend kedves appkorlát Androidra: a választott appokra naponta pár perc jár. Tedd le a telefont, és nő egy növény a kertedben. Bo végig veled van.">
+<meta name="description" content="A tend kedves appkorlát Androidra: reggel csak egy kis rész nyílik meg a választott appokból, a többit a letett telefonnal szerzed meg. Amíg lent van, nő egy növény a kertedben.">
 <meta property="og:title" content="tend – kevesebb görgetés, több a napodból">
 <meta property="og:description" content="Kedves appkorlát Androidra: tedd le a telefont, és nőjön a kerted.">
 <meta property="og:image" content="https://tend.hu/img/bo-face.png">
@@ -12,10 +12,13 @@
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap">
 <style>
+/* The app's own Fredoka (it has ő and ű; the hosted one doesn't). */
+@font-face { font-family: Fredoka; src: url(fonts/fredoka.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
 /* The app's own colours and type: sage ground, moss green, mint, a coral accent; Fredoka for headings. */
 :root {
   --bg: #F1F4ED; --card: #FFFFFF; --ink: #1D2A23; --muted: #5E6B63;
@@ -88,12 +91,13 @@ header .wrap { display: flex; align-items: center; gap: 14px; height: 64px; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
 .row + .row { margin-top: 88px; }
 .row .phone { max-width: 300px; justify-self: center; }
+.card-shot { max-width: 320px; width: 100%; justify-self: center; filter: drop-shadow(0 24px 40px rgba(20,40,30,.22)); }
 .row.flip .text { order: 2; }
 .row .text p { color: var(--muted); margin-top: 14px; }
 .row ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .row li { padding-left: 30px; position: relative; }
 .row li::before { content: ""; position: absolute; left: 0; top: .45em; width: 18px; height: 18px; border-radius: 50%; background: var(--mint-soft); box-shadow: inset 0 0 0 5px var(--mint); }
-@media (max-width: 760px) { .row { grid-template-columns: 1fr; gap: 28px; } .row.flip .text { order: 0; } .row .phone { max-width: 250px; } }
+@media (max-width: 760px) { .row { grid-template-columns: 1fr; gap: 28px; } .row.flip .text { order: 0; } .row .phone { max-width: 250px; } .card-shot { max-width: 280px; } }
 
 /* Small features */
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
@@ -158,8 +162,7 @@ footer a { color: var(--muted); }
         <div class="kicker"><span lang="hu">Képernyőidő és appkorlát Androidra</span><span lang="en">Screen time &amp; app limits for Android</span></div>
         <h1 style="margin-top:14px"><span lang="hu">Kevesebb görgetés, több a napodból.</span><span lang="en">Less scrolling, more of your day.</span></h1>
         <p class="lead">
-          <span lang="hu">Kiválasztod, mely appok viszik el az idődet, és mennyi idő jár rájuk naponta. Ha letennéd a telefont, ültess egy magot: addig nő, amíg minden app vár. Ha felveszed, elhervad. Bo végig veled van.</span>
-          <span lang="en">Pick the apps that take your time, and how long a day they get. When you put the phone down, plant a seed: it grows while every app waits. Pick it up, and it wilts. Bo keeps you company all the way.</span>
+          <span lang="hu">Kiválasztod, mely appok viszik el az idődet. Reggel csak egy kis rész nyílik meg belőlük – a többit azzal szerzed meg, hogy leteszed a telefont. Amíg lent van, nő egy növény a kertedben. Bo végig veled van.</span><span lang="en">Pick the apps that take your time. In the morning only a small share of their minutes is open – the rest you earn by putting the phone down. While it's down, a plant grows in your garden. Bo keeps you company all the way.</span>
         </p>
         <div class="ctas">
           <a class="btn" href="https://tally.so/r/dbEARd?ref=site" target="_blank" rel="noopener"><span lang="hu">Tesztelőnek jelentkezem</span><span lang="en">Join the testers</span></a>
@@ -167,7 +170,7 @@ footer a { color: var(--muted); }
         </div>
       </div>
       <div class="visual">
-        <div class="phone"><img lang="hu" src="img/app-home-hu.jpg" alt="A tend kezdőképernyője: Bo, a mai percek, a magválasztó és a mai kert"><img lang="en" src="img/app-home-en.jpg" alt="tend's home: Bo, today's minutes, the seeds and today's garden"></div>
+        <div class="phone"><img lang="hu" src="img/app-home-hu.jpg" alt="A tend kezdőképernyője: telefon le indítása, sorozat és a mai kert"><img lang="en" src="img/app-home-en.jpg" alt="tend's home: phone down, the streak and today's garden"></div>
         <div class="pals"><img src="img/bo-face.png" alt="Bo"></div>
       </div>
     </div>
@@ -178,9 +181,9 @@ footer a { color: var(--muted); }
       <div class="kicker"><span lang="hu">Így működik</span><span lang="en">How it works</span></div>
       <h2 style="margin-top:10px"><span lang="hu">Egy egyszerű szabály, ami tényleg működik.</span><span lang="en">One simple rule that actually works.</span></h2>
       <div class="steps">
-        <div class="step"><div class="n">1</div><h3><span lang="hu">Válaszd ki az appokat</span><span lang="en">Pick the apps</span></h3><p><span lang="hu">A TikTok, az Instagram, a YouTube, bármi, ami elviszi az idődet. A telefonod többi része a tiéd marad.</span><span lang="en">TikTok, Instagram, YouTube, whatever takes your time. The rest of your phone stays yours.</span></p></div>
-        <div class="step"><div class="n">2</div><h3><span lang="hu">Napi keret</span><span lang="en">A daily allowance</span></h3><p><span lang="hu">Te döntöd el, mennyi. Ha elfogyott, ezek az appok holnapig pihennek – kedvesen, Bo szól előtte.</span><span lang="en">You decide how much. When it's gone, those apps rest until tomorrow, kindly, and Bo tells you first.</span></p></div>
-        <div class="step"><div class="n">3</div><h3><span lang="hu">Tedd le, nőjön a kert</span><span lang="en">Put it down, grow a garden</span></h3><p><span lang="hu">Ültess egy magot, és tedd le a telefont: addig nő, amíg minden app vár. Minél tovább nő, annál szebb lesz, és annál több érmét ér.</span><span lang="en">Plant a seed and put the phone down: it grows while every app waits. The longer it grows, the finer it gets, and the more coins.</span></p></div>
+        <div class="step"><div class="n">1</div><h3><span lang="hu">Válaszd ki az appokat</span><span lang="en">Pick the apps</span></h3><p><span lang="hu">Ami elviszi az idődet: közösségi média, videók, játékok. A telefonod többi része a tiéd marad.</span><span lang="en">Whatever takes your time: social media, videos, games. The rest of your phone stays yours.</span></p></div>
+        <div class="step"><div class="n">2</div><h3><span lang="hu">Reggel csak egy rész</span><span lang="en">Only a share in the morning</span></h3><p><span lang="hu">Beállítod a napi keretet (30 perctől 4 óráig), és hogy reggel mennyi nyíljon meg belőle – legfeljebb a fele.</span><span lang="en">Set the day's minutes (half an hour to four hours), and how many open in the morning – at most half.</span></p></div>
+        <div class="step"><div class="n">3</div><h3><span lang="hu">Tedd le, és nyílik a többi</span><span lang="en">Put it down, open the rest</span></h3><p><span lang="hu">Ültess egy magot, és tedd le a telefont. Ha kinő, annyi perc nyílik meg, amennyit lent volt – és a kerted is gazdagabb lesz.</span><span lang="en">Plant a seed and put the phone down. When it grows, as many minutes open as it was down – and your garden gets richer too.</span></p></div>
       </div>
     </div>
   </section>
@@ -191,37 +194,58 @@ footer a { color: var(--muted); }
         <div class="text">
           <div class="kicker"><span lang="hu">Megállító görgetés előtt</span><span lang="en">A pause before you scroll</span></div>
           <h2 style="margin-top:10px"><span lang="hu">Egy lélegzetnyi idő, mielőtt elmerülsz.</span><span lang="en">One breath before you dive in.</span></h2>
-          <p><span lang="hu">A kiválasztott appok megnyitásakor megjelenik a Megállító. Bo felbukkan, és sokszor ennyi is elég, hogy meggondold magad.</span><span lang="en">The apps you pick open with a short pause first. Bo pops up, and often that's all it takes to change your mind.</span></p>
+          <p><span lang="hu">A kiválasztott appok előtt 5 másodperc szünet jön, és Bo megmutatja, mennyi időd van még ma. Sokszor ennyi is elég, hogy meggondold magad.</span><span lang="en">The apps you pick open after a 5-second pause, and Bo shows how much time is left today. Often that's all it takes to change your mind.</span></p>
           <ul>
-            <li><span lang="hu">„Most nem” – és érmét kapsz érte</span><span lang="en">"Not now" – and you get coins for it</span></li>
-            <li><span lang="hu">„Csak megnézek valamit”: pár percre megnyílik, Bo szól, ha letelt</span><span lang="en">"Just checking something": opens for a few minutes, Bo lets you know when it's up</span></li>
-            <li><span lang="hu">Szigorú mód azokra a napokra, amikor nem bízol magadban</span><span lang="en">Strict mode for the days you don't trust yourself</span></li>
+            <li><span lang="hu">„Most nem” – egy koppintás, és visszakapod a napodat</span><span lang="en">"Not now" – one tap, and your day is yours again</span></li>
+            <li><span lang="hu">Ha inkább kilépsz a főképernyőre, nem ugrik fel rögtön újra</span><span lang="en">Leave for the home screen instead, and it won't pop right back up</span></li>
+            <li><span lang="hu">Ha pár másodpercre visszaváltasz, nem állít meg újra</span><span lang="en">Switch back within a few seconds, and it won't stop you again</span></li>
+            <li><span lang="hu">Bent az appban Bo 10 percenként benéz, és kicsiben megmondja, hány perce vagy ott</span><span lang="en">Inside the app Bo peeks in every 10 minutes and quietly tells you how long you've been there</span></li>
           </ul>
         </div>
-        <img src="img/bo.png" alt="Bo" loading="lazy" style="max-width:220px;width:100%;justify-self:center">
+        <img lang="hu" src="img/app-pause-hu.png" alt="A Megállító: Bo, a napi percek és a Most nem gomb" loading="lazy" class="card-shot"><img lang="en" src="img/app-pause-en.png" alt="The pause: Bo, today&#39;s minutes and the Not now button" loading="lazy" class="card-shot">
       </div>
 
       <div class="row flip">
         <div class="text">
           <div class="kicker"><span lang="hu">Telefon le</span><span lang="en">Phone down</span></div>
           <h2 style="margin-top:10px"><span lang="hu">Tedd le, és nőjön valami.</span><span lang="en">Put it down, and something grows.</span></h2>
-          <p><span lang="hu">Válassz magot és időt, 15-től 120 percig. Amíg megy, minden app vár, a növény pedig a szemed előtt nő. Ha közben felveszed a telefont, elhervad.</span><span lang="en">Pick a seed and a time, from 15 to 120 minutes. While it runs every app waits, and the plant grows before your eyes. Pick the phone up, and it wilts.</span></p>
+          <p><span lang="hu">Válassz magot és időt, 15-től 120 percig. Amíg megy, minden app pihen, a növény pedig a szemed előtt nő. Ha közben megnyitsz egy appot, elhervad.</span><span lang="en">Pick a seed and a time, from 15 to 120 minutes. While it runs every app rests, and the plant grows before your eyes. Open an app meanwhile, and it wilts.</span></p>
           <ul>
-            <li><span lang="hu">Minél tovább tart, annál nagyobbra nő</span><span lang="en">The longer it runs, the bigger it grows</span></li>
-            <li><span lang="hu">Minél tovább nő, annál szebb, és annál több érmét ér</span><span lang="en">The longer it grows, the finer it gets, and the more coins</span></li>
+            <li><span lang="hu">Hívást fogadni, az órát megnézni szabad – attól nem hervad el</span><span lang="en">Taking a call or checking the clock is fine – it won't wilt</span></li>
+            <li><span lang="hu">Kicsi, bimbós, csokor, bokor, pompás: minél tovább nő, annál szebb</span><span lang="en">Small, budding, a bunch, a bush, splendid: the longer it grows, the finer it gets</span></li>
+            <li><span lang="hu">A szebb növény több érmét ér, és több percet nyit</span><span lang="en">A finer plant brings more coins, and opens more minutes</span></li>
           </ul>
         </div>
-        <div class="phone"><img lang="hu" src="img/app-phonedown-hu.jpg" alt="Telefon le: nő a napraforgó" loading="lazy"><img lang="en" src="img/app-phonedown-en.jpg" alt="Phone down: a sunflower growing" loading="lazy"></div>
+        <div class="phone"><img lang="hu" src="img/app-phonedown-hu.jpg" alt="Telefon le: nő a pipacs, Bo mellette" loading="lazy"><img lang="en" src="img/app-phonedown-en.jpg" alt="Phone down: a poppy growing, Bo beside it" loading="lazy"></div>
       </div>
 
       <div class="row">
         <div class="text">
+          <div class="kicker"><span lang="hu">Statisztika</span><span lang="en">Stats</span></div>
+          <h2 style="margin-top:10px"><span lang="hu">Lásd, hová megy el a napod.</span><span lang="en">See where your day goes.</span></h2>
+          <p><span lang="hu">Nap, hét, hónap, év: a kerted mutatja, mennyit voltál telefon nélkül, alatta a telefonon töltött idő. Egy napra koppintva részletes bontást kapsz.</span><span lang="en">Day, week, month, year: your garden shows the time without the phone, the time on it below. Tap a day for the details.</span></p>
+          <ul>
+            <li><span lang="hu">A nap hat legtöbbet használt appja, percekkel</span><span lang="en">The day's six most used apps, with minutes</span></li>
+            <li><span lang="hu">Percre pontos idővonal: mikor, melyik app</span><span lang="en">A minute-by-minute timeline: when, which app</span></li>
+            <li><span lang="hu">A napi bontás 31 napig csak a telefonodon marad, sehova nem kerül</span><span lang="en">The day breakdown stays on your phone for 31 days, and goes nowhere else</span></li>
+          </ul>
+        </div>
+        <div class="phone"><img lang="hu" src="img/app-stats-hu.jpg" alt="Statisztika: a hét kertje és a telefonon töltött idő naponta" loading="lazy"><img lang="en" src="img/app-stats-en.jpg" alt="Stats: the week's garden and time on the phone, day by day" loading="lazy"></div>
+      </div>
+
+      <div class="row flip">
+        <div class="text">
           <div class="kicker"><span lang="hu">A kerted</span><span lang="en">Your garden</span></div>
           <h2 style="margin-top:10px"><span lang="hu">Egy kert, ami veled nő, minden évszakban.</span><span lang="en">A garden that grows with you, every season.</span></h2>
-          <p><span lang="hu">Minden letett óra ott marad a kertedben. Az érmékből új magokat veszel (rózsát, bazsarózsát, harangvirágot és még sok mást), Bo pedig az évszakhoz öltözik. Télen hó esik, ősszel avar, és különleges időkben saját növények jönnek: adventkor karácsonyi rózsa, töklámpás-estén tök.</span><span lang="en">Every hour you put the phone down stays in your garden. Coins buy new seeds (roses, peonies, bellflowers and more), and Bo dresses for the season. Snow in winter, leaves in autumn, and special times bring their own plants: a Christmas rose at Advent, a pumpkin on pumpkin night.</span></p>
+          <p><span lang="hu">Minden letett óra ott marad a kertedben. Az érmékből új magokat veszel – rózsát, bazsarózsát, nefelejcset, pitypangot, páfrányt, hortenziát és még sok mást –, Bo pedig az évszakhoz öltözik. Télen hó esik, adventkor karácsonyi rózsa, töklámpás-estén tök nyílik.</span><span lang="en">Every hour you put the phone down stays in your garden. Coins buy new seeds – roses, peonies, forget-me-nots, dandelions, ferns, hydrangeas and more – and Bo dresses for the season. Snow in winter, a Christmas rose at Advent, a pumpkin on pumpkin night.</span></p>
+          <ul>
+            <li><span lang="hu">Gyűjtemény: 25 fajta, mindegyiknél hogy hányszor és milyen szépre nőtt</span><span lang="en">The collection: 25 kinds, each with how often and how fine it grew</span></li>
+            <li><span lang="hu">Sorozat: hány napja nő valami minden nap – ha megszakad, semmi nem vész el</span><span lang="en">Streak: how many days in a row something grew – if it breaks, nothing is lost</span></li>
+          </ul>
         </div>
-        <div class="phone"><img lang="hu" src="img/app-garden-hu.jpg" alt="A kert télen, adventi fényekkel" loading="lazy"><img lang="en" src="img/app-garden-en.jpg" alt="The garden in winter, with Advent lights" loading="lazy"></div>
+        <div class="phone"><img lang="hu" src="img/app-collection-hu.jpg" alt="Gyűjtemény: a kinőtt fajták és a sorozat" loading="lazy"><img lang="en" src="img/app-collection-en.jpg" alt="The collection: kinds grown and the streak" loading="lazy"></div>
       </div>
+
     </div>
   </section>
 
@@ -230,9 +254,9 @@ footer a { color: var(--muted); }
       <div class="kicker"><span lang="hu">És még</span><span lang="en">And more</span></div>
       <h2 style="margin-top:10px"><span lang="hu">Apró dolgok, amik sokat számítanak.</span><span lang="en">Small things that make a big difference.</span></h2>
       <div class="grid">
+        <div class="tile"><div class="ic">🔒</div><h3><span lang="hu">Szigorú mód</span><span lang="en">Strict mode</span></h3><p><span lang="hu">10 másodperc várakozás, 15 perc egyhuzamban után vissza a főképernyőre, és a letett telefon kevesebb percet nyit. Azokra a napokra, amikor nem bízol magadban.</span><span lang="en">A 10-second wait, back to the home screen after 15 minutes in a row, and putting the phone down opens fewer minutes. For the days you don't trust yourself.</span></p></div>
         <div class="tile"><div class="ic">🎬</div><h3><span lang="hu">Csak a Reels és a Shorts zárása</span><span lang="en">Close only Reels &amp; Shorts</span></h3><p><span lang="hu">Az üzenetek, a keresés és a sima videók működnek, a végtelen rövid videók nem.</span><span lang="en">Messages, search and normal videos keep working; the endless short videos don't.</span></p></div>
-        <div class="tile"><div class="ic">🌙</div><h3><span lang="hu">Éjszakai pihenő</span><span lang="en">Night rest</span></h3><p><span lang="hu">Este bezárnak, és reggelig pihennek az appjaid.</span><span lang="en">Closed in the evening: your apps rest until morning.</span></p></div>
-        <div class="tile"><div class="ic">📊</div><h3><span lang="hu">A heted egy pillantással</span><span lang="en">Your week at a glance</span></h3><p><span lang="hu">A teljes képernyőidőd, ami a keretbe számított, és a túllépett napok.</span><span lang="en">All your screen time, what counted, and the days you ran over.</span></p></div>
+        <div class="tile"><div class="ic">🌙</div><h3><span lang="hu">Éjszakai pihenő</span><span lang="en">Night rest</span></h3><p><span lang="hu">Este lassabban nyílnak, vagy reggelig pihennek az appjaid – ahogy beállítod.</span><span lang="en">In the evening your apps open slower, or rest until morning – as you choose.</span></p></div>
         <div class="tile"><div class="ic">☀️</div><h3><span lang="hu">Szabadnap</span><span lang="en">A day off</span></h3><p><span lang="hu">Egy napra minden szünetel: se Megállító, se zár, se számolás.</span><span lang="en">For a day everything rests: no pause, no lock, no counting.</span></p></div>
         <div class="tile"><div class="ic">🌱</div><h3><span lang="hu">Widget</span><span lang="en">Widgets</span></h3><p><span lang="hu">A mai sziget a kezdőképernyőn, és egy koppintással ültethetsz.</span><span lang="en">Today's island on the home screen, and planting in one tap.</span></p></div>
         <div class="tile"><div class="ic">🔔</div><h3><span lang="hu">Nyugalomra tervezve</span><span lang="en">Calm by design</span></h3><p><span lang="hu">Nincs bűntudat, nincsenek piros számok. Kevés, kedves értesítés, csak ha számít.</span><span lang="en">No guilt, no red numbers. A few kind notes, only when they matter.</span></p></div>
@@ -245,16 +269,17 @@ footer a { color: var(--muted); }
       <div>
         <div class="kicker"><span lang="hu">Barátokkal</span><span lang="en">With friends</span></div>
         <h2 style="margin-top:10px"><span lang="hu">Együtt könnyebb letenni.</span><span lang="en">Putting it down is easier together.</span></h2>
-        <p class="muted" style="margin-top:14px"><span lang="hu">Vedd fel a barátaidat, nézzétek meg egymás kertjét, és tegyétek le együtt a telefont. Nincs chat, nincs hírfolyam, nincsenek lájkok.</span><span lang="en">Add friends, visit each other's gardens, and put your phones down together. No chat, no feed, no likes.</span></p>
+        <p class="muted" style="margin-top:14px"><span lang="hu">Hívd meg a barátaidat, nézzétek meg egymás kertjét, és tegyétek le együtt a telefont. Nincs chat, nincs hírfolyam, nincsenek lájkok.</span><span lang="en">Invite your friends, visit each other's gardens, and put your phones down together. No chat, no feed, no likes.</span></p>
         <div class="chips">
-          <span class="chip"><span lang="hu">🌱 Ültessünk együtt</span><span lang="en">🌱 Plant together</span></span>
+          <span class="chip"><span lang="hu">🎯 Közös heti cél: fejenként 5 növény, a végén 30 érme mindenkinek</span><span lang="en">🎯 A shared weekly goal: 5 plants each, 30 coins for everyone at the end</span></span>
+          <span class="chip"><span lang="hu">🌱 Ültessünk együtt – a barátod értesítést kap, ha már letetted</span><span lang="en">🌱 Plant together – your friend is told once yours is down</span></span>
+          <span class="chip"><span lang="hu">🌸 Ikervirág: csak akkor nő, ha ketten egyszerre ültettek</span><span lang="en">🌸 Twinflower: it only grows when two of you plant at once</span></span>
           <span class="chip"><span lang="hu">🌻 Egymás kertje</span><span lang="en">🌻 Each other's gardens</span></span>
-          
         </div>
       </div>
       <div>
         <div class="pals-big"><img src="img/bo-face.png" alt="Bo"></div>
-        <p class="muted" style="text-align:center;margin-top:14px"><span lang="hu">Bo, a kis társad, végig veled van.</span><span lang="en">Bo, your little companion, is with you all the way.</span></p>
+        <p class="muted" style="text-align:center;margin-top:14px"><span lang="hu">A barátaid a kertedet és a növényeid számát látják – az appjaidat és a perceidet soha.</span><span lang="en">Friends see your garden and how many plants – never your apps or your minutes.</span></p>
       </div>
     </div>
   </section>
@@ -266,7 +291,7 @@ footer a { color: var(--muted); }
       <div class="privacy">
         <div class="tile"><h3><span lang="hu">Nincs reklám, nincs követés</span><span lang="en">No ads, no tracking</span></h3><p><span lang="hu">A tend nem él az adataidból, és nem is ad el semmit.</span><span lang="en">tend doesn't live off your data, and sells nothing.</span></p></div>
         <div class="tile"><h3><span lang="hu">Fiók nem kötelező</span><span lang="en">No account needed</span></h3><p><span lang="hu">Minden működik nélküle. Belépni csak a mentéshez és a barátokhoz kell.</span><span lang="en">Everything works without one. Sign in only for a backup and friends.</span></p></div>
-        <div class="tile"><h3><span lang="hu">Az appjaid privátak</span><span lang="en">Your apps stay private</span></h3><p><span lang="hu">Hogy milyen appokat használsz, és mennyit, soha nem hagyja el a telefonod.</span><span lang="en">Which apps you use, and how much, never leaves your phone.</span></p></div>
+        <div class="tile"><h3><span lang="hu">Az appjaid privátak</span><span lang="en">Your apps stay private</span></h3><p><span lang="hu">Hogy milyen appokat használsz, és mennyit, soha nem hagyja el a telefonod – a mentésbe sem kerül bele.</span><span lang="en">Which apps you use, and how much, never leaves your phone – not even in the backup.</span></p></div>
       </div>
       <p class="muted" style="margin-top:18px"><a href="privacy/"><span lang="hu">Adatvédelmi tájékoztató</span><span lang="en">Privacy policy</span></a></p>
     </div>
@@ -276,11 +301,13 @@ footer a { color: var(--muted); }
     <div class="wrap" style="max-width:760px">
       <div class="kicker"><span lang="hu">Kérdések</span><span lang="en">Questions</span></div>
       <h2 style="margin:10px 0 24px"><span lang="hu">Gyakori kérdések</span><span lang="en">Frequently asked</span></h2>
-      <details><summary><span lang="hu">Mennyibe kerül?</span><span lang="en">How much is it?</span></summary><p><span lang="hu">A tend ingyenes: a Megállító, a napi keret, a kert, a bolt és a barátok mind benne vannak. Később lesz egy opcionális Plus a még többet akaróknak.</span><span lang="en">tend is free: the pause, the daily minutes, the garden, the shop and friends are all in. An optional Plus for those who want more comes later.</span></p></details>
+      <details><summary><span lang="hu">Mennyibe kerül?</span><span lang="en">How much is it?</span></summary><p><span lang="hu">A tend ingyenes: a Megállító, a napi keret, a kert, a bolt, a gyűjtemény és a barátok mind benne vannak.</span><span lang="en">tend is free: the pause, the daily minutes, the garden, the shop, the collection and friends are all in.</span></p></details>
       <details><summary><span lang="hu">Van iPhone-ra?</span><span lang="en">Is it on iPhone?</span></summary><p><span lang="hu">Egyelőre csak Androidra készül.</span><span lang="en">For now it's Android only.</span></p></details>
-      <details><summary><span lang="hu">Milyen engedélyek kellenek?</span><span lang="en">Which permissions does it need?</span></summary><p><span lang="hu">Kettő: a használati hozzáférés, hogy lássa, mennyi ideig van nyitva egy app, és a megjelenítés más appok fölött, hogy a Megállító megjelenhessen. Minden adat a telefonodon marad.</span><span lang="en">Two: usage access, to see how long an app is open, and display over other apps, so the pause can show. All of it stays on your phone.</span></p></details>
-      <details><summary><span lang="hu">Mi van, ha egyszer tényleg kell az app?</span><span lang="en">What if I really need an app?</span></summary><p><span lang="hu">A „Csak megnézek valamit” pár percre megnyitja, szigorú mód nélkül bármikor. A tend segít, nem büntet.</span><span lang="en">"Just checking something" opens it for a few minutes, any time outside strict mode. tend helps, it doesn't punish.</span></p></details>
-      <details><summary><span lang="hu">Mi történik, ha új telefonom lesz?</span><span lang="en">What if I get a new phone?</span></summary><p><span lang="hu">Ha be vagy lépve, a kerted és a haladásod mentve van. Az új telefonon belépve magától visszajön.</span><span lang="en">If you're signed in, your garden and progress are backed up. Sign in on the new phone and it comes back by itself.</span></p></details>
+      <details><summary><span lang="hu">Milyen engedélyek kellenek?</span><span lang="en">Which permissions does it need?</span></summary><p><span lang="hu">Kettő: a használati hozzáférés, hogy lássa, mennyi ideig van nyitva egy app, és a megjelenítés más appok fölött, hogy a Megállító megjelenhessen. Helyadatot soha nem kér.</span><span lang="en">Two: usage access, to see how long an app is open, and display over other apps, so the pause can show. It never asks for your location.</span></p></details>
+      <details><summary><span lang="hu">Miért nem kapom meg reggel az egész napi keretet?</span><span lang="en">Why don't I get all the day's minutes in the morning?</span></summary><p><span lang="hu">Mert a letett telefonnal megszerzett perc sokkal jobban esik, mint a reggel elszórt. Hogy reggel mennyi nyíljon meg, te állítod be (legfeljebb a napi keret fele); a többi percre pontosan annyi, amennyit a telefon lent volt.</span><span lang="en">Because minutes earned with the phone down feel much better than minutes spent first thing. You set how many open in the morning (at most half the day's); the rest is exactly as many as the phone was down.</span></p></details>
+      <details><summary><span lang="hu">Mi van, ha egyszer tényleg kell az app?</span><span lang="en">What if I really need an app?</span></summary><p><span lang="hu">A Megállító után megnyílik, és a mai percekből megy. Ha a megnyitott percek elfogytak, egy növénnyel nyithatsz még, a napi keretig. Ha az is elfogyott, holnapig pihen. Szigorú mód nélkül szabadnapot is tarthatsz.</span><span lang="en">After the pause it opens and runs on today's minutes. When the open ones are used up, a plant opens more, up to the day's. When those are gone too, it rests until tomorrow. Outside strict mode you can take a day off, too.</span></p></details>
+      <details><summary><span lang="hu">Elhervad a növény, ha hívást kapok?</span><span lang="en">Does the plant wilt if I get a call?</span></summary><p><span lang="hu">Nem. Hívást fogadni és indítani, az órát vagy az ébresztőt megnézni szabad, a hívás ideje nem is számít bele a telefonozásba.</span><span lang="en">No. Taking or making a call, checking the clock or an alarm is fine, and call time doesn't count as phone use.</span></p></details>
+      <details><summary><span lang="hu">Mi történik, ha új telefonom lesz?</span><span lang="en">What if I get a new phone?</span></summary><p><span lang="hu">Ha be vagy lépve, a kerted és a haladásod minden változás után mentésre kerül. Az új telefonon belépve magától visszajön.</span><span lang="en">If you're signed in, your garden and progress are backed up after every change. Sign in on the new phone and it comes back by itself.</span></p></details>
     </div>
   </section>
 
