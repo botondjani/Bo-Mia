@@ -82,12 +82,6 @@
             android:taskAffinity="app.tend.pause"
             android:theme="@style/Theme.Tend.Overlay" />
 
-        <activity
-            android:name=".monitor.WorthItActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:taskAffinity="app.tend.pause"
-            android:theme="@style/Theme.Tend.Overlay" />
 
 
         <service

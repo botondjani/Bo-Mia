@@ -103,6 +103,8 @@ class InterstitialActivity : ComponentActivity() {
         super.onStop()
         // Left without a choice (home key, a call): the app wasn't opened from here.
         if (!isChangingConfigurations) {
+            // Left with Home (not "Not now"): the monitor mustn't bring the same pause back as it closes.
+            if (!decided && !intent.getBooleanExtra(EXTRA_FOCUS, false)) { leftWithHomePkg = pkgName; leftWithHomeAt = System.currentTimeMillis() }
             decide("left")
             // Never come back with an old countdown: the next open starts a fresh pause.
             finish()
@@ -265,7 +267,7 @@ class InterstitialActivity : ComponentActivity() {
         SecondaryButton(notNowLabel(), ::notNow)
     }
 
-    private fun notNow() { decide("not_now"); goHome() }
+    private fun notNow() { decide("not_now"); leftWithHomePkg = pkgName; leftWithHomeAt = System.currentTimeMillis(); goHome() }
 
     /** During an activity: back to it (tend's own screen shows the time left). */
     private fun backToIt() {
@@ -346,6 +348,9 @@ class InterstitialActivity : ComponentActivity() {
     companion object {
         /** When a pause last came on screen (the monitor runs in the same process and reads it). */
         @Volatile var shownAt = 0L
+        /** The app whose pause was last left without a choice (Home), and when. */
+        @Volatile var leftWithHomePkg: String? = null
+        @Volatile var leftWithHomeAt = 0L
 
         private const val EXTRA_PKG = "pkg"
         private const val SYNC_TIMEOUT_MS = 3000L

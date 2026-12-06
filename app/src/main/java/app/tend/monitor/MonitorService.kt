@@ -218,7 +218,7 @@ class MonitorService : Service() {
         // Screen off or locked: nothing is in use. The session ends (coming back is an opening again, with
         // the usual few seconds' grace), and the time the phone lay there doesn't count.
         if (!getSystemService(android.os.PowerManager::class.java).isInteractive) {
-            if (sessionPkg != null) endSession(now, askWorthIt = false)
+            if (sessionPkg != null) endSession(now)
             foreground = null
             lastTick = now
             return
@@ -227,21 +227,21 @@ class MonitorService : Service() {
         val fg = foreground
         // On a break: nothing is paused, counted or closed.
         if (store.isPaused) {
-            if (sessionPkg != null) endSession(now, askWorthIt = false)
+            if (sessionPkg != null) endSession(now)
             lastTick = now
             return
         }
         if (sessionPkg != null && awaySince > 0 && fg != null) {
             val waited = now - awaySince
             when {
-                fg in helpers -> if (waited > HELPER_MAX_MS) endSession(now, askWorthIt = false)
-                waited > AWAY_CONFIRM_MS -> endSession(now, askWorthIt = true) // really in another app
+                fg in helpers -> if (waited > HELPER_MAX_MS) endSession(now)
+                waited > AWAY_CONFIRM_MS -> endSession(now) // really in another app
             }
         }
         if (fg != null && fg == sessionPkg && (now > sessionEnds || scheduledLock(fg) != null)) {
             // The chosen minutes are up, or a scheduled lock just began: check in again, kindly.
             val timeUp = now > sessionEnds
-            endSession(now, askWorthIt = false)
+            endSession(now)
             intercept(fg, now, timeUp = timeUp)
         } else if (fg != null && fg == sessionPkg && store.borrowing(fg)) {
             // Borrowed minutes: not counted, and the session's own end checks in again.
@@ -255,7 +255,7 @@ class MonitorService : Service() {
             maybePeek(fg, now)
             // The day's minutes are used up.
             if (seconds > 0 && store.isLocked()) {
-                endSession(now, askWorthIt = false)
+                endSession(now)
                 intercept(fg, now)
             }
         } else if (fg != null && fg in blocked && fg == interceptedPkg &&
@@ -287,13 +287,13 @@ class MonitorService : Service() {
             return
         }
         if (old != null && old == sessionPkg) {
-            if (new in homes) endSession(now, askWorthIt = true) else awaySince = now
+            if (new in homes) endSession(now) else awaySince = now
         } else if (awaySince > 0 && new in homes) {
-            endSession(now, askWorthIt = true) // from the helper screen straight home
+            endSession(now) // from the helper screen straight home
         }
         // An activity on its timer (reading, phone-free, a workout): every app waits until it's done, not only the paused ones.
         if (store.onboarded && !store.isPaused && (app.tend.health.TaskSync.focusSecondsLeft(store) ?: 0L) > 0L && new !in homes && new !in essentials) {
-            if (sessionPkg != null) endSession(now, askWorthIt = false)
+            if (sessionPkg != null) endSession(now)
             if (!android.provider.Settings.canDrawOverlays(this)) return
             // Just caught, and the pop-up is still closing: not a second one on top.
             if (new == focusCaughtPkg && now - focusCaughtAt < 2_500L) return
@@ -306,7 +306,7 @@ class MonitorService : Service() {
             return
         }
         if (store.onboarded && new in store.blockedPackages && !store.isPaused) {
-            if (sessionPkg != null) endSession(now, askWorthIt = false) // another paused app: the pause takes over
+            if (sessionPkg != null) endSession(now) // another paused app: the pause takes over
             val closed = (store.isLocked() && !store.borrowing(new)) || scheduledLock(new) != null
             val pass = if (closed) null else store.consumePass(new)
             // Back in the same app within a few seconds (slipped out by mistake, a quick look elsewhere),
@@ -376,6 +376,17 @@ class MonitorService : Service() {
 
     private fun intercept(pkg: String, now: Long, timeUp: Boolean = false) {
         if (!android.provider.Settings.canDrawOverlays(this)) return nudge(pkg)
+        // The pause for this app was just left with Home: an "opening" this soon is the system bringing the
+        // app back for a moment as the pause closes. Look again in a moment; only if it's really still in
+        // front does the pause come (so a real reopen isn't let in without it).
+        val sinceLeft = now - InterstitialActivity.leftWithHomeAt
+        if (pkg == InterstitialActivity.leftWithHomePkg && sinceLeft in 0 until LEFT_WITH_HOME_MS) {
+            handler.postDelayed({
+                val t = System.currentTimeMillis()
+                if (foreground == pkg && sessionPkg == null && interceptedPkg != pkg) intercept(pkg, t, timeUp)
+            }, LEFT_WITH_HOME_MS - sinceLeft)
+            return
+        }
         keepAnchor()
         if (pkg != interceptedPkg) retried = false
         peek.hide()
@@ -431,30 +442,16 @@ class MonitorService : Service() {
         runCatching { app.tend.data.Backup.uploadIfChanged(this) }
     }
 
-    private fun endSession(now: Long, askWorthIt: Boolean) {
+    private fun endSession(now: Long) {
         val pkg = sessionPkg ?: return
         lastLeft = now
         leftPkg = pkg
         leftEnds = sessionEnds
         peek.hide()
         if (sessionEnds != Long.MAX_VALUE) app.tend.health.TimerAlarm.hideRunning(this)
-        val seconds = (now - sessionStart) / 1000
         sessionPkg = null
         sessionEnds = Long.MAX_VALUE
         awaySince = 0
-        // Asked rarely: after a long stretch only, and at most twice a day.
-        if (askWorthIt && seconds >= WORTH_IT_MIN_SECONDS && store.worthItAskedToday() < WORTH_IT_PER_DAY) {
-            // A moment later, so the closing swipes and back presses don't land on the question;
-            // skipped if a paused app is open again by then.
-            handler.postDelayed({
-                // Only on the home screen or in a real other app, never over a screen inside the app.
-                val fg = foreground
-                if (sessionPkg == null && fg !in store.blockedPackages && fg !in helpers && fg != packageName) {
-                    store.markWorthItAsked()
-                    startActivity(WorthItActivity.intent(this, pkg, seconds))
-                }
-            }, WORTH_IT_DELAY_MS)
-        }
     }
 
     private fun TendStore.isLocked() = app.tend.core.Budget.isLocked(config, today())
@@ -490,8 +487,9 @@ class MonitorService : Service() {
         /** How often the foreground app is checked: fast enough that the pause beats the app's first scroll. */
         private const val POLL_MS = 300L
         private const val MISS_AFTER_MS = 1500L
+        /** After a pause is left with Home, how long an opening of the same app is checked twice. */
+        private const val LEFT_WITH_HOME_MS = 2500L
         private const val GAP_LOG_SECONDS = 120
-        private const val WORTH_IT_DELAY_MS = 1500L
         private const val SYNC_EVERY_MS = 15 * 60_000L
         private const val INBOX_EVERY_MS = 5 * 60_000L
         private const val STREAK_GAP_MS = 3 * 60_000L
@@ -506,8 +504,6 @@ class MonitorService : Service() {
         private const val AWAY_CONFIRM_MS = 8_000L
         private const val HELPER_MAX_MS = 10 * 60_000L
         private val HELPER_PACKAGES = FocusApps.HELPER_PACKAGES
-        const val WORTH_IT_MIN_SECONDS = 5 * 60
-        const val WORTH_IT_PER_DAY = 2
 
         fun start(context: Context) {
             // Android can refuse a start from the background (no overlay permission yet, a battery saver): the next open starts it.

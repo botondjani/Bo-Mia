@@ -114,12 +114,6 @@ class TendStore(private val context: Context) {
         append("coins.csv", "$on,$why,$amount")
     }
 
-    /** How many times "Worth it?" was asked today. */
-    fun worthItAskedToday(): Int = if (prefs.getString("worth_asked_day", "") == LocalDate.now().toString()) prefs.getInt("worth_asked", 0) else 0
-
-    fun markWorthItAsked() {
-        prefs.edit().putString("worth_asked_day", LocalDate.now().toString()).putInt("worth_asked", worthItAskedToday() + 1).apply()
-    }
 
     /** The lock in force now: a bedtime or work-hours schedule (none in the first gentle days). */
     fun activeLock(pkg: String? = null): LockSchedule? =
