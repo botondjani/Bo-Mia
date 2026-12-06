@@ -109,4 +109,7 @@ val Species.line: String get() = when (this) {
     Species.MUSHROOM -> tr("Pops up overnight, as if by magic.", "Egyik napról a másikra bukkan fel, mint egy varázslat.")
     Species.POINSETTIA -> tr("Its red stars light up December.", "Piros csillagai bevilágítják a decembert.")
     Species.TWINFLOWER -> tr("It only grows when two friends plant at the same time.", "Csak akkor nő, ha két barát egyszerre ültet.")
+    Species.MARIGOLD -> tr("Orange as a late afternoon, and it closes when the sun goes.", "Narancs, mint a késő délután, és becsukódik, ha lemegy a nap.")
+    Species.IRIS -> tr("Three petals up, three hanging down, and a golden beard.", "Három szirom fel, három lefelé, és egy arany szakáll.")
+    Species.HEATHER -> tr("Thousands of tiny bells on the autumn hills.", "Ezernyi apró harang az őszi dombokon.")
 }

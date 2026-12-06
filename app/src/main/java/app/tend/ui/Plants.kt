@@ -459,6 +459,81 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
             for (i in 0 until 5) leaf(at, -76f + i * 38f + rng.pm(6f), unit * 0.15f, unit * 0.1f, Color(0xFF86BB63), Color(0xFF2F5F33), serrate = true)
             tops.forEach { (_, top) -> mophead(top, r * (if (size == 1) 0.85f else 1.2f + 0.04f * size), if (size == 1) lerp(col, Color(0xFFB9D79A), 0.55f) else col, rng) }
         }
+        Species.MARIGOLD -> {
+            // Pale, slightly fuzzy leaves along branching stems, and the heads: a double ring of orange
+            // ray petals round a deeper, darker heart; a curled bud waiting beside them.
+            val col = listOf(Color(0xFFF08A1C) to Color(0xFFFFB238), Color(0xFFF2B21C) to Color(0xFFFFD457))[if ((seed and 0x7fffffff) % 3 == 0) 1 else 0]
+            for (i in 0 until 7) leaf(at, -80f + i * 26.5f + rng.pm(6f), unit * (0.13f + 0.015f * size), unit * 0.055f, Color(0xFFA9CF86), Color(0xFF4A7A3A))
+            spots(heads).sortedBy { -it.y }.forEach { s ->
+                val top = Offset(cx + s.x * 1.4f, ground - h * 0.88f * s.y)
+                stem(at + Offset(s.x * 0.2f, 0f), top, sw * 0.9f, rng.pm(unit * 0.05f))
+                val mid = Offset((at.x + top.x) / 2, (at.y + top.y) / 2)
+                leaf(mid, (if (s.x < 0) -1f else 1f) * 55f, unit * 0.08f, unit * 0.035f, Color(0xFFA9CF86), Color(0xFF4A7A3A))
+                val hr = r * 1.15f
+                head(top, 18, hr, hr * 0.3f, col.first.darker(0.08f), col.second, rng, tilt = 0.76f, crease = false, notch = true)
+                head(top, 13, hr * 0.68f, hr * 0.3f, col.first, col.second.lighter(0.1f), rng, tilt = 0.76f, turn = 8f, back = false, crease = false, notch = true)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFC0661A), Color(0xFF7A3A10)), top - Offset(hr * 0.06f, hr * 0.06f), hr * 0.3f), hr * 0.2f, top)
+            }
+            if (size >= 2) {
+                val b = Offset(cx - unit * 0.13f, ground - h * 0.55f)
+                stem(at, b, sw * 0.7f, -unit * 0.03f)
+                bud(b, r * 0.42f, col.first)
+            }
+        }
+        Species.IRIS -> {
+            // A fan of blue-green swords, and on a straight stem the flower: three standards up, three falls
+            // curving down, each fall with its golden beard; a slim furled bud before that.
+            for (d in listOf(-22f, -10f, 2f, 13f, 24f)) leaf(at, d + rng.pm(3f), h * (0.78f - kotlin.math.abs(d) * 0.006f), unit * 0.055f, Color(0xFF9CC4AE), Color(0xFF3B6B57))
+            val violet = listOf(Color(0xFF5B3FA8) to Color(0xFF9A82E6), Color(0xFF3F5FB8) to Color(0xFF8FA8EE))[if ((seed and 0x7fffffff) % 3 == 0) 1 else 0]
+            val n = when (size) { 1, 2, 3 -> 1; 4 -> 2; else -> 3 }
+            spots(n).sortedBy { -it.y }.forEachIndexed { i, s ->
+                val top = Offset(cx + s.x * 1.1f, ground - h * 1.02f * s.y)
+                stem(at + Offset(s.x * 0.15f, 0f), top, sw * 0.9f, rng.pm(unit * 0.015f), Color(0xFF3B6B57), Color(0xFF8DB8A0))
+                if (size == 1) {
+                    petal(top + Offset(0f, r * 0.5f), 0f, r * 1.1f, r * 0.38f, violet.first, violet.second, false)
+                    leaf(top + Offset(0f, r * 0.55f), -14f, r * 0.8f, r * 0.22f, Color(0xFF9CC4AE), Color(0xFF3B6B57))
+                } else {
+                    val fr = r * (1.05f + 0.05f * size)
+                    for (d in listOf(-38f, 0f, 38f)) petal(top, d, fr * 0.95f, fr * 0.55f, violet.first.lighter(0.1f), violet.second.lighter(0.25f), true)
+                    for (d in listOf(-125f, 125f, 180f)) {
+                        petal(top + Offset(0f, fr * 0.05f), d, fr * 1.05f, fr * 0.7f, violet.first.darker(0.1f), violet.second, true)
+                        val a = d * PI.toFloat() / 180
+                        drawLine(Color(0xFFF2C230), top + Offset(sin(a) * fr * 0.15f, -cos(a) * fr * 0.15f), top + Offset(sin(a) * fr * 0.5f, -cos(a) * fr * 0.5f), fr * 0.1f, StrokeCap.Round)
+                    }
+                    ball(violet.first.lighter(0.3f), fr * 0.12f, top)
+                }
+            }
+            if (size >= 3) {
+                val b = Offset(cx + unit * 0.1f, ground - h * 0.7f)
+                stem(at, b, sw * 0.7f, unit * 0.02f, Color(0xFF3B6B57), Color(0xFF8DB8A0))
+                petal(b + Offset(0f, r * 0.4f), 6f, r * 0.85f, r * 0.3f, violet.first, violet.second, false)
+            }
+        }
+        Species.HEATHER -> {
+            // A low, rounded mound of woody sprigs with needle-fine leaves, the upper half of each hung
+            // with tiny pink-purple bells.
+            val bells = listOf(Color(0xFFE9A8D2), Color(0xFFD77FB8), Color(0xFFB9589D))
+            val sprigs = 6 + size * 3
+            val wide = unit * (0.13f + 0.028f * size)
+            // The evergreen mound first, dark at its foot, lit on top.
+            drawArc(Brush.verticalGradient(listOf(Color(0xFF6E9A58), Color(0xFF2F5A33)), ground - h * 0.42f, ground), 180f, 180f, true, Offset(cx - wide * 0.9f, ground - h * 0.42f), Size(wide * 1.8f, h * 0.84f))
+            (0 until sprigs).map { k ->
+                val kx = (k / (sprigs - 1f)) * 2f - 1f
+                val tip = Offset(cx + kx * wide + rng.pm(unit * 0.012f), ground - h * 0.66f * (1f - kx * kx * 0.5f) * (0.88f + rng.pm(0.1f)))
+                kx to tip
+            }.sortedBy { -it.second.y }.forEach { (kx, tip) ->
+                val base = at + Offset(kx * wide * 0.45f, 0f)
+                drawLine(Color(0xFF4A5A30), base, tip, sw * 0.42f, StrokeCap.Round)
+                for (j in 0 until 10) {
+                    val t = 0.1f + j * 0.088f
+                    val p = Offset(base.x + (tip.x - base.x) * t, base.y + (tip.y - base.y) * t)
+                    // Fine needles low down; the bells, both sides, along the top.
+                    if (t < 0.5f) { for (side in listOf(-1f, 1f)) drawLine(Color(0xFF5E9A4E), p, p + Offset(side * unit * 0.014f, -unit * 0.01f), unit * 0.005f, StrokeCap.Round) }
+                    else for (side in listOf(-1f, 1f)) drawCircle(bells[(j + (if (side < 0) 0 else 1)) % 3], unit * (0.009f + 0.0015f * size), p + Offset(side * unit * 0.01f, 0f))
+                }
+                drawCircle(bells[0], unit * 0.008f, tip)
+            }
+        }
         Species.LILY_OF_THE_VALLEY -> {
             // Two broad leaves standing up, and arching stems hung with small white bells, the biggest lowest.
             leaf(at, -12f, h * 0.78f, unit * 0.12f, Color(0xFF8CC874), Color(0xFF2F6A3A)); leaf(at, 16f, h * 0.68f, unit * 0.11f, Color(0xFF8CC874), Color(0xFF2F6A3A))
@@ -591,7 +666,7 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
         }
     }
     // Low ones keep their butterfly close.
-    if (size >= 5 && flourish) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN) unit * 0.32f else h, unit, rng)
+    if (size >= 5 && flourish) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN || species == Species.HEATHER) unit * 0.32f else h, unit, rng)
 }
 
 /** A closed bud: a small ball of [c] held by green sepals. */
@@ -812,6 +887,9 @@ private fun petalColor(species: Species) = when (species) {
     Species.FIR -> Color(0xFF5E8A5A)
     Species.MUSHROOM -> Color(0xFFD8402F)
     Species.POINSETTIA -> Color(0xFFD8342C)
+    Species.MARIGOLD -> Color(0xFFF08A1C)
+    Species.IRIS -> Color(0xFF7A5CC8)
+    Species.HEATHER -> Color(0xFFC86AA8)
 }.let { lerp(it, Dry, 0.5f) }
 
 // The dry palette, lit from the upper left like everything else.

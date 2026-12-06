@@ -205,10 +205,12 @@ private fun InOrder(list: List<DayLog.Use>, dayPlants: List<Plant>, apps: AppNam
 /**
  * The hours the phone was used that day, from the first use (or plant) to the last, so the day is drawn
  * wide: each app stretch in its colour (others grey), plants in green. Whole hours, a step of 1–6 hours
- * between the marks, at least two hours.
+ * between the marks, at least two hours. A little use in the night (under [NIGHT_MIN] minutes before 6)
+ * is left out, so it doesn't squeeze the day.
  */
-internal fun stripHours(uses: List<DayLog.Use>, plants: List<Plant>, dayStart: Long, dayEnd: Long): Triple<Int, Int, Int> {
+internal fun stripHours(all: List<DayLog.Use>, plants: List<Plant>, dayStart: Long, dayEnd: Long): Triple<Int, Int, Int> {
     val hour = 3_600_000L
+    val uses = nightLeftOut(all, dayStart)
     val starts = uses.map { it.start } + plants.map { it.start }
     val ends = uses.map { it.end } + plants.map { it.start + it.minutes * 60_000L }
     if (starts.isEmpty()) return Triple(0, 24, 6)
@@ -221,6 +223,15 @@ internal fun stripHours(uses: List<DayLog.Use>, plants: List<Plant>, dayStart: L
     return Triple(from, to, step)
 }
 
+private const val NIGHT_MIN = 15
+
+/** The day's uses, without the night's (before 6) when they add up to under [NIGHT_MIN] minutes. */
+internal fun nightLeftOut(uses: List<DayLog.Use>, dayStart: Long): List<DayLog.Use> {
+    val six = dayStart + 6 * 3_600_000L
+    val night = uses.filter { it.start < six }
+    return if (night.sumOf { minOf(it.end, six) - it.start } < NIGHT_MIN * 60_000L) uses.filter { it.start >= six } else uses
+}
+
 @Composable
 private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant>, colorOf: Map<String, Color>, marked: String?, onOpen: () -> Unit, modifier: Modifier) = Column(
     modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("The day in order, to the minute", "A nap menete, percre pontosan"), onClick = onOpen).padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
@@ -229,14 +240,19 @@ private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant
     val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
     val (fromH, toH, step) = remember(uses, plants) { stripHours(uses, plants, dayStart, date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()) }
     val from = dayStart + fromH * 3_600_000L
+    val to = dayStart + toH * 3_600_000L
     val span = (toH - fromH) * 3_600_000f
+    // Only what falls in the hours shown.
+    val shown = remember(uses, fromH, toH) { uses.filter { it.end > from && it.start < to } }
     // A small title; a tap opens the day to the minute, said small at the end.
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("THROUGH THE DAY", "A NAP MENETE"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.weight(1f).semantics { heading() })
         Text(tr("to the minute", "percre pontosan"), style = MaterialTheme.typography.labelMedium, color = Brand.Moss)
         Icon(TendIcons.vector("chevron"), null, tint = Brand.Moss, modifier = Modifier.size(14.dp))
     }
-    Canvas(Modifier.fillMaxWidth().weight(1f).heightIn(min = 34.dp).clearAndSetSemantics { contentDescription = tr("The day, hour by hour", "A nap, óráról órára") }) {
+    // The strip itself stays slim, in the middle of the card.
+    Spacer(Modifier.weight(1f))
+    Canvas(Modifier.fillMaxWidth().height(34.dp).clearAndSetSemantics { contentDescription = tr("The day, hour by hour", "A nap, óráról órára") }) {
         // The track sits in the middle; a marked app's stretches stand taller above and below it.
         val lift = 5.dp.toPx()
         val top = lift; val h = size.height - 2 * lift
@@ -244,11 +260,11 @@ private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant
         fun x(t: Long) = size.width * ((t - from) / span).coerceIn(0f, 1f)
         fun bar(s: Long, e: Long, c: Color) = drawRect(c, Offset(x(s), top), Size((x(e) - x(s)).coerceAtLeast(1.5f), h))
         plants.forEach { bar(it.start, it.start + it.minutes * 60_000L, if (it.grown) Brand.Moss else Brand.Moss.copy(alpha = 0.35f)) }
-        uses.forEach { u -> bar(u.start, u.end, colorOf[u.pkg] ?: Brand.Muted.copy(alpha = 0.6f)) }
+        shown.forEach { u -> bar(u.start, u.end, colorOf[u.pkg] ?: Brand.Muted.copy(alpha = 0.6f)) }
         // At each hour mark, a thin line.
         for (hh in fromH + step until toH step step) { val xx = size.width * (hh - fromH) / (toH - fromH); drawLine(Brand.Card, Offset(xx, top), Offset(xx, top + h), 1.dp.toPx()) }
         // The marked app: the same stretches, taller and outlined; the others stay as they are.
-        if (marked != null) uses.filter { it.pkg == marked }.forEach { u ->
+        if (marked != null) shown.filter { it.pkg == marked }.forEach { u ->
             val c = colorOf[u.pkg] ?: Brand.Moss
             val w = (x(u.end) - x(u.start)).coerceAtLeast(3.dp.toPx())
             drawRoundRect(c, Offset(x(u.start), 0f), Size(w, size.height), CornerRadius(3.dp.toPx()))
@@ -264,6 +280,7 @@ private fun DayStrip(date: LocalDate, uses: List<DayLog.Use>, plants: List<Plant
             ps.forEachIndexed { i, p -> p.place((w * (hours[i] - fromH) / (toH - fromH) - p.width / 2).coerceIn(0, w - p.width), 0) }
         }
     }
+    Spacer(Modifier.weight(1f))
 }
 
 @Composable

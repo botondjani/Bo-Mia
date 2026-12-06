@@ -63,6 +63,10 @@ enum class Species(val title: String, val price: Int, val season: Season? = null
     POINSETTIA(tr("Poinsettia", "Mikulásvirág"), 380, special = SpecialTime.ADVENT),
     // Never sold: it grows beside your plant when a friend planted at the same time.
     TWINFLOWER(tr("Twinflower", "Ikervirág"), 0, together = true),
+    // Added later (at the end, so every plant already grown keeps its look).
+    MARIGOLD(tr("Marigold", "Körömvirág"), 180),
+    IRIS(tr("Iris", "Írisz"), 300),
+    HEATHER(tr("Heather", "Hanga"), 240, season = Season.AUTUMN),
     ;
 
     /** Can be bought on [date]: always, in its season, or during its special time. */

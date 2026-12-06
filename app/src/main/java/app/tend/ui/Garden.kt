@@ -114,16 +114,16 @@ internal const val ISLAND_HEIGHT = 0.86f
 /** How tall a plant stands, roughly: what decides who goes to the back. */
 private fun tallness(p: Plant): Float = if (!p.grown) 0.6f + p.size * 0.1f else p.size * when (p.species) {
     Species.SUNFLOWER, Species.FIR -> 1.35f
-    Species.CACTUS, Species.LAVENDER -> 1.1f
+    Species.CACTUS, Species.LAVENDER, Species.IRIS -> 1.1f
     Species.PUMPKIN, Species.STRAWBERRY -> 0.5f
-    Species.FORGET_ME_NOT, Species.DANDELION -> 0.7f
+    Species.FORGET_ME_NOT, Species.DANDELION, Species.HEATHER -> 0.7f
     else -> 0.9f
 }
 
 /** How much ground it needs around it, as a share of the plant unit: a clump spreads as it grows. */
 private fun footprint(p: Plant): Float = if (!p.grown) 0.3f else (0.26f + 0.07f * p.size) * when (p.species) {
     Species.PUMPKIN, Species.PEONY -> 1.3f
-    Species.FERN, Species.HYDRANGEA -> 1.25f
+    Species.FERN, Species.HYDRANGEA, Species.HEATHER -> 1.25f
     Species.SUNFLOWER, Species.SNOWDROP -> 0.8f
     else -> 1f
 }
@@ -589,7 +589,7 @@ fun ShopScreen(
                 Text(tr("The longer a plant grows, the more coins. What you buy stays yours.", "Minél tovább nő egy növény, annál több érme. Amit veszel, megmarad."), style = MaterialTheme.typography.bodySmall)
                 val left = Species.entries.filter { it !in seeds && !it.together && it.season == null && it.special == null }
                 if (left.isEmpty()) Text(tr("You have every seed sold all year. Look in Special for the season's.", "Minden egész évben kapható magod megvan. A Különleges fülön találod az évszak újdonságait."), style = MaterialTheme.typography.bodyMedium, color = Brand.Moss)
-                else Items(left)
+                else Items(left.sortedBy { it.price })
             }
             else -> {
                 // On now: the special time (or the next one), its own seeds and the season's, on a card of its own.
@@ -611,11 +611,11 @@ fun ShopScreen(
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Coral).padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
-                    Items(now)
+                    Items(now.sortedBy { it.price })
                 }
                 // The rest of the year: what comes when, to look forward to.
                 Text(tr("LATER IN THE YEAR", "AZ ÉV TÖBBI RÉSZÉBEN"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(top = 4.dp))
-                Items(special_.filter { !it.forSale(today) })
+                Items(special_.filter { !it.forSale(today) }.sortedBy { it.price })
             }
         }
     }

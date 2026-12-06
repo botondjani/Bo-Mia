@@ -85,6 +85,9 @@ internal fun speciesLine(s: Species): String = when (s) {
     Species.MUSHROOM -> tr("A fairy mushroom! Don't eat it, just look.", "Mesegomba! Megenni nem, csak nézni.")
     Species.POINSETTIA -> tr("The poinsettia: Advent's red star.", "Mikulásvirág: advent piros csillaga.")
     Species.TWINFLOWER -> tr("A twinflower: it only grows when you plant together.", "Ikervirág: csak akkor nő, ha együtt ültettek.")
+    Species.MARIGOLD -> tr("Marigolds: a little sun on a stem.", "Körömvirág: egy kis nap a száron.")
+    Species.IRIS -> tr("An iris stands tall. Straight back, like you.", "Az írisz egyenesen áll. Mint te most.")
+    Species.HEATHER -> tr("Heather keeps the hills purple all autumn.", "A hanga egész ősszel lilán tartja a dombokat.")
 }
 
 /** What Bo says about the season. */
