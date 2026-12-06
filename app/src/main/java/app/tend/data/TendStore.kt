@@ -336,6 +336,29 @@ class TendStore(private val context: Context) {
         get() = prefs.getLong("focus_started", 0)
         set(v) = edit { putLong("focus_started", v) }
 
+    /**
+     * Calls during the running plant ("start-end", end 0 while one is on): nothing in them, nor half a
+     * minute after, counts as using the phone.
+     */
+    val focusCalls: List<LongRange>
+        get() = prefs.getString("focus_calls", "").orEmpty().split(';').mapNotNull { r ->
+            r.split('-').takeIf { it.size == 2 }?.let { (a, b) ->
+                val s = a.toLongOrNull() ?: return@let null
+                val e = b.toLongOrNull()?.takeIf { it > 0 } ?: System.currentTimeMillis()
+                s..(e + CALL_AFTER_MS)
+            }
+        }
+
+    /** A call began ([on]) or ended, while a plant grows. */
+    fun noteCall(on: Boolean, at: Long = System.currentTimeMillis()) {
+        val list = prefs.getString("focus_calls", "").orEmpty().split(';').filter { it.isNotBlank() }.toMutableList()
+        if (on) { if (list.lastOrNull()?.endsWith("-0") != true) list += "$at-0" }
+        else list.lastOrNull()?.takeIf { it.endsWith("-0") }?.let { list[list.lastIndex] = it.removeSuffix("-0") + "-$at" }
+        edit { putString("focus_calls", list.takeLast(20).joinToString(";")) }
+    }
+
+    fun clearCalls() = edit { remove("focus_calls") }
+
     /** A phone-free session the phone interrupted (task id), shown once on the home screen. */
     var timerBroken: String
         get() = prefs.getString("timer_broken", "")!!
@@ -730,6 +753,8 @@ class TendStore(private val context: Context) {
         const val DEFAULT_FOCUS_MINUTES = 45
         private val HEALTH = listOf("shown", "retry", "missed", "gap", "stopped")
         private const val PASS_VALID_MS = 15_000L
+        /** After a call, this long still doesn't count (the call screen closing, back home). */
+        const val CALL_AFTER_MS = 30_000L
         const val QUICK_LOOKS_PER_DAY = 3
         const val GENTLE_DAYS = 2
         const val LOCK_PASS_COINS = 30

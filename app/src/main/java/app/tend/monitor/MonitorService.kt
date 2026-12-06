@@ -69,6 +69,8 @@ class MonitorService : Service() {
     private val peek by lazy { Peek(this) }
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main) // store writes stay on the main thread, like the poll
     private var interceptedPkg: String? = null
+    /** A call was on at the last poll (while a plant grows). */
+    private var wasInCall = false
     private var focusCaughtPkg: String? = null
     /** The paused app last left, and when its chosen time was up: coming back in time skips the pause. */
     private var leftPkg: String? = null
@@ -193,6 +195,12 @@ class MonitorService : Service() {
             }
         }
         getSharedPreferences("tend_monitor", MODE_PRIVATE).edit().putLong("heartbeat", now).apply()
+        // A call while a plant grows (ringing, on the phone, a voice call in an app): noted, so it never wilts it.
+        if (store.focusStartedAt > 0) {
+            val mode = getSystemService(android.media.AudioManager::class.java)?.mode
+            val inCall = mode == android.media.AudioManager.MODE_RINGTONE || mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+            if (inCall != wasInCall) { store.noteCall(inCall, now); wasInCall = inCall }
+        } else wasInCall = false
 
         // Null when the system won't answer (usage access just taken away): nothing new, try again next time.
         // Android sometimes hands an event over a moment late, stamped with an earlier time: the window

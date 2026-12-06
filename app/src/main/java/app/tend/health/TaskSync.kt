@@ -28,6 +28,7 @@ object TaskSync {
         species?.takeIf { it in store.seeds }?.let { store.focusSpecies = it }
         app.tend.data.Friends.doneFireCall(context) // phone down now: a call to the fire is answered
         store.timerBroken = ""
+        store.clearCalls()
         store.focusTimerMinutes = task.target
         store.focusStartedAt = System.currentTimeMillis()
         // Who's planting right now counts as together; more are noted as friends are heard from.
@@ -114,6 +115,6 @@ object TaskSync {
                     list += PhoneFree.Event(e.timeStamp, PhoneFree.Kind.SCREEN_OFF)
             }
         }
-        return PhoneFree.appUseMillis(start, now, list, app.tend.monitor.FocusApps.open(context))
+        return PhoneFree.appUseMillis(start, now, list, app.tend.monitor.FocusApps.open(context), TendStore(context).focusCalls)
     }
 }

@@ -3,7 +3,8 @@ package app.tend.core
 /**
  * Phone-free sessions: the plant grows when the phone wasn't really used for its whole length. Only
  * time in other apps counts: a screen that's just on (the lock screen, the home screen, tend
- * itself, a call) doesn't; [GRACE_SECONDS] covers a moment in another app.
+ * itself, the call screen, the clock) doesn't, nor anything during a call and half a minute after;
+ * [GRACE_SECONDS] covers a moment in another app.
  */
 object PhoneFree {
     const val GRACE_SECONDS = 10L
@@ -19,11 +20,15 @@ object PhoneFree {
      * Time in apps other than [open] between [start] and [now], from usage events in order. The
      * session starts in tend, so nothing is in use at [start].
      */
-    fun appUseMillis(start: Long, now: Long, events: List<Event>, open: Set<String>): Long {
+    fun appUseMillis(start: Long, now: Long, events: List<Event>, open: Set<String>, forgiven: List<LongRange> = emptyList()): Long {
         var fg: String? = null
         var since = start
         var total = 0L
         fun using() = fg != null && fg !in open
+        // A stretch of use, less any part of it during a call (and a moment after).
+        fun add(from: Long, to: Long) {
+            total += ((to - from) - forgiven.sumOf { r -> (minOf(to, r.last) - maxOf(from, r.first)).coerceAtLeast(0L) }).coerceAtLeast(0L)
+        }
         for (e in events) {
             if (e.time < start || e.time > now) continue
             val was = using()
@@ -33,9 +38,9 @@ object PhoneFree {
                 Kind.SCREEN_OFF -> fg = null
             }
             if (!was && using()) since = e.time
-            if (was && !using()) total += e.time - since
+            if (was && !using()) add(since, e.time)
         }
-        if (using()) total += now - since
+        if (using()) add(since, now)
         return total
     }
 
