@@ -52,7 +52,7 @@ class SettingsWorkTest {
 
     @Test fun dayOffLiftsTheNightRest() {
         val h = java.time.LocalTime.now().hour
-        if (h in 3..6) return // the rest would start after it ends
+        if (h in 3..7) return // the rest would start as (or after) it ends at 7:00
         s.eveningFrom = h; s.eveningMode = EveningMode.LOCK
         assertNotNull(s.activeLock("a.b"))
         s.pause(1)

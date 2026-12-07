@@ -22,7 +22,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.togetherWith
-import app.tend.ui.sharedPage
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -710,29 +711,50 @@ class MainActivity : ComponentActivity() {
         // Away from the shop (once it has closed back into the coins): the next one may come from the tab bar.
         LaunchedEffect(page) { if (page != "SHOP" && page != "COLLECTION") { delay(700); app.tend.ui.ShopFromCoins.on = false } }
         androidx.compose.animation.SharedTransitionLayout {
+        // Pages that open out of what was tapped (the gear, the coins, the collection's row) and close back into it.
+        fun origin(p: String) = when (p) { "SETTINGS" -> "settings"; "COLLECTION" -> "collection"; "SHOP" -> "shop".takeIf { app.tend.ui.ShopFromCoins.on }; else -> null }
+        fun closing(from: String, to: String) = origin(from) != null && (from == "SETTINGS" || from == "COLLECTION" || origin(to) == null)
+        fun opening(from: String, to: String) = origin(to) != null && !closing(from, to)
+        val lastPage = remember { arrayOf(page) }
+        // Which page is drawn over which: each one placed relative to the one it came from.
+        val layers = remember { mutableMapOf<String, Float>() }
+        val pageFrom = remember(page) { lastPage[0] }
+        SideEffect { lastPage[0] = page }
         androidx.compose.animation.AnimatedContent(
             page, label = "page",
             transitionSpec = {
-                // Overlapping, never a blank moment between the two pages. Home and stats: quicker, as
-                // today's garden carries over.
-                val day = (targetState == "GARDEN" && initialState == "HOME") || (initialState == "GARDEN" && targetState == "HOME")
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (day) 220 else 360)) togetherWith
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (day) 200 else 300))
+                val below = layers[initialState] ?: 0f
+                val z = if (closing(initialState, targetState)) below - 1f else below + 1f
+                layers[targetState] = z
+                if (opening(initialState, targetState) || closing(initialState, targetState)) {
+                    // The page grows out of (or back into) the spot tapped, over the other one, which stays.
+                    (androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.KeepUntilTransitionsFinished)
+                        .apply { targetContentZIndex = z }
+                } else {
+                    // Overlapping, never a blank moment between the two pages. Home and stats: quicker, as
+                    // today's garden carries over.
+                    val day = (targetState == "GARDEN" && initialState == "HOME") || (initialState == "GARDEN" && targetState == "HOME")
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (day) 220 else 360)) togetherWith
+                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (day) 200 else 300))).apply { targetContentZIndex = z }
+                }
             },
         ) { p ->
+            val grows = if (p == page) opening(pageFrom, p) else closing(p, page)
+            val open by transition.animateFloat(transitionSpec = { androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing) }, label = "open") {
+                if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f
+            }
             androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalShared provides app.tend.ui.SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)) {
             // The four places stay at hand at the bottom; elsewhere (setup, phone down, settings) the page has the screen.
             val tab = when (p) {
                 "HOME" -> app.tend.ui.Tab.HOME; "GARDEN", "INSIGHTS" -> app.tend.ui.Tab.WEEK; "SHOP", "COLLECTION" -> app.tend.ui.Tab.SHOP; "FRIENDS" -> app.tend.ui.Tab.FRIENDS
                 else -> null
             }
+            app.tend.ui.ExpandingPage(origin(p) ?: "", { if (grows) open else 1f }, androidx.compose.ui.Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
-                // Settings and the collection open out of what was tapped (the gear, the collection's row).
-                val opened = when (p) { "SETTINGS" -> "settings"; "COLLECTION" -> "collection"; "SHOP" -> "shop".takeIf { app.tend.ui.ShopFromCoins.on }; else -> null }
                 // A card opened from deep inside a page (the seeds from their bag) sits on the page's own layer.
                 val overlay = remember { app.tend.ui.PageOverlay() }
                 androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalPageOverlay provides overlay) {
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).then(if (opened != null) androidx.compose.ui.Modifier.sharedPage(opened) else androidx.compose.ui.Modifier)) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
                         pageContent(p)
                         overlay.content?.invoke()
                     }
@@ -740,6 +762,7 @@ class MainActivity : ComponentActivity() {
                 if (tab != null) app.tend.ui.TabBar(tab) { t ->
                     screen = when (t) { app.tend.ui.Tab.HOME -> Screen.HOME; app.tend.ui.Tab.WEEK -> Screen.GARDEN; app.tend.ui.Tab.SHOP -> { shopBack = Screen.HOME; app.tend.ui.ShopFromCoins.on = false; Screen.SHOP }; app.tend.ui.Tab.FRIENDS -> Screen.FRIENDS }
                 }
+            }
             }
             }
         }

@@ -304,7 +304,10 @@ fun HomeScreen(
         if (main != "phone") PhoneDown()
 
         // The week at a glance: which days something grew.
-        WeekStrip(garden, onOpenGarden)
+        // The week's run: a tap opens the streak, out of the strip and back into it.
+        var streakOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        WeekStrip(garden, Modifier.origin(origins, "streak")) { streakOpen = true }
+        if (streakOpen) ExpandFrom(origins, "streak", onClosed = { streakOpen = false }, overPage = true, color = Brand.Card) { close -> StreakCard(garden, close) }
 
         TodayGardenCard(garden, screenDays, avatar = avatar, onOpenToday = onOpenToday, onOpen = onOpenGarden)
     }
@@ -593,8 +596,8 @@ private fun TodoList(items: List<@Composable () -> Unit>) {
  * (today ringed, days to come faint), and how many days something grew. A tap opens the stats.
  */
 @Composable
-private fun WeekStrip(plants: List<app.tend.core.Plant>, onOpen: () -> Unit) = Row(
-    Modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("This week", "A hét"), onClick = onOpen).padding(horizontal = 14.dp, vertical = 10.dp),
+private fun WeekStrip(plants: List<app.tend.core.Plant>, modifier: Modifier, onOpen: () -> Unit) = Row(
+    modifier.fillMaxWidth().surface(radius = 20.dp).tappable(label = tr("The streak", "A sorozat"), onClick = onOpen).padding(horizontal = 14.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val today = java.time.LocalDate.now()
@@ -613,7 +616,7 @@ private fun WeekStrip(plants: List<app.tend.core.Plant>, onOpen: () -> Unit) = R
     Row(Modifier.weight(1f)) {
         for (d in 0..6) {
             val date = week.start.plusDays(d.toLong())
-            val best = byDay[date]?.maxByOrNull { it.minutes }
+            val best = byDay[date]?.firstOrNull()
             // Joined to the day before and after when those grew too: the run, drawn.
             val joinLeft = best != null && d > 0 && byDay[date.minusDays(1)] != null
             val joinRight = best != null && d < 6 && byDay[date.plusDays(1)] != null
@@ -626,15 +629,7 @@ private fun WeekStrip(plants: List<app.tend.core.Plant>, onOpen: () -> Unit) = R
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        Modifier.size(30.dp).clip(CircleShape).background(if (best != null) Brand.Leaf else Brand.Sage)
-                            .border(if (date == today) 2.dp else 0.dp, if (date == today) Brand.Moss else Color.Transparent, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (best != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                            drawPlant(best.species, 3, true, size.width / 2, size.height * 0.9f, size.width * (if (best.species == app.tend.core.Species.SUNFLOWER) 0.75f else 0.95f), seed = 2)
-                        }
-                    }
+                    DayDot(grew = best != null, today = date == today, size = 30.dp)
                 }
                 Text(
                     date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale).take(3),
@@ -643,4 +638,67 @@ private fun WeekStrip(plants: List<app.tend.core.Plant>, onOpen: () -> Unit) = R
             }
         }
     }
+}
+
+/** A day of the run: the little sprout (as on the seed bag and the Today tab) when something grew. */
+@Composable
+private fun DayDot(grew: Boolean, today: Boolean, size: androidx.compose.ui.unit.Dp) = Box(
+    Modifier.size(size).clip(CircleShape).background(if (grew) Brand.Leaf else Brand.Sage)
+        .border(if (today) 2.dp else 0.dp, if (today) Brand.Moss else Color.Transparent, CircleShape),
+    contentAlignment = Alignment.Center,
+) {
+    if (grew) androidx.compose.material3.Icon(TendIcons.vector("sprout"), null, tint = Brand.Moss, modifier = Modifier.size(size * 0.6f))
+}
+
+/**
+ * The streak, on a card of its own: the days in a row, the best run, the last five weeks with a sprout
+ * on each day something grew, and what keeps it going. Kind: a missed day loses nothing.
+ */
+@Composable
+private fun StreakCard(plants: List<app.tend.core.Plant>, onClose: () -> Unit) = Column(
+    Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+) {
+    val today = java.time.LocalDate.now()
+    val streak = androidx.compose.runtime.remember(plants) { app.tend.core.Streak.current(plants, today) }
+    val best = androidx.compose.runtime.remember(plants) { app.tend.core.Streak.best(plants) }
+    val grew = androidx.compose.runtime.remember(plants) { plants.filter { it.grown && !it.species.together }.map { it.date() }.toSet() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        DayDot(grew = true, today = false, size = 52.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tr("IN A ROW", "SOROZAT"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted)
+            Text(tr("$streak day${if (streak == 1) "" else "s"}", "$streak nap"), style = MaterialTheme.typography.headlineMedium, color = Brand.Moss)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(tr("BEST", "LEGJOBB"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted)
+            Text(tr("$best day${if (best == 1) "" else "s"}", "$best nap"), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    // The last five weeks, Monday first; today ringed, the days to come faint.
+    val first = app.tend.core.Period.WEEK.range(today).start.minusWeeks(4)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row {
+            for (d in 0..6) Text(
+                first.plusDays(d.toLong()).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale).take(3),
+                style = MaterialTheme.typography.labelSmall, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
+            )
+        }
+        for (w in 0..4) Row {
+            for (d in 0..6) {
+                val date = first.plusDays(w * 7L + d)
+                Box(Modifier.weight(1f).graphicsLayer { alpha = if (date > today) 0.35f else 1f }, contentAlignment = Alignment.Center) {
+                    DayDot(grew = date in grew, today = date == today, size = 34.dp)
+                }
+            }
+        }
+    }
+    Text(
+        when {
+            today in grew -> tr("Something grew today: the run goes on.", "Ma már nőtt valami: a sorozat megy tovább.")
+            streak > 0 -> tr("Nothing yet today: one small plant, and the run goes on.", "Ma még nem nőtt semmi: egy kis növény, és megy tovább a sorozat.")
+            else -> tr("Grow something today, and a new run begins.", "Nőjön ma valami, és indul egy új sorozat.")
+        } + tr(" If it breaks, nothing is lost.", " Ha megszakad, semmi nem vész el."),
+        style = MaterialTheme.typography.bodyMedium, color = Brand.Muted,
+    )
+    SecondaryButton(tr("Close", "Bezárás"), onClose)
 }

@@ -16,7 +16,7 @@ class GentleDaysTest {
         val s = TendStore(ctx)
         // The night rest, starting this hour (it lasts until 7:00).
         val h = java.time.LocalTime.now().hour
-        if (h in 3..6) return // the rest would start after it ends: nothing to check at this hour
+        if (h in 3..7) return // the rest would start as (or after) it ends at 7:00: nothing to check at this hour
         s.eveningFrom = h; s.eveningMode = EveningMode.LOCK
         val day = 24 * 3_600_000L
         s.onboardedAt = System.currentTimeMillis()

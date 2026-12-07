@@ -450,7 +450,11 @@ class MonitorService : Service() {
     /** Every 15 minutes: a finished phone-down session even when tend isn't open. */
     private suspend fun backgroundSync() {
         if (!store.onboarded) return
-        runCatching { app.tend.health.TaskSync.hearFriendsIfDue(this); app.tend.health.TaskSync.sync(this) }
+        runCatching {
+            app.tend.health.TaskSync.hearFriendsIfDue(this)
+            // A plant that ended: friends see it now, not only when tend is opened next.
+            if (app.tend.health.TaskSync.sync(this) != null) app.tend.data.Account.saveProfile(this)
+        }
         app.tend.widget.Widgets.refresh(this)
         // The finished days' app use, before Android forgets it (kept a month, on the phone only).
         DayLog.keep(this)

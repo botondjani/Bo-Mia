@@ -299,12 +299,12 @@ fun PageHeader(
     CoinPill(
         coins,
         Modifier.height(40.dp).then(
-            if (onCoins != null) Modifier.sharedPage("shop", source = true).clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása")) { ShopFromCoins.on = true; onCoins() } else Modifier,
+            if (onCoins != null) Modifier.pageOrigin("shop").clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása")) { ShopFromCoins.on = true; onCoins() } else Modifier,
         ),
     )
     Spacer(Modifier.width(8.dp))
     // Settings open out of the gear, and close back into it.
-    IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings, Modifier.sharedPage("settings", source = true))
+    IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings, Modifier.pageOrigin("settings"))
 }
 
 /** Today, as the headers say it: "Saturday, December 5" / "december 5., szombat". */

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.DisposableEffect
@@ -70,26 +71,39 @@ fun Modifier.swimIn(fromLeft: Boolean, delayMs: Int = 0): Modifier {
     }
 }
 
+/** Where the pages that open out of a tap were tapped: the gear, the coins, the collection's row. */
+val PageOrigins = Origins()
+
+/** Marks where page [key] opens out of (and closes back into). */
+fun Modifier.pageOrigin(key: String): Modifier = onGloballyPositioned { PageOrigins.bounds[key] = it.boundsInWindow() }
+
 /**
- * A page that opens out of what was tapped ([key]: the same on the button and on the page) and, closed,
- * shrinks back into it, across the pages' own transition.
+ * A page opening out of where [key] was tapped as [k] goes from 0 to 1, and closing back into it as it
+ * goes back: the frame grows from that spot, the page fades in as it does (the same as [ExpandFrom]).
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.sharedPage(key: String, radius: androidx.compose.ui.unit.Dp = 24.dp, source: Boolean = false): Modifier {
-    val s = LocalShared.current ?: return this
-    return with(s.shared) {
-        this@sharedPage.sharedBounds(
-            rememberSharedContentState("page-$key"), s.visibility,
-            // What was tapped keeps its size and fades at once; the page fades in as it grows.
-            enter = if (source) fadeIn(tween(180, 240)) else fadeIn(tween(260, 80)),
-            exit = if (source) fadeOut(tween(90)) else fadeOut(tween(160)),
-            boundsTransform = { _, _ -> tween(420, easing = FastOutSlowInEasing) },
-            // The page as it is, cut to the growing frame from its top: it comes out of the very spot tapped.
-            resizeMode = if (source) SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.None, Alignment.Center)
-                else SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.Crop, Alignment.TopCenter),
-            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(radius)),
-        )
+fun ExpandingPage(key: String, k: () -> Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val target = remember { arrayOf(Rect.Zero) }
+    val startR = with(LocalDensity.current) { 20.dp.toPx() }
+    Box(
+        modifier.onPlaced { target[0] = it.boundsInWindow() }
+            .graphicsLayer {
+                val t = target[0]; val f = PageOrigins.bounds[key] ?: t
+                val p = k()
+                var sx = 1f; var sy = 1f
+                if (t.width > 0f && t.height > 0f && p < 1f) {
+                    sx = lerp(f.width, t.width, p) / t.width; sy = lerp(f.height, t.height, p) / t.height
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = sx; scaleY = sy
+                    translationX = lerp(f.left, t.left, p) - t.left
+                    translationY = lerp(f.top, t.top, p) - t.top
+                }
+                val r = (lerp(startR, 0f, p) / minOf(sx, sy).coerceAtLeast(0.02f)).coerceAtMost(minOf(t.width, t.height) / 2f)
+                shape = RoundedCornerShape(r); clip = p < 1f
+            }
+            .drawBehind { drawRect(androidx.compose.ui.graphics.lerp(Brand.Card, Brand.Sage, (k() * 2f).coerceAtMost(1f))) },
+    ) {
+        Box(Modifier.graphicsLayer { alpha = ((k() - 0.3f) / 0.5f).coerceIn(0.004f, 1f) }) { content() }
     }
 }
 
@@ -144,7 +158,7 @@ fun ExpandFrom(
             val startR = with(density) { 18.dp.toPx() }
             val endR = with(density) { (if (page) 0.dp else 28.dp).toPx() }
             Box(
-                (if (page) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 24.dp).widthIn(max = 460.dp).fillMaxWidth())
+                (if (page) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).imePadding().padding(horizontal = 16.dp, vertical = 24.dp).widthIn(max = 460.dp).fillMaxWidth())
                     .onPlaced { target[0] = it.boundsInWindow() }
                     .graphicsLayer {
                         val t = target[0]; val f = from.bounds[key] ?: t
@@ -164,7 +178,8 @@ fun ExpandFrom(
                     .drawBehind { drawRect(androidx.compose.ui.graphics.lerp(fromColor, color, (p.value * 2f).coerceAtMost(1f))) }
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
-                Box(Modifier.graphicsLayer { alpha = ((p.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }) { content(close) }
+                // Never quite 0: the content is drawn (and kept) from the first frame, not halfway through.
+                Box(Modifier.graphicsLayer { alpha = ((p.value - 0.4f) / 0.6f).coerceIn(0.004f, 1f) }) { content(close) }
             }
         }
     }

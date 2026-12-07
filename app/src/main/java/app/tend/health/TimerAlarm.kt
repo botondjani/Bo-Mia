@@ -99,7 +99,11 @@ class TimerReceiver : BroadcastReceiver() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
                 TaskSync.hearFriendsIfDue(context)
-                TaskSync.checkTimer(context)?.let { TimerAlarm.notify(context, it) }
+                TaskSync.checkTimer(context)?.let {
+                    TimerAlarm.notify(context, it)
+                    // Friends see what grew (or wilted) now, not only when tend is opened next.
+                    runCatching { app.tend.data.Account.saveProfile(context) }
+                }
             } finally { done.finish() }
         }
     }

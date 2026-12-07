@@ -135,7 +135,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
         } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Adding someone: invite, or type the code someone sent.
             SecondaryButton(tr("Invite a friend", "Meghívás"), { inviteFrom = "invite"; inviting = true }, modifier = Modifier.weight(1f).origin(origins, "invite"))
-            SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f))
+            SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f).origin(origins, "code"))
         }
         if (signedIn) {
             val list = friends.orEmpty()
@@ -166,7 +166,9 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     visiting?.let { f ->
         ExpandFrom(origins, f.id, onClosed = { visiting = null }, overPage = true, color = Brand.Card) { close -> FriendGarden(f, onPlant = { visiting = null; onPlantWith(f.name) }, onClose = close) }
     }
-    if (typing) EnterCodeDialog(onDismiss = { typing = false }) { code -> typing = false; note = null; scope.launch { lookUp(code) } }
+    if (typing) ExpandFrom(origins, "code", onClosed = { typing = false }, overPage = true, color = Brand.Card) { close ->
+        EnterCodeDialog(onDismiss = close) { code -> close(); note = null; scope.launch { lookUp(code) } }
+    }
     asking?.let { (code, owner) ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { asking = null },
@@ -336,18 +338,28 @@ internal fun Face(companion: String, sizeDp: Int) {
 private fun InviteDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf<String?>(null) }
+    // The code as last known straight away (it doesn't change), then checked; the QR made off the main thread.
+    val prefs = remember { context.getSharedPreferences(app.tend.data.Account.PREFS_NAME, android.content.Context.MODE_PRIVATE) }
+    var code by remember { mutableStateOf(prefs.getString("my_invite", null)) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { code = Friends.myInvite(context); failed = code == null }
+    LaunchedEffect(Unit) {
+        val fresh = Friends.myInvite(context)
+        if (fresh != null) { code = fresh; prefs.edit().putString("my_invite", fresh).apply() }
+        failed = code == null
+    }
+    val qr by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, code) {
+        value = code?.let { c -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { qrBitmap(Friends.inviteLink(c), 480).asImageBitmap() } }
+    }
     run {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(tr("Invite a friend", "Hívj meg egy barátot"), style = MaterialTheme.typography.titleLarge)
             val c = code
             when {
                 c != null -> {
-                    val qr = remember(c) { qrBitmap(Friends.inviteLink(c), 480).asImageBitmap() }
                     Box(Modifier.size(200.dp).clip(RoundedCornerShape(20.dp)).background(androidx.compose.ui.graphics.Color.White).padding(12.dp)) {
-                        Image(qr, tr("QR code for your invite", "QR-kód a meghívódhoz"), Modifier.fillMaxWidth())
+                        androidx.compose.animation.AnimatedVisibility(qr != null, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200))) {
+                            qr?.let { Image(it, tr("QR code for your invite", "QR-kód a meghívódhoz"), Modifier.fillMaxWidth()) }
+                        }
                     }
                     Text(tr("Scan it with their phone's camera, or send the link.", "Olvassa be a telefonja kamerájával, vagy küldd el a linket."), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     Text(c.chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 4.sp), color = Brand.Moss)
@@ -368,8 +380,8 @@ private fun InviteDialog(onDismiss: () -> Unit) {
 private fun EnterCodeDialog(onDismiss: () -> Unit, onCode: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val code = Friends.codeFrom(text)
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().surface(radius = 28.dp).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    run {
+        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(tr("Enter a friend's code", "Add meg egy barátod kódját"), style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 text, { text = it.take(80) }, placeholder = { Text(tr("ABC 234, or their link", "ABC 234, vagy a linkje")) }, singleLine = true,
