@@ -553,7 +553,6 @@ private fun StrictPage(strict: Boolean, endsAt: Long, onStrict: (Boolean, Int) -
     }
     Group(tr("WHILE IT HOLDS", "AMÍG TART")) {
         listOf(
-            Triple("hourglass", tr("A 10-second pause", "10 mp várakozás"), tr("Before a picked app opens, not 5", "Egy kiválasztott app előtt, 5 helyett")),
             Triple("lock", tr("Minutes only go down", "A keret csak csökkenhet"), tr("The day's and the morning's too; and no app can be taken off", "A napi és a reggeli is; appot elvenni sem lehet")),
             Triple("dial", tr("The pause for every picked app", "Minden kiválasztott appnál Megállító"), tr("\"Only Reels and Shorts closed\" waits until it ends", "A „Csak Reels és Shorts zárva” addig szünetel")),
             Triple("clock", tr("A break after 15 minutes", "15 perc után szünet"), tr("In a row in picked apps: back to the home screen", "Egyhuzamban a kiválasztott appokban: vissza a főképernyőre")),
@@ -585,7 +584,7 @@ private fun StrictPage(strict: Boolean, endsAt: Long, onStrict: (Boolean, Int) -
             text = {
                 Text(
                     (when (days) { 7 -> tr("For a week, ", "Egy hétig "); 30 -> tr("For a month, ", "Egy hónapig "); else -> tr("Until you turn it off, ", "Amíg ki nem kapcsolod, ") }) +
-                        tr("a picked app waits 10 seconds before it opens (every picked app, Reels and Shorts only too), after 15 minutes in a row it's back to the home screen, the phone down opens 5 to 25 minutes a plant, the day's and the morning's minutes can only go down, no app can be taken off, night rest stays on if it's on, and there's no day off.\n\nTo end it early, hold the button for 7 seconds on this page: it ends at midnight.", "a kiválasztott appok 10 másodperc után nyílnak (mindegyik Megállítóval, a Reels/Shorts-os is), 15 perc egyhuzamban után a főképernyő jön, a letett telefon növényenként 5–25 percet nyit, a napi és a reggeli keret csak csökkenhet, appot elvenni nem lehet, a bekapcsolt éjszakai pihenő marad, és nincs szabadnap.\n\nHa korábban abbahagynád, ezen az oldalon tartsd nyomva a gombot 7 másodpercig: éjfélkor véget ér.")
+                        tr("every picked app has the pause (Reels and Shorts only too), after 15 minutes in a row it's back to the home screen, the phone down opens 5 to 25 minutes a plant, the day's and the morning's minutes can only go down, no app can be taken off, night rest stays on if it's on, and there's no day off.\n\nTo end it early, hold the button for 7 seconds on this page: it ends at midnight.", "minden kiválasztott appnál Megállító van (a Reels/Shorts-osnál is), 15 perc egyhuzamban után a főképernyő jön, a letett telefon növényenként 5–25 percet nyit, a napi és a reggeli keret csak csökkenhet, appot elvenni nem lehet, a bekapcsolt éjszakai pihenő marad, és nincs szabadnap.\n\nHa korábban abbahagynád, ezen az oldalon tartsd nyomva a gombot 7 másodpercig: éjfélkor véget ér.")
                 )
             },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm = false; onStrict(true, days) }) { Text(tr("Turn it on", "Bekapcsolom"), color = Brand.Moss) } },

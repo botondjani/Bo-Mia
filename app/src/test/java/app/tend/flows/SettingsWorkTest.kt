@@ -18,9 +18,9 @@ class SettingsWorkTest {
     @Test fun strictModeSetsTheWait() {
         // One switch: 5 seconds, or 10 in Strict mode (an old "Easy" is just the normal now).
         s.strictLevel = StrictLevel.EASY
-        assertEquals(5, Budget.openDelaySeconds(s.effectiveStrict))
+        assertEquals(7, Budget.openDelaySeconds(s.effectiveStrict))
         s.setStrict(true)
-        assertEquals(10, Budget.openDelaySeconds(s.effectiveStrict))
+        assertEquals(7, Budget.openDelaySeconds(s.effectiveStrict))
     }
 
     @Test fun nightRestClosesFromItsHourUntilSeven() {

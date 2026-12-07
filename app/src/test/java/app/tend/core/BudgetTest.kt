@@ -28,10 +28,10 @@ class BudgetTest {
 
     @Test fun `opens wait a fixed 5 s, 10 s in strict mode`() {
         // The same every time, evening or not: easy to tell.
-        assertEquals(5, Budget.openDelaySeconds(StrictLevel.BALANCED, 0))
-        assertEquals(5, Budget.openDelaySeconds(StrictLevel.BALANCED, 40, evening = true))
-        assertEquals(10, Budget.openDelaySeconds(StrictLevel.STRICT, 40))
-        assertEquals(3, Budget.openDelaySeconds(StrictLevel.EASY, 0)) // the first gentle days only
+        assertEquals(7, Budget.openDelaySeconds(StrictLevel.BALANCED, 0))
+        assertEquals(7, Budget.openDelaySeconds(StrictLevel.BALANCED, 40, evening = true))
+        assertEquals(7, Budget.openDelaySeconds(StrictLevel.STRICT, 40))
+        assertEquals(7, Budget.openDelaySeconds(StrictLevel.EASY, 0)) // the same in every mode
     }
 
     @Test fun `only unused minutes grow the garden, overuse does not carry over`() {

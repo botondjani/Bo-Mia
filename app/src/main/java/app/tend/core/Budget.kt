@@ -61,12 +61,11 @@ object Budget {
     /** At zero, the picked apps stay closed until tomorrow. */
     fun isLocked(cfg: BudgetConfig, day: DayState): Boolean = remainingMinutes(cfg, day) <= 0
 
-    /** The Megállító's wait before a picked app opens: 5 seconds, 10 in Strict mode. */
+    /** The Megállító's wait before a picked app opens: always the same 7 seconds, in every mode. */
+    const val OPEN_WAIT_SECONDS = 7
+
     @Suppress("UNUSED_PARAMETER")
-    fun openDelaySeconds(level: StrictLevel, earlierThisHour: Int = 0, evening: Boolean = false): Int = when (level) {
-        // Fixed, so it's always clear: 5 seconds, 10 in Strict mode (3 only in the first gentle days).
-        StrictLevel.EASY -> 3; StrictLevel.BALANCED -> 5; StrictLevel.STRICT -> 10
-    }
+    fun openDelaySeconds(level: StrictLevel, earlierThisHour: Int = 0, evening: Boolean = false): Int = OPEN_WAIT_SECONDS
 
     /** What the evening adds to the Megállító's wait. */
     const val EVENING_EXTRA_SECONDS = 5

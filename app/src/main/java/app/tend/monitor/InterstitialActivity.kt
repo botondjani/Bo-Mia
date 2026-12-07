@@ -201,7 +201,7 @@ class InterstitialActivity : ComponentActivity() {
         // Simple on purpose: which app, Bo while the wait runs out, one line, and the ways out and in.
         PauseLayout(
             pkg, v.label,
-            note = if (v.timeUp) tr("time's up", "lejárt az idő") else tr("${ordinal(v.opensToday)} open today", "ma ${v.opensToday}. megnyitás"),
+            note = if (v.timeUp) tr("time's up", "lejárt az idő") else null,
             figure = { PauseBo(store.avatar, Mood.SCROLLING, progress = if (v.delaySeconds > 0) 1f - left / v.delaySeconds.toFloat() else null) },
             title = app.tend.ui.brandTend(
                 if (v.timeUp) { if (v.chosen > 0) tr("You chose ${v.chosen} minutes, and they're up.", "${v.chosen} percet választottál, letelt.") else tr("Those were your minutes. Still worth it?", "Ennyi volt a kért időd. Megéri még?") }
@@ -209,8 +209,6 @@ class InterstitialActivity : ComponentActivity() {
             ),
             fact = "hourglass" to when {
                 store.focusStartedAt > 0 -> tr("${v.remaining}\u00A0min left today · opening wilts your plant", "Ma még ${v.remaining}\u00A0perc · a megnyitás elhervasztja a növényed")
-                // From the third open within an hour the wait grows: it says so, with why.
-                v.thisHour >= 3 && !v.timeUp -> tr("${v.remaining}\u00A0min left · ${ordinal(v.thisHour)} open this hour, so ${v.delaySeconds}\u00A0s", "Ma még ${v.remaining}\u00A0perc · ebben az órában ${v.thisHour}. alkalom, ezért ${v.delaySeconds}\u00A0mp")
                 else -> tr("${v.remaining}\u00A0min left today", "Ma még ${v.remaining}\u00A0perced van")
             },
         ) {
@@ -335,14 +333,6 @@ class InterstitialActivity : ComponentActivity() {
     private fun goHome() {
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
-    }
-
-    private fun ordinal(n: Int) = n.toString() + when {
-        n % 100 in 11..13 -> "th"
-        n % 10 == 1 -> "st"
-        n % 10 == 2 -> "nd"
-        n % 10 == 3 -> "rd"
-        else -> "th"
     }
 
     companion object {
