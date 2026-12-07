@@ -426,14 +426,37 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
     // Now and then, on his own, Bo goes over to the plant: waters it, or leans in to smell it (and sometimes
     // says so), then back to his place. Not while he's dozing, nor in the middle of something else.
     val lean = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    var reading by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // By day, now and then, a butterfly comes to the plant: round it twice, and off again.
+    val visit = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val wings by t2.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(240, easing = androidx.compose.animation.core.LinearEasing)), label = "wings")
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        var k = 0
+        while (true) {
+            kotlinx.coroutines.delay(45_000L + (k * 9_173L) % 30_000L)
+            if (sky.night) continue
+            visit.snapTo(0f); visit.animateTo(1f, tween(7000, easing = androidx.compose.animation.core.LinearEasing)); visit.snapTo(0f)
+            if (k % 2 == 0 && said == null) said = tr("Look, a butterfly!", "Nézd, egy pillangó!")
+            k++
+        }
+    }
     val dozingNow by androidx.compose.runtime.rememberUpdatedState(dozing)
     androidx.compose.runtime.LaunchedEffect(Unit) {
         var k = 0
         while (true) {
             kotlinx.coroutines.delay(30_000L + (k * 7_919L) % 25_000L)
-            if (dozingNow || watering || walk.value != 0f) continue
+            if (dozingNow || watering || walk.value != 0f || reading) continue
+            // Every third time he stays put and reads a little, his book open, while it grows.
+            if (k % 3 == 2) {
+                reading = true
+                if (said == null) said = tr("I'll read a little while it grows.", "Olvasok egy kicsit, amíg nő.")
+                kotlinx.coroutines.delay(7000)
+                reading = false
+                k++
+                continue
+            }
             walk.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            if (k % 2 == 0) {
+            if (k % 3 == 0) {
                 watering = true; shake(plantWiggle)
                 kotlinx.coroutines.delay(2200)
                 watering = false
@@ -512,15 +535,27 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                             plantOnIsland(species, now.size, size.width, size.height, 3, growth = 0.55f + 0.45f * progress, cxFrac = 0.4f, scale = 1.35f)
                         }
                     }
+                    // The butterfly's visit: in from the upper right, twice round the plant, off to the upper left.
+                    if (visit.value > 0f) {
+                        val v = visit.value
+                        val a = v * 4f * Math.PI.toFloat()
+                        val ox = -0.086f + 0.15f * kotlin.math.cos(a)
+                        val oy = -0.16f + 0.07f * kotlin.math.sin(a)
+                        val inOut = when { v < 0.18f -> 1f - v / 0.18f; v > 0.82f -> -(v - 0.82f) / 0.18f; else -> 0f }
+                        val bs = d * 0.07f
+                        Butterfly(bs, wings, Modifier.align(Alignment.Center).offset(
+                            x = d * (ox + (if (inOut > 0f) 0.45f * inOut else 0.45f * inOut)), y = d * (oy - 0.4f * kotlin.math.abs(inOut)),
+                        ))
+                    }
                     // Bo on the grass, to the right; what he says above him.
                     val bo = d * 0.2f
                     Box(Modifier.align(Alignment.Center).offset(x = d * 0.2f, y = d * 0.13f - bo / 2).graphicsLayer { translationX = -d.toPx() * 0.09f * walk.value }) {
                         // The can, held out toward the plant, water falling.
-                        if (watering) WateringCan(bo * 0.8f, -1f, drip, Modifier.align(Alignment.TopStart).offset(x = -bo * 0.62f, y = bo * 0.02f))
+                        if (watering) WateringCan(bo * 0.8f, -1f, drip, Modifier.align(Alignment.TopStart).offset(x = -bo * 0.5f, y = bo * 0.18f))
                         Box(
                             Modifier.graphicsLayer { translationY = -14f * density * hop.value; rotationZ = 14f * wiggle.value - 12f * lean.value }
                                 .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) { pokeBo() },
-                        ) { CharacterView(avatar, if (dozing) app.tend.core.Mood.SLEEPY else app.tend.core.Mood.HAPPY, bo) }
+                        ) { CharacterView(avatar, if (dozing) app.tend.core.Mood.SLEEPY else if (reading) app.tend.core.Mood.TIRED else app.tend.core.Mood.HAPPY, bo) }
                         // A heart rising from him, fading.
                         if (heart.value < 1f) Text(
                             "♥", color = Color(0xFFE86C9A), style = MaterialTheme.typography.titleMedium,

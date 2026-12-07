@@ -31,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -196,14 +198,35 @@ fun BoOnIsland(avatar: Avatar, plants: List<Plant>, width: Dp, line: () -> Strin
         }
     }
     LaunchedEffect(said) { if (said != null) { delay(4000); said = null } }
+    // Now and then, while he's standing about: a little happy dance (hops and a sway, a note rising),
+    // or a butterfly comes down and sits on his head a moment, then flies off.
+    val dance = remember { Animatable(0f) }
+    val fly = remember { Animatable(0f) }
+    val wings by t.animateFloat(0f, 1f, infiniteRepeatable(tween(240, easing = LinearEasing)), label = "wings")
+    LaunchedEffect(Unit) {
+        var k = 0
+        while (true) {
+            delay(16_000L + (k * 5_311L) % 12_000L)
+            if (doing != Doing.IDLE || hop.value != 0f) { k++; continue }
+            if (k % 2 == 0) {
+                scope.launch { dance.snapTo(0f); dance.animateTo(1f, tween(1300, easing = LinearEasing)); dance.snapTo(0f) }
+                repeat(3) { hop.animateTo(0.55f, tween(150)); hop.animateTo(0f, tween(180)) }
+            } else {
+                fly.snapTo(0f); fly.animateTo(1f, tween(1700, easing = FastOutSlowInEasing))
+                delay(3200)
+                fly.animateTo(2f, tween(1500, easing = FastOutSlowInEasing)); fly.snapTo(0f)
+            }
+            k++
+        }
+    }
 
     val walking = doing == Doing.WALK
     Box(
         Modifier.offset(x = width * x.value - bo / 2, y = width * y.value - bo * 0.92f)
             .graphicsLayer {
                 translationY = -bo.toPx() * (0.25f * hop.value + if (walking) 0.05f * kotlin.math.abs(kotlin.math.sin(step * Math.PI.toFloat())) else 0f)
-                // Leaning in to smell it.
-                rotationZ = if (doing == Doing.SNIFF) facing * 10f else 0f
+                // Leaning in to smell it; swaying when he dances.
+                rotationZ = (if (doing == Doing.SNIFF) facing * 10f else 0f) + 12f * kotlin.math.sin(dance.value * 4f * Math.PI.toFloat())
             }
             .tappable(label = tr("Talk to ${avatar.displayName}", "Beszélgetés: ${avatar.displayName}")) {
                 said = line()
@@ -212,9 +235,28 @@ fun BoOnIsland(avatar: Avatar, plants: List<Plant>, width: Dp, line: () -> Strin
     ) {
         CharacterView(avatar, Mood.HAPPY, bo, Modifier.graphicsLayer { scaleX = if (facing < 0) 1f else -1f })
     }
+    // The dance's note, rising and fading.
+    if (dance.value > 0f) Text(
+        "♪", style = MaterialTheme.typography.titleMedium, color = Brand.Moss,
+        modifier = Modifier.offset(x = width * x.value + bo * 0.3f, y = width * y.value - bo * 1.2f)
+            .graphicsLayer { translationY = -bo.toPx() * 0.6f * dance.value; alpha = 1f - dance.value },
+    )
+    // The butterfly: in from the upper right, down onto his head, then off to the upper left.
+    if (fly.value > 0f) {
+        val head = Offset(width.value * x.value, width.value * y.value - bo.value * 0.98f)
+        val p = fly.value
+        val (from, to, q) = if (p <= 1f) Triple(Offset(head.x + bo.value * 1.7f, head.y - bo.value * 1.5f), head, p) else Triple(head, Offset(head.x - bo.value * 1.9f, head.y - bo.value * 1.7f), p - 1f)
+        val wobble = if (p <= 1f) kotlin.math.sin(q * 3f * Math.PI.toFloat()) * bo.value * 0.18f * (1f - q) else kotlin.math.sin(q * 3f * Math.PI.toFloat()) * bo.value * 0.18f
+        val bs = bo * 0.34f
+        // Resting on his head, the wings beat slowly; flying, fast.
+        Butterfly(bs, if (p == 1f) wings * 0.3f else wings, Modifier.offset(
+            x = (from.x + (to.x - from.x) * q).dp - bs / 2,
+            y = (from.y + (to.y - from.y) * q + wobble).dp - bs / 2,
+        ))
+    }
     if (doing == Doing.WATER) WateringCan(
         bo * 0.72f, facing, drip,
-        Modifier.offset(x = width * x.value + (if (facing < 0) -bo * 1.0f else bo * 0.28f), y = width * y.value - bo * 0.92f),
+        Modifier.offset(x = width * x.value + (if (facing < 0) -bo * 0.95f else bo * 0.23f), y = width * y.value - bo * 0.72f),
     )
     AnimatedVisibility(
         said != null,
@@ -244,4 +286,24 @@ internal fun islandLine(plants: List<Plant>, tap: Int, date: LocalDate = LocalDa
         seasonLine(Season.of(date)),
         if (plants.any { !it.grown }) tr("I like the wilted one too.", "Az elhervadtat is szeretem.") else tr("I watered them all.", "Mindet megöntöztem."),
     )[tap % 4]
+}
+
+/** A small butterfly seen from the front, its wings beating ([flap] going round 0..1). */
+@Composable
+internal fun Butterfly(size: Dp, flap: Float, modifier: Modifier = Modifier) = androidx.compose.foundation.Canvas(modifier.size(size)) {
+    val w = this.size.width
+    val c = center
+    // The wings close toward the body and open again.
+    val open = 0.3f + 0.7f * kotlin.math.abs(kotlin.math.cos(flap * Math.PI.toFloat()))
+    withTransform({ scale(open, 1f, c) }) {
+        for (side in listOf(-1f, 1f)) {
+            val upper = Offset(if (side < 0) c.x - w * 0.47f else c.x + w * 0.03f, c.y - w * 0.4f)
+            drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFFD27A), Color(0xFFF08A3E)), upper + Offset(w * 0.22f, w * 0.22f), w * 0.3f), upper, Size(w * 0.44f, w * 0.44f))
+            val lower = Offset(if (side < 0) c.x - w * 0.36f else c.x + w * 0.05f, c.y - w * 0.02f)
+            drawOval(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFFE0A0), Color(0xFFE2703A)), lower + Offset(w * 0.15f, w * 0.15f), w * 0.22f), lower, Size(w * 0.31f, w * 0.31f))
+            drawCircle(Color(0xFF3A2A1E), w * 0.04f, upper + Offset(w * 0.22f, w * 0.18f))
+        }
+    }
+    drawLine(Color(0xFF3A2A1E), c + Offset(0f, -w * 0.3f), c + Offset(0f, w * 0.28f), w * 0.08f, androidx.compose.ui.graphics.StrokeCap.Round)
+    for (side in listOf(-1f, 1f)) drawLine(Color(0xFF3A2A1E), c + Offset(0f, -w * 0.28f), c + Offset(side * w * 0.12f, -w * 0.46f), w * 0.03f, androidx.compose.ui.graphics.StrokeCap.Round)
 }

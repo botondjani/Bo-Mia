@@ -635,10 +635,10 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
             val pink = listOf(Color(0xFFFFE0EA), Color(0xFFF4A9C0), Color(0xFFD9778F))
             for (k in 0 until stalks) {
                 val kx = if (stalks == 1) 0f else (k - (stalks - 1) / 2f) / ((stalks - 1) / 2f)
-                val fork = Offset(cx + kx * unit * 0.11f + rng.pm(unit * 0.01f), ground - h * (0.88f - kotlin.math.abs(kx) * 0.12f))
+                val fork = Offset(cx + kx * unit * 0.11f + rng.pm(unit * 0.01f), ground - h * (0.5f - kotlin.math.abs(kx) * 0.08f))
                 stem(at + Offset(kx * unit * 0.02f, 0f), fork, sw * 0.65f, kx * unit * 0.03f)
                 for (side in listOf(-1f, 1f)) {
-                    val tip = fork + Offset(side * unit * 0.065f, -h * 0.07f)
+                    val tip = fork + Offset(side * unit * 0.065f, -h * 0.05f)
                     drawPath(Path().apply { moveTo(fork.x, fork.y); quadraticTo(fork.x + side * unit * 0.02f, tip.y - h * 0.04f, tip.x, tip.y) }, StemDark, style = Stroke(sw * 0.5f, cap = StrokeCap.Round))
                     val hang = tip + Offset(side * unit * 0.01f, unit * 0.018f)
                     drawLine(StemDark, tip, hang, sw * 0.4f, StrokeCap.Round)
