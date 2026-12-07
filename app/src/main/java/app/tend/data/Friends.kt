@@ -146,9 +146,12 @@ object Friends {
 
     /** "Anna put her phone down": one note per friend's session, with "Join her" (opens tend to join). */
     fun notifyAtFire(c: Context) {
-        val fresh = newAtFire(c)
         val store = TendStore(c)
-        if (fresh.isEmpty() || store.notesLevel == app.tend.core.NotesLevel.QUIET || !app.tend.reminder.RecapReminder.canNotify(c) || store.focusStartedAt > 0 || !app.tend.reminder.Notes.underCap(store)) return
+        // Not now (notes off, or your own plant is growing): the friend's session stays untold, for later.
+        // Friends planting are never held back by the day's cap on tend's own notes.
+        if (store.notesLevel == app.tend.core.NotesLevel.QUIET || !app.tend.reminder.RecapReminder.canNotify(c) || store.focusStartedAt > 0) return
+        val fresh = newAtFire(c)
+        if (fresh.isEmpty()) return
         store.countNote()
         val f = fresh.first()
         val minutes = ((f.until - System.currentTimeMillis()) / 60_000L).toInt()

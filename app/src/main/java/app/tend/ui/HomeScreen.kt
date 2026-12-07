@@ -336,8 +336,8 @@ private fun skyNow(): Sky {
 /**
  * While the phone is down, the whole screen is the moment: a sky for the time of day with motes drifting
  * (stars at night), the time left, a ring filling around the island where the plant grows (and sways), Bo
- * beside it (tap him, and he talks; he says so when the plant gets finer), the blooms it passes on the way
- * as small pictures, and giving up as a 7-second hold.
+ * beside it (tap him, and he talks; he says so when the plant gets finer), and giving up as a 7-second
+ * hold. Nothing else: the plant itself shows how far it has come.
  */
 @Composable
 fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Species, secondsLeft: Long, onCancel: () -> Unit) {
@@ -353,7 +353,6 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
     val progress = ((total - secondsLeft).toFloat() / total).coerceIn(0f, 1f)
     val target = app.tend.core.Bloom.of(task.target)
     val now = app.tend.core.Bloom.entries.last { elapsedMin >= it.from && it.ordinal <= target.ordinal }
-    val stages = app.tend.core.Bloom.entries.filter { it.ordinal <= target.ordinal }
 
     // Bo. A tap: he hops, a heart rises, and he answers, by how far along it is. Tap him fast, and it
     // tickles. Tap the plant, and it wiggles while he says it's still small, or shows it off. He speaks up
@@ -542,22 +541,6 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                 }
             }
 
-            // The blooms on the way, as small pictures: reached ones bright, the one now ringed, the rest faint.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-                stages.forEach { b ->
-                    val reached = b.ordinal <= now.ordinal
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = if (reached) 1f else 0.4f }) {
-                        Box(
-                            Modifier.size(46.dp).clip(CircleShape).background(Color.White.copy(alpha = if (sky.night) 0.12f else 0.6f))
-                                .border(2.dp, if (b == now) Brand.Mint else Color.Transparent, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            androidx.compose.foundation.Canvas(Modifier.size(40.dp)) { drawPlant(species, b.size, true, size.width / 2, size.height * 0.94f, size.width * 1.05f, seed = 3) }
-                        }
-                        Text(b.title.lowercase(), style = MaterialTheme.typography.bodySmall, color = if (b == now) sky.ink else sky.soft, maxLines = 1)
-                    }
-                }
-            }
             Spacer(Modifier.height(14.dp))
             Text(tr("Open an app, and it wilts. Calls and the clock stay open.", "Ha megnyitsz egy appot, elhervad. A hívások és az óra elérhetők."), style = MaterialTheme.typography.bodySmall, color = sky.soft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(10.dp))

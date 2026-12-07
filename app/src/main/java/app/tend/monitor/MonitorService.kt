@@ -231,6 +231,21 @@ class MonitorService : Service() {
         }
         val blocked = store.blockedPackages
         val fg = foreground
+        // While a plant grows, an app in front is caught again whenever it slipped past (back in it a moment
+        // after leaving the pop-up): not only at the moment it's opened.
+        if (fg != null && fg != packageName && fg !in homes && fg !in essentials && store.onboarded && !store.isPaused &&
+            (app.tend.health.TaskSync.focusSecondsLeft(store) ?: 0L) > 0L && now - focusCaughtAt > 2_500L && android.provider.Settings.canDrawOverlays(this)
+        ) {
+            if (sessionPkg != null) endSession(now)
+            peek.hide()
+            interceptedPkg = fg
+            interceptedAt = now
+            focusCaughtPkg = fg
+            focusCaughtAt = now
+            startActivity(InterstitialActivity.intent(this, fg, focus = true))
+            lastTick = now
+            return
+        }
         // On a break: nothing is paused, counted or closed.
         if (store.isPaused) {
             if (sessionPkg != null) endSession(now)
@@ -511,7 +526,7 @@ class MonitorService : Service() {
         private const val LEFT_WITH_HOME_MS = 2500L
         private const val GAP_LOG_SECONDS = 120
         private const val SYNC_EVERY_MS = 15 * 60_000L
-        private const val INBOX_EVERY_MS = 5 * 60_000L
+        private const val INBOX_EVERY_MS = 2 * 60_000L
         private const val STREAK_GAP_MS = 3 * 60_000L
         /** Back in the same app within this long (and within its chosen time): no second pause. */
         /** Strict mode: this long in a row in picked apps, and it's back home. */
