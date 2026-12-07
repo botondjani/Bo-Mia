@@ -239,7 +239,7 @@ private fun FriendRow(f: Friends.Friend, onVisit: () -> Unit, modifier: Modifier
         val until = f.focusUntil?.takeIf { it > now }
         Text(
             until?.let { tr("Planting now · ${((it - now) / 60_000).coerceAtLeast(1)} min to go", "Most ültet · még ${((it - now) / 60_000).coerceAtLeast(1)} perc") }
-                ?: tr("${shared.plants.count { it.grown }} plants lately", "${shared.plants.count { it.grown }} növény mostanában"),
+                ?: weekLine(f),
             style = MaterialTheme.typography.bodySmall, color = if (until != null) Brand.Moss else Brand.Muted, maxLines = 1,
         )
         // Planting now: join them. Otherwise: call them (once an hour), and plant yourself.
@@ -308,13 +308,16 @@ private fun FriendGarden(f: Friends.Friend, onPlant: () -> Unit, onClose: () -> 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(tr("${f.name}'s garden", "${f.name} kertje"), style = MaterialTheme.typography.titleLarge)
-                Text(
-                    if (shared.plants.isEmpty()) tr("Nothing growing yet.", "Még nem nő benne semmi.") else gardenLine(shared.plants),
-                    style = MaterialTheme.typography.bodyMedium, color = Brand.Muted,
-                )
+                Text(weekLine(f), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
             }
         }
         GardenBed(shared.plants)
+        // What the island shows: their last plantings (up to 30), not a week or a month.
+        Text(
+            if (shared.plants.isEmpty()) tr("Nothing has grown here yet.", "Itt még nem nőtt semmi.")
+            else tr("On the island: their last ${shared.plants.size} plantings", "A szigeten: az utolsó ${shared.plants.size} ültetése") + " · " + gardenLine(shared.plants),
+            style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+        )
         val planting = (f.focusUntil ?: 0) > System.currentTimeMillis()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SecondaryButton(tr("Close", "Bezárás"), onClose, modifier = Modifier.weight(1f))
@@ -478,4 +481,10 @@ private fun WeekGoalCard(friends: List<Friends.Friend>, onInvite: () -> Unit, on
         )
         if (friends.isEmpty()) SecondaryButton(tr("Invite a friend", "Barát meghívása"), onInvite)
     }
+}
+
+/** A friend's week, said plainly: their plants grown this week (Monday to today). */
+private fun weekLine(f: Friends.Friend): String {
+    val n = if (f.week == app.tend.core.WeeklyGoal.key(java.time.LocalDate.now())) f.weekPlants else 0
+    return if (n == 0) tr("Nothing grown this week yet", "A héten még nem nőtt semmi") else tr("$n plant${if (n == 1) "" else "s"} grown this week", "A héten $n növény nőtt ki")
 }

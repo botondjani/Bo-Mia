@@ -439,8 +439,12 @@ class MainActivity : ComponentActivity() {
                 plantWith = it.name; quickPlant = true
             }
         }
+        // From a call, or from "Anna put her phone down": whoever it was, by name on the picker.
         val answerCall: () -> Unit = {
-            if (store.focusStartedAt == 0L) { plantWith = app.tend.data.Friends.fireCall(this)?.name; quickPlant = true }
+            if (store.focusStartedAt == 0L) {
+                plantWith = app.tend.data.Friends.fireCall(this)?.name ?: app.tend.data.Friends.atFire(this).maxByOrNull { it.started }?.name
+                quickPlant = true
+            }
         }
         LaunchedEffect(joinFire, atFire) { if (joinFire) { joinFire = false; screen = Screen.HOME; answerCall() } }
         // From the widget, the tile or a notification: home, and the picker (unless one is already growing).
@@ -767,8 +771,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         }
+        // With a friend already planting: as long as they have left (to 5 minutes), so you finish together.
+        val withFire = plantWith?.let { n -> app.tend.data.Friends.atFire(this).firstOrNull { it.name == n } }
+        val withLeft = withFire?.let { ((it.until - System.currentTimeMillis()) / 60_000L).toInt().coerceAtLeast(1) }
         if (quickPlant) app.tend.ui.QuickPlantSheet(
-            seeds = app.tend.core.Species.entries.filter { it in store.seeds }, chosen = store.focusSpecies, minutes = store.focusTimerMinutes, with = plantWith,
+            seeds = app.tend.core.Species.entries.filter { it in store.seeds }, chosen = store.focusSpecies,
+            minutes = withLeft?.let { app.tend.core.Tasks.clampTimer(it) } ?: store.focusTimerMinutes, with = plantWith,
+            withCompanion = withFire?.companion, withLeft = withLeft, calling = callFriend != null,
             onStart = { sp, m ->
                 store.focusSpecies = sp; quickPlant = false; startFocus(app.tend.core.Tasks.timer(m))
                 // Now that yours is growing: the friend gets the call.

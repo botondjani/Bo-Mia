@@ -60,12 +60,31 @@ import app.tend.core.tr
 fun QuickPlantSheet(
     seeds: List<Species>, chosen: Species, minutes: Int, with: String?,
     onStart: (Species, Int) -> Unit, onDismiss: () -> Unit,
+    /** The friend's companion, and the minutes they have left, when they're planting now. */
+    withCompanion: String? = null, withLeft: Int? = null,
+    /** You're calling them: they're told once yours has started. */
+    calling: Boolean = false,
 ) = PopupSheet(onDismiss = onDismiss) {
     var sp by remember { mutableStateOf(if (chosen in seeds) chosen else seeds.firstOrNull() ?: Species.DAISY) }
     var m by remember { mutableIntStateOf(Tasks.clampTimer(minutes)) }
-    if (with != null) {
-        Text(tr("Plant with $with", "Ültess vele: $with"), style = MaterialTheme.typography.titleLarge)
-        Text(tr("Grown together, a twinflower grows beside it, and extra coins come.", "Ha együtt nő ki, mellé egy ikervirág is nő, és plusz érme jár."), style = MaterialTheme.typography.bodySmall)
+    // Planting with someone: who, on a soft green card, and what that means for the time.
+    if (with != null) Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Leaf).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Face(withCompanion ?: "BO", 48)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tr("Planting with $with", "Együtt ültetsz vele: $with"), style = MaterialTheme.typography.titleMedium, color = Brand.Moss)
+            Text(
+                when {
+                    withLeft != null -> tr("$with has $withLeft min to go: yours starts at about the same, so you finish together.", "$with még $withLeft percig ültet: a tiéd is nagyjából ennyire indul, hogy együtt nőjetek ki.")
+                    calling -> tr("$with gets a call once yours has started.", "$with akkor kap hívást, amikor a tiéd elindult.")
+                    else -> tr("Planting at the same time,", "Ha egyszerre ültettek,")
+                } + tr(" a twinflower grows for both of you, with extra coins.", " mindkettőtöknél ikervirág is nő, plusz érmével.").let { if (withLeft != null || calling) tr(" Together: a twinflower and extra coins for both.", " Együtt: ikervirág és plusz érme mindkettőtöknek.") else it },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
     PlantCard(seeds, sp, { sp = it }, null, m, { m = it }, flat = true) { onStart(sp, m) }
 }
