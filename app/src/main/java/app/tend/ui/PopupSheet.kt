@@ -48,6 +48,9 @@ fun PopupSheet(
     // A steady scrim over the app underneath. No live blur: the system blur re-renders whatever plays
     // behind (a reel, a video) and flickers with it on many phones.
     val scrim = SCRIM
+    // A card opened from inside the sheet (the seeds, from their bag) opens on the sheet's own layer, over it.
+    val overlay = remember { PageOverlay() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPageOverlay provides overlay) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val minHeight = maxHeight * minHeightFraction
         AnimatedVisibility(shown, enter = fadeIn(tween(260))) {
@@ -88,6 +91,8 @@ fun PopupSheet(
                 content = content,
             )
         }
+        overlay.content?.invoke()
+    }
     }
 }
 
