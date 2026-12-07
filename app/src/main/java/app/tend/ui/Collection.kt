@@ -63,7 +63,7 @@ import java.time.LocalDate
  * the ones still to find as silhouettes, with how to get them. A tap opens one.
  */
 @Composable
-fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: (Species) -> Unit, onBack: () -> Unit) {
+fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: (Species) -> Unit, coins: Int = 0, onSettings: () -> Unit = {}, onBack: () -> Unit) {
     val today = LocalDate.now()
     val all = remember(plants) { Collected.of(plants) }
     val found = Species.entries.filter { all.getValue(it).found }.sortedByDescending { all.getValue(it).grown }
@@ -84,7 +84,11 @@ fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: (Species)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
                 IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
                 Spacer(Modifier.width(Space.m))
-                Text(tr("Collection", "Gyűjtemény"), style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.semantics { heading() })
+                Text(tr("Collection", "Gyűjtemény"), style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
+                // As on every page: the coins (back to the shop the collection belongs to) and the gear.
+                CoinPill(coins, Modifier.height(40.dp).clip(RoundedCornerShape(50)).tappable(label = tr("Back to the shop", "Vissza a boltba"), onClick = onBack))
+                Spacer(Modifier.width(8.dp))
+                IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings, Modifier.pageOrigin("settings"))
             }
             Hero(found.size, Species.entries.size, found.take(3), streak, best, plants.count { it.grown && !it.species.together })
             if (found.isNotEmpty()) {

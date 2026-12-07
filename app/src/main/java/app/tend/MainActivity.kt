@@ -359,6 +359,14 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(screen) { if (screen != Screen.GARDEN) statsDay = null }
         // The shop goes back where it was opened from: the garden or home.
         var shopBack by rememberSaveable { mutableStateOf(Screen.GARDEN) }
+        // The shop opened from the collection (on a seed): where the shop went back to before, so going
+        // back from the collection to the shop and on never loops between the two.
+        var shopBackBefore by rememberSaveable { mutableStateOf(Screen.HOME) }
+        val closeShop: () -> Unit = {
+            val to = shopBack
+            if (to == Screen.COLLECTION) shopBack = shopBackBefore
+            screen = to
+        }
         LaunchedEffect(screen) {
             // Back from the shop opened in settings: settings still go back where they came from.
             if (screen == Screen.SETTINGS && lastScreen != Screen.SETTINGS && !(lastScreen == Screen.SHOP && shopBack == Screen.SETTINGS)) settingsBack = lastScreen
@@ -401,7 +409,7 @@ class MainActivity : ComponentActivity() {
         }
         // System back always leads home from inner pages.
         androidx.activity.compose.BackHandler(enabled = store.onboarded && screen != Screen.HOME) {
-            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> shopBack; Screen.COLLECTION -> Screen.SHOP; else -> Screen.HOME }
+            screen = when (screen) { Screen.SETTINGS -> { settingsSection = null; settingsBack }; Screen.SHOP -> { closeShop(); return@BackHandler }; Screen.COLLECTION -> Screen.SHOP; else -> Screen.HOME }
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
@@ -612,7 +620,8 @@ class MainActivity : ComponentActivity() {
 
             p == "COLLECTION" -> app.tend.ui.CollectionScreen(
                 gardenNow, store.seeds,
-                onShop = { sp -> shopShow = sp; shopBack = Screen.COLLECTION; screen = Screen.SHOP },
+                onShop = { sp -> shopShow = sp; if (shopBack != Screen.COLLECTION) shopBackBefore = shopBack; shopBack = Screen.COLLECTION; screen = Screen.SHOP },
+                coins = store.coins, onSettings = { screen = Screen.SETTINGS },
             ) { screen = Screen.SHOP }
 
             p == "SHOP" -> {
@@ -625,7 +634,7 @@ class MainActivity : ComponentActivity() {
                     grownKinds = remember(gardenNow) { gardenNow.filter { pl -> pl.grown }.map { pl -> pl.species }.distinct() },
                     show = shopShow, onShown = { shopShow = null },
                     onSettings = { screen = Screen.SETTINGS },
-                    onClose = { screen = shopBack },
+                    onClose = closeShop,
                 )
             }
 
