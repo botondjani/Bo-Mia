@@ -482,6 +482,10 @@ class MainActivity : ComponentActivity() {
             }
         }.value
         // Each page (as a function, so `this` inside stays the activity).
+        // The garden, read once for every page (not again each time a page opens: that stuttered).
+        val gardenNow = remember(refresh) { store.garden() }
+        // A plant to open in the shop as it opens (from the collection's "See it in the shop").
+        var shopShow by remember { mutableStateOf<app.tend.core.Species?>(null) }
         val pageContent: @Composable (String) -> Unit = { p ->
         @Suppress("UNUSED_VARIABLE") val changed = refresh // every page reads the store again after each change
         when {
@@ -600,15 +604,15 @@ class MainActivity : ComponentActivity() {
             )
 
             p == "GARDEN" || p == "INSIGHTS" -> app.tend.ui.OverviewScreen(
-                store.avatar, remember(refresh) { store.garden() }, store.coins, screenDays, remember(refresh) { appDays() },
+                store.avatar, gardenNow, store.coins, screenDays, remember(refresh) { appDays() },
                 goal = store.screenGoal.takeIf { it > 0 },
                 openDay = statsDay?.let { LocalDate.ofEpochDay(it) },
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
             ) { screen = Screen.SETTINGS }
 
             p == "COLLECTION" -> app.tend.ui.CollectionScreen(
-                remember(refresh) { store.garden() }, store.seeds,
-                onShop = { shopBack = Screen.COLLECTION; screen = Screen.SHOP },
+                gardenNow, store.seeds,
+                onShop = { sp -> shopShow = sp; shopBack = Screen.COLLECTION; screen = Screen.SHOP },
             ) { screen = Screen.SHOP }
 
             p == "SHOP" -> {
@@ -618,7 +622,8 @@ class MainActivity : ComponentActivity() {
                     // A new seed is the one planted next.
                     onBuySeed = { bought(store.buySeed(it)).also { ok -> if (ok) store.focusSpecies = it } },
                     onCollection = { screen = Screen.COLLECTION },
-                    grownKinds = remember(refresh) { store.garden().filter { it.grown }.map { it.species }.distinct() },
+                    grownKinds = remember(gardenNow) { gardenNow.filter { pl -> pl.grown }.map { pl -> pl.species }.distinct() },
+                    show = shopShow, onShown = { shopShow = null },
                     onSettings = { screen = Screen.SETTINGS },
                     onClose = { screen = shopBack },
                 )
@@ -654,7 +659,7 @@ class MainActivity : ComponentActivity() {
                 seeds = remember(refresh) { app.tend.core.Species.entries.filter { it in store.seeds } },
                 seed = store.focusSpecies,
                 onSeed = { store.focusSpecies = it; refresh++ },
-                garden = remember(refresh) { store.garden() },
+                garden = gardenNow,
                 screenDays = screenDays,
                 appDays = remember(refresh) { appDays() },
                 coins = store.coins,

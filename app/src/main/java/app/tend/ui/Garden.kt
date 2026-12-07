@@ -93,13 +93,15 @@ object PlantIcons {
     private val made = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
 
     fun get(species: Species, px: Int, shape: Boolean): androidx.compose.ui.graphics.ImageBitmap =
-        made.getOrPut("${species.name}:$px:$shape:${Brand.dark}") { draw(species, px, shape) }
+        // Only a shape depends on the theme (its flat colour).
+        made.getOrPut("${species.name}:$px" + if (shape) ":shape:${Brand.dark}" else "") { draw(species, px, shape) }
 
     /** Made ahead, off the main thread: the sizes the shop and the collection show. */
     fun warm(context: android.content.Context) {
         val d = context.resources.displayMetrics.density
         for (sp in Species.entries) {
-            get(sp, (44 * d).toInt(), false); get(sp, (52 * d).toInt(), false); get(sp, (52 * d).toInt(), true)
+            for (size in listOf(32, 44, 52)) get(sp, Math.round(size * d), false)
+            get(sp, Math.round(52 * d), true)
         }
     }
 
@@ -561,6 +563,9 @@ fun ShopScreen(
     onSettings: () -> Unit,
     /** The coins in the header close the shop (back into them). */
     onClose: (() -> Unit)? = null,
+    /** A seed to open as the shop opens (from the collection), out of its tile; [onShown] once it has. */
+    show: Species? = null,
+    onShown: () -> Unit = {},
 ) {
     val today = LocalDate.now()
     // Seeds first, always; what's only now has its own tab, marked.
@@ -570,6 +575,15 @@ fun ShopScreen(
     var detail by remember { mutableStateOf<Species?>(null) }
     // It opens out of its tile, and closes back into it.
     val origins = rememberOrigins()
+    // Asked for from elsewhere: its tab, then (once its tile is in place) the seed itself.
+    androidx.compose.runtime.LaunchedEffect(show) {
+        val sp = show ?: return@LaunchedEffect
+        tab = if (sp.season != null || sp.special != null) 1 else 0
+        androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
+        kotlinx.coroutines.delay(380)
+        detail = sp
+        onShown()
+    }
     fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)

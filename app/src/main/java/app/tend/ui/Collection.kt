@@ -63,7 +63,7 @@ import java.time.LocalDate
  * the ones still to find as silhouettes, with how to get them. A tap opens one.
  */
 @Composable
-fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: () -> Unit, onBack: () -> Unit) {
+fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: (Species) -> Unit, onBack: () -> Unit) {
     val today = LocalDate.now()
     val all = remember(plants) { Collected.of(plants) }
     val found = Species.entries.filter { all.getValue(it).found }.sortedByDescending { all.getValue(it).grown }
@@ -98,7 +98,7 @@ fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: () -> Uni
         }
         open?.let { sp ->
             ExpandFrom(origins, sp, onClosed = { open = null }) { _ ->
-                Detail(all.getValue(sp), sp in seeds, sp.forSale(today), onShop = { open = null; onShop() })
+                Detail(all.getValue(sp), sp in seeds, sp.forSale(today), onShop = { open = null; onShop(sp) })
             }
         }
     }
