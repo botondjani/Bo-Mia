@@ -145,7 +145,8 @@ fun ExpandFrom(
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     DisposableEffect(key) { from.open = key; onDispose { if (from.open == key) from.open = null } }
-    LaunchedEffect(key) { p.animateTo(1f, tween(if (page) 440 else 400, easing = FastOutSlowInEasing)) }
+    // Two frames first: the card is built (still unseen), then it grows without a stutter.
+    LaunchedEffect(key) { androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; p.animateTo(1f, tween(if (page) 440 else 400, easing = FastOutSlowInEasing)) }
     val close: () -> Unit = {
         if (!closing) { closing = true; scope.launch { p.animateTo(0f, tween(320, easing = FastOutSlowInEasing)); from.open = null; onClosed() } }
     }

@@ -106,6 +106,9 @@ fun SettingsScreen(
     /** Strict on for that many days (0: until turned off), or off (it holds until midnight). */
     onStrict: (Boolean, Int) -> Unit = { _, _ -> },
     onDone: () -> Unit,
+    /** The header's coins (a tap opens the shop), as on every page. */
+    coins: Int = 0,
+    onShop: () -> Unit = {},
     /** Open on this part (e.g. "apps"), not the list. */
     openSection: String? = null,
 ) {
@@ -243,7 +246,13 @@ fun SettingsScreen(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
             IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), if (shown != null && openSection == null) ({ page = null }) else onDone)
             Spacer(Modifier.width(Space.m))
-            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // As on every page: the coins (the shop) and the gear (here it closes settings, back into itself).
+            if (shown == null) {
+                CoinPill(coins, Modifier.height(40.dp).pageOrigin("shop").clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása")) { ShopFromCoins.on = true; onShop() })
+                Spacer(Modifier.width(8.dp))
+                IconButtonSoft(TendIcons.vector("gear"), tr("Close settings", "Beállítások bezárása"), onDone, Modifier.pageOrigin("settings"))
+            }
         }
         if (shown != null) Section(shown)
         else {

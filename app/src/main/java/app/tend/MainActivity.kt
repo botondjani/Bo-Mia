@@ -358,7 +358,8 @@ class MainActivity : ComponentActivity() {
         // The shop goes back where it was opened from: the garden or home.
         var shopBack by rememberSaveable { mutableStateOf(Screen.GARDEN) }
         LaunchedEffect(screen) {
-            if (screen == Screen.SETTINGS && lastScreen != Screen.SETTINGS) settingsBack = lastScreen
+            // Back from the shop opened in settings: settings still go back where they came from.
+            if (screen == Screen.SETTINGS && lastScreen != Screen.SETTINGS && !(lastScreen == Screen.SHOP && shopBack == Screen.SETTINGS)) settingsBack = lastScreen
             lastScreen = screen
         }
         var settingsSection by remember { mutableStateOf<String?>(null) }
@@ -571,6 +572,8 @@ class MainActivity : ComponentActivity() {
                 strictEndsAt = store.strictEndsAt,
                 onStrict = { on, days -> store.setStrict(on, days); refresh++ },
                 onDone = { settingsSection = null; screen = settingsBack },
+                coins = store.coins,
+                onShop = { shopBack = Screen.SETTINGS; screen = Screen.SHOP },
                 openSection = settingsSection,
             )
 
@@ -614,7 +617,9 @@ class MainActivity : ComponentActivity() {
                     onBuySeed = { bought(store.buySeed(it)).also { ok -> if (ok) store.focusSpecies = it } },
                     onCollection = { screen = Screen.COLLECTION },
                     grownKinds = remember(refresh) { store.garden().filter { it.grown }.map { it.species }.distinct() },
-                ) { screen = Screen.SETTINGS }
+                    onSettings = { screen = Screen.SETTINGS },
+                    onClose = { screen = shopBack },
+                )
             }
 
             else -> HomeScreen(
@@ -717,13 +722,15 @@ class MainActivity : ComponentActivity() {
         androidx.compose.animation.SharedTransitionLayout {
         // Pages that open out of what was tapped (the gear, the coins, the collection's row) and close back into it.
         fun origin(p: String) = when (p) { "SETTINGS" -> "settings"; "COLLECTION" -> "collection"; "SHOP" -> "shop".takeIf { app.tend.ui.ShopFromCoins.on }; else -> null }
-        fun closing(from: String, to: String) = origin(from) != null && (from == "SETTINGS" || from == "COLLECTION" || origin(to) == null)
+        // Which page each one was opened from: it closes back (into the spot tapped) only to that one.
+        val openers = remember { mutableMapOf<String, String>() }
+        fun closing(from: String, to: String) = origin(from) != null && openers[from] == to
         fun opening(from: String, to: String) = origin(to) != null && !closing(from, to)
         val lastPage = remember { arrayOf(page) }
         // Which page is drawn over which: each one placed relative to the one it came from.
         val layers = remember { mutableMapOf<String, Float>() }
         val pageFrom = remember(page) { lastPage[0] }
-        SideEffect { lastPage[0] = page }
+        SideEffect { if (lastPage[0] != page) { if (opening(lastPage[0], page)) openers[page] = lastPage[0]; lastPage[0] = page } }
         androidx.compose.animation.AnimatedContent(
             page, label = "page",
             transitionSpec = {
@@ -744,7 +751,7 @@ class MainActivity : ComponentActivity() {
             },
         ) { p ->
             val grows = if (p == page) opening(pageFrom, p) else closing(p, page)
-            val open by transition.animateFloat(transitionSpec = { androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing) }, label = "open") {
+            val open by transition.animateFloat(transitionSpec = { androidx.compose.animation.core.tween(420, delayMillis = 60, easing = androidx.compose.animation.core.FastOutSlowInEasing) }, label = "open") {
                 if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f
             }
             androidx.compose.runtime.CompositionLocalProvider(app.tend.ui.LocalShared provides app.tend.ui.SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)) {

@@ -528,6 +528,8 @@ fun ShopScreen(
     /** Kinds grown so far, for the collection's row. */
     grownKinds: List<Species> = emptyList(),
     onSettings: () -> Unit,
+    /** The coins in the header close the shop (back into them). */
+    onClose: (() -> Unit)? = null,
 ) {
     val today = LocalDate.now()
     // Seeds first, always; what's only now has its own tab, marked.
@@ -549,7 +551,7 @@ fun ShopScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m).heightIn(min = screenH - Space.xs - Space.m),
         verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        PageHeader(tr("Shop", "Bolt"), coins, null, onSettings)
+        PageHeader(tr("Shop", "Bolt"), coins, onClose, onSettings)
         // Seeds, and what's special: that one marked, a little gold, with a dot while a special time is on.
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Card).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf(tr("Seeds", "Magok"), tr("Special", "Különleges")).forEachIndexed { i, label ->
