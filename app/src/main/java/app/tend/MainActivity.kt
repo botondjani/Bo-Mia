@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The plant icons the shop and the collection show, made ahead (off the main thread).
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { app.tend.ui.PlantIcons.warm(this@MainActivity) } }
         // tend is always light: dark status-bar icons even when the phone is in dark mode.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),

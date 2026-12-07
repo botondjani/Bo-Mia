@@ -173,10 +173,11 @@ private fun Tile(sp: Species, c: Collected, owned: Boolean, modifier: Modifier, 
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
-    if (c.found) SpeciesIcon(sp, 64.dp) else Silhouette(sp, 64.dp)
+    if (c.found) SpeciesIcon(sp, 52.dp) else Silhouette(sp, 52.dp)
     Text(sp.title, style = MaterialTheme.typography.labelLarge, color = if (c.found) Brand.Ink else Brand.Muted, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(
-        if (c.found) "×${c.grown}" + (c.finest?.let { " · " + it.title.lowercase() } ?: "") else howToGet(sp, owned, short = true),
+        // How many of this kind have grown so far, in all.
+        if (c.found) tr("${c.grown} grown in all", "Összesen ${c.grown} nőtt") else howToGet(sp, owned, short = true),
         style = MaterialTheme.typography.bodySmall, color = if (c.found) Brand.Moss else Brand.Muted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
@@ -192,12 +193,10 @@ private fun howToGet(sp: Species, owned: Boolean, short: Boolean): String = when
 
 /** A kind not grown yet: its shape only, in the leaf colour. */
 @Composable
-private fun Silhouette(sp: Species, size: Dp) = Box(Modifier.size(size).clip(CircleShape).background(Brand.Leaf)) {
-    Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).clearAndSetSemantics { contentDescription = tr("Not grown yet", "Még nem nőtt") }) {
-        val unit = this.size.width
-        drawPlant(sp, 3, true, unit / 2, this.size.height * 0.86f, unit * (if (sp == Species.SUNFLOWER) 0.72f else 0.95f))
-        shade()
-    }
+private fun Silhouette(sp: Species, size: Dp) {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
+    val bmp = remember(sp, px) { PlantIcons.get(sp, px, shape = true) }
+    androidx.compose.foundation.Image(bmp, tr("Not grown yet", "Még nem nőtt"), Modifier.size(size).clip(CircleShape).background(Brand.Leaf))
 }
 
 /** Everything drawn so far, as one flat shape. */

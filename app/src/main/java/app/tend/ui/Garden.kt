@@ -81,11 +81,42 @@ import kotlin.math.sin
 
 /** A seed's look on its own (in the shop and the picker): grown, of a good size, on a little mound. */
 @Composable
-fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) = Canvas(modifier.size(size).clip(CircleShape).background(Brand.Leaf)) {
-    val unit = this.size.width
-    val ground = this.size.height * 0.86f
-    drawOval(Soil, Offset(unit * 0.22f, ground - unit * 0.05f), Size(unit * 0.56f, unit * 0.12f))
-    drawPlant(species, 3, true, unit / 2, ground, unit * (if (species == Species.SUNFLOWER) 0.72f else 0.95f))
+fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    // A picture made once (ahead, at start), not the plant drawn again: pages full of them open smoothly.
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
+    val bmp = remember(species, px) { PlantIcons.get(species, px, shape = false) }
+    androidx.compose.foundation.Image(bmp, null, modifier.size(size).clip(CircleShape).background(Brand.Leaf))
+}
+
+/** The plant icons as pictures, made once each (by kind, size and whether only its shape shows). */
+object PlantIcons {
+    private val made = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
+
+    fun get(species: Species, px: Int, shape: Boolean): androidx.compose.ui.graphics.ImageBitmap =
+        made.getOrPut("${species.name}:$px:$shape:${Brand.dark}") { draw(species, px, shape) }
+
+    /** Made ahead, off the main thread: the sizes the shop and the collection show. */
+    fun warm(context: android.content.Context) {
+        val d = context.resources.displayMetrics.density
+        for (sp in Species.entries) {
+            get(sp, (44 * d).toInt(), false); get(sp, (52 * d).toInt(), false); get(sp, (52 * d).toInt(), true)
+        }
+    }
+
+    private fun draw(species: Species, px: Int, shape: Boolean): androidx.compose.ui.graphics.ImageBitmap {
+        val bmp = androidx.compose.ui.graphics.ImageBitmap(px, px)
+        androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+            androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(bmp), Size(px.toFloat(), px.toFloat()),
+        ) {
+            val unit = this.size.width
+            val ground = this.size.height * 0.86f
+            if (!shape) drawOval(Soil, Offset(unit * 0.22f, ground - unit * 0.05f), Size(unit * 0.56f, unit * 0.12f))
+            drawPlant(species, 3, true, unit / 2, ground, unit * (if (species == Species.SUNFLOWER) 0.72f else 0.95f))
+            // Not grown yet: its shape only, one flat colour.
+            if (shape) drawRect(if (Brand.dark) Color(0xFF3A4A40) else Color(0xFFB9C9BD), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+        }
+        return bmp
+    }
 }
 
 // ---- The garden ----
