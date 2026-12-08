@@ -108,13 +108,17 @@ fun OverviewScreen(
     goal: Int? = null,
     /** Open on this day (from today's garden on home: the island swims over and stays put). */
     openDay: LocalDate? = null,
+    /** Opened on the week (from the Sunday letter); else on the day, today by default. */
+    startWeek: Boolean = false,
     onShop: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val today = LocalDate.now()
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
     // A single day: its island, then its details (the apps, the strip) instead of the chart.
-    var dayMode by rememberSaveable { mutableStateOf(openDay != null) }
+    var dayMode by rememberSaveable { mutableStateOf(!startWeek) }
+    // A day opened from a bar of the week or month (back goes there), not the page's own first view.
+    var dayFromBars by rememberSaveable { mutableStateOf(false) }
     var anchor by rememberSaveable { mutableStateOf((openDay ?: today).toEpochDay()) }
     var inOrder by rememberSaveable { mutableStateOf(false) }
     val day = LocalDate.ofEpochDay(anchor)
@@ -126,7 +130,7 @@ fun OverviewScreen(
     // The day to the minute opens out of its strip (and closes back into it).
     val origins = rememberOrigins()
     // A day opened from the week or month: back goes to it.
-    androidx.activity.compose.BackHandler(enabled = dayMode && openDay == null) { dayMode = false }
+    androidx.activity.compose.BackHandler(enabled = dayMode && dayFromBars) { dayMode = false; dayFromBars = false }
     // Opened from today's garden on home: everything but the island swims in from the sides.
     @Composable fun Modifier.swim(fromLeft: Boolean, delayMs: Int = 0) = if (openDay != null) this.swimIn(fromLeft, delayMs) else this
     val shown = remember(range, plants) { app.tend.core.Garden.between(plants, range.start, range.endInclusive) }
@@ -151,7 +155,7 @@ fun OverviewScreen(
                 Text(
                     text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = if (on) Brand.OnMoss else Brand.Moss,
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (on) Brand.Moss else Color.Transparent)
-                        .semantics { selected = on }.tappable(role = Role.Tab) { if (p == null) dayMode = true else { dayMode = false; period = p }; anchor = today.toEpochDay() }
+                        .semantics { selected = on }.tappable(role = Role.Tab) { if (p == null) dayMode = true else { dayMode = false; period = p }; dayFromBars = false; anchor = today.toEpochDay() }
                         .heightIn(min = 38.dp).wrapContentHeight(),
                 )
             }
@@ -334,7 +338,7 @@ fun OverviewScreen(
                         onTap = { i ->
                             val b = buckets.getOrNull(i) ?: return@Bars
                             if (b.start > today) return@Bars
-                            if (p == Period.YEAR) { period = Period.MONTH; anchor = b.start.toEpochDay() } else { direction = 1; dayMode = true; anchor = b.start.toEpochDay() }
+                            if (p == Period.YEAR) { period = Period.MONTH; anchor = b.start.toEpochDay() } else { direction = 1; dayMode = true; dayFromBars = true; anchor = b.start.toEpochDay() }
                         },
                     )
                 }

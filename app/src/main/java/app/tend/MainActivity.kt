@@ -356,7 +356,9 @@ class MainActivity : ComponentActivity() {
         var lastScreen by rememberSaveable { mutableStateOf(Screen.HOME) }
         // The stats opened on a day (from today's garden on home: its island swims over); null: as usual.
         var statsDay by rememberSaveable { mutableStateOf<Long?>(null) }
-        LaunchedEffect(screen) { if (screen != Screen.GARDEN) statsDay = null }
+        // From the Sunday letter: the stats open on the week (else always on the day).
+        var statsWeek by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(screen) { if (screen != Screen.GARDEN) { statsDay = null; statsWeek = false } }
         // The shop goes back where it was opened from: the garden or home.
         var shopBack by rememberSaveable { mutableStateOf(Screen.GARDEN) }
         // The shop opened from the collection (on a seed): where the shop went back to before, so going
@@ -413,7 +415,7 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
-        LaunchedEffect(openWeek) { if (openWeek) { screen = Screen.GARDEN; openWeek = false } }
+        LaunchedEffect(openWeek) { if (openWeek) { statsWeek = true; screen = Screen.GARDEN; openWeek = false } }
         LaunchedEffect(openFriends) { if (openFriends) { screen = Screen.FRIENDS; openFriends = false } }
 
         // The shared campfire: who's phone-free now (heard every minute while tend is open), and joining them.
@@ -587,7 +589,8 @@ class MainActivity : ComponentActivity() {
                 onStrict = { on, days -> store.setStrict(on, days); refresh++ },
                 onDone = { settingsSection = null; screen = settingsBack },
                 coins = store.coins,
-                onShop = { shopBack = Screen.SETTINGS; screen = Screen.SHOP },
+                // Settings opened from the shop: its coins just go back there (no round between the two).
+                onShop = { if (settingsBack == Screen.SHOP) { settingsSection = null; screen = Screen.SHOP } else { shopBack = Screen.SETTINGS; screen = Screen.SHOP } },
                 openSection = settingsSection,
             )
 
@@ -615,6 +618,7 @@ class MainActivity : ComponentActivity() {
                 store.avatar, gardenNow, store.coins, screenDays, remember(refresh) { appDays() },
                 goal = store.screenGoal.takeIf { it > 0 },
                 openDay = statsDay?.let { LocalDate.ofEpochDay(it) },
+                startWeek = statsWeek,
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
             ) { screen = Screen.SETTINGS }
 
@@ -633,7 +637,8 @@ class MainActivity : ComponentActivity() {
                     onCollection = { screen = Screen.COLLECTION },
                     grownKinds = remember(gardenNow) { gardenNow.filter { pl -> pl.grown }.map { pl -> pl.species }.distinct() },
                     show = shopShow, onShown = { shopShow = null },
-                    onSettings = { screen = Screen.SETTINGS },
+                    // The shop opened from settings: its gear just goes back there (no round between the two).
+                    onSettings = { if (shopBack == Screen.SETTINGS) closeShop() else screen = Screen.SETTINGS },
                     onClose = closeShop,
                 )
             }
