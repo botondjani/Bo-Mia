@@ -131,8 +131,8 @@ fun OverviewScreen(
     val origins = rememberOrigins()
     // A day opened from the week or month: back goes to it.
     androidx.activity.compose.BackHandler(enabled = dayMode && dayFromBars) { dayMode = false; dayFromBars = false }
-    // Opened from today's garden on home: everything but the island swims in from the sides.
-    @Composable fun Modifier.swim(fromLeft: Boolean, delayMs: Int = 0) = if (openDay != null) this.swimIn(fromLeft, delayMs) else this
+    // As the page opens (from the tab bar or today's garden): everything but the island swims in from the sides.
+    @Composable fun Modifier.swim(fromLeft: Boolean, delayMs: Int = 0) = this.swimIn(fromLeft, delayMs)
     val shown = remember(range, plants) { app.tend.core.Garden.between(plants, range.start, range.endInclusive) }
     // Paging: which way the island (and the chart) slide.
     var direction by remember { mutableStateOf(1) }
