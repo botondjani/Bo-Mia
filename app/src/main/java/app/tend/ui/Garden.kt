@@ -1,5 +1,6 @@
 package app.tend.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -87,6 +88,9 @@ fun SpeciesIcon(species: Species, size: androidx.compose.ui.unit.Dp, modifier: M
     val bmp = remember(species, px) { PlantIcons.get(species, px, shape = false) }
     androidx.compose.foundation.Image(bmp, null, modifier.size(size).clip(CircleShape).background(Brand.Leaf))
 }
+
+/** The shop's tab (0 seeds, 1 special), kept while tend runs. */
+object ShopTab { var value by androidx.compose.runtime.mutableIntStateOf(0) }
 
 /** The plant icons as pictures, made once each (by kind, size and whether only its shape shows). */
 object PlantIcons {
@@ -304,6 +308,22 @@ private fun IslandBed(plants: List<Plant>, modifier: Modifier, date: LocalDate, 
             },
     )
 }
+
+/**
+ * The plants standing in front of depth [y] (a fraction of the width, like a spot's), drawn again in
+ * their places: over Bo, so a plant nearer than him hides him, as it would.
+ */
+internal fun DrawScope.drawPlantsInFront(shown: List<Plant>, spotsOf: List<Offset>, units: List<Float>, y: Float) {
+    val w = size.width
+    val flourishing = shown.firstOrNull { it.grown && it.size >= 5 }
+    shown.indices.filter { spotsOf[it].y > y }.sortedBy { spotsOf[it].y }.forEach { i ->
+        val p = shown[i]; val s = spotsOf[i]
+        drawPlant(p.species, p.size, p.grown, s.x * w, s.y * w, units[i] * w, seed = (p.start % 100_000).toInt() + i, flourish = p === flourishing)
+    }
+}
+
+/** Where the shown plants stand and how big each is (the unit), for drawing some of them again. */
+internal fun islandUnits(shown: List<Plant>): List<Float> = spots(shown).map { it.unit }
 
 /** The garden island itself, on any canvas (the app's screens and the home-screen widgets). */
 internal fun DrawScope.drawGarden(plants: List<Plant>, date: LocalDate) {
@@ -568,8 +588,9 @@ fun ShopScreen(
     onShown: () -> Unit = {},
 ) {
     val today = LocalDate.now()
-    // Seeds first, always; what's only now has its own tab, marked.
-    var tab by rememberSaveable { mutableStateOf(0) }
+    // Seeds first; what's only now has its own tab, marked. Kept while tend runs: back from the
+    // collection (or elsewhere), the shop is on the tab it was left on.
+    var tab by ShopTab::value
     var note by remember { mutableStateOf<String?>(null) }
     // A seed opened: how it grows, bloom by bloom.
     var detail by remember { mutableStateOf<Species?>(null) }
@@ -632,7 +653,17 @@ fun ShopScreen(
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         val special_ = remember(today) { Species.entries.filter { !it.together && (it.season != null || it.special != null) } }
-        when (tab) {
+        // Switching tabs: the new one slides in from its side.
+        androidx.compose.animation.AnimatedContent(
+            tab, label = "shopTab",
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { it * dir / 3 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220))) togetherWith
+                    (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(280)) { -it * dir / 3 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)))
+            },
+        ) { shownTab ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        when (shownTab) {
             // Sold all year, not yet yours. (Your seeds are where you plant.)
             0 -> {
                 Text(tr("The longer a plant grows, the more coins. What you buy stays yours.", "Minél tovább nő egy növény, annál több érme. Amit veszel, megmarad."), style = MaterialTheme.typography.bodySmall)
@@ -666,6 +697,8 @@ fun ShopScreen(
                 Text(tr("LATER IN THE YEAR", "AZ ÉV TÖBBI RÉSZÉBEN"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted, modifier = Modifier.padding(top = 4.dp))
                 Items(special_.filter { !it.forSale(today) }.sortedBy { it.price })
             }
+        }
+        }
         }
     }
     // A seed, as it grows: the bloom it reaches at each length, and buying it.

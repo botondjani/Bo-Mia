@@ -153,8 +153,8 @@ fun BoOnIsland(avatar: Avatar, plants: List<Plant>, width: Dp, line: () -> Strin
     val shown = remember(plants) { finest(plants) }
     val (cx, cy, rx, ry) = IslandTop.toList()
     val bo = width * 0.17f
-    // Resting: by the sign (empty), or at the front, right of the middle.
-    val rest = if (plants.isEmpty()) Offset(cx + rx * 0.3f, cy + ry * 0.35f) else Offset(cx + rx * 0.45f, cy + ry * 0.55f)
+    // Resting: by the sign (empty), or right at the front, right of the middle (in front of the plants).
+    val rest = if (plants.isEmpty()) Offset(cx + rx * 0.3f, cy + ry * 0.35f) else Offset(cx + rx * 0.4f, cy + ry * 0.78f)
     val x = remember { Animatable(rest.x) }
     val y = remember { Animatable(rest.y) }
     var facing by remember { mutableStateOf(-1f) }
@@ -258,6 +258,11 @@ fun BoOnIsland(avatar: Avatar, plants: List<Plant>, width: Dp, line: () -> Strin
         bo * 0.72f, facing, drip,
         Modifier.offset(x = width * x.value + (if (facing < 0) -bo * 0.95f else bo * 0.23f), y = width * y.value - bo * 0.72f),
     )
+    // The plants nearer than he stands, drawn again over him: he walks behind them, not over them.
+    if (shown.isNotEmpty()) {
+        val units = remember(shown) { islandUnits(shown) }
+        androidx.compose.foundation.Canvas(Modifier.size(width, width * ISLAND_HEIGHT)) { drawPlantsInFront(shown, spots, units, y.value + 0.01f) }
+    }
     AnimatedVisibility(
         said != null,
         Modifier.offset(x = (width * x.value - 90.dp).coerceIn(0.dp, (width - 180.dp).coerceAtLeast(0.dp)), y = width * y.value - bo - 46.dp),
