@@ -396,11 +396,30 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
         if (said == tr("Hee, that tickles!", "Hihi, ez csiklandoz!")) shake(wiggle) else jump()
         scope.launch { heart.snapTo(0f); heart.animateTo(1f, tween(1100)) }
     }
-    fun pokePlant() {
+    // A tap on the island: the plant leans toward where it was touched (harder the further out), and
+    // Bo says something about what you did: its flower, the ground, the bare grass, a flurry of taps.
+    var plantTaps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(listOf<Long>()) }
+    fun pokePlant(at: androidx.compose.ui.geometry.Offset, area: androidx.compose.ui.geometry.Size) {
         tap++
-        shake(plantWiggle)
-        said = if (now.size <= 2) tr("Gently, it's still small!", "Óvatosan, még pici!") else tr("Lovely, isn't it?", "Ugye milyen szép?")
-        awakeUntil = System.currentTimeMillis() + 20_000
+        val t = System.currentTimeMillis()
+        plantTaps = (plantTaps + t).filter { t - it < 2500 }
+        val pivotX = area.width * 0.4f
+        val dx = at.x - pivotX
+        val lean = (if (dx < 0) -1f else 1f) * (kotlin.math.abs(dx) / (area.width * 0.22f)).coerceIn(0.4f, 1.3f)
+        scope.launch {
+            plantWiggle.animateTo(lean, tween(110))
+            plantWiggle.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.2f, stiffness = 140f))
+        }
+        said = when {
+            plantTaps.size >= 4 -> { plantTaps = emptyList(); tr("Easy there, it's still growing!", "Hé, óvatosan, még nő!") }
+            kotlin.math.abs(dx) > area.width * 0.3f -> tr("Nothing there yet. Maybe next time.", "Ott még nincs semmi. Talán legközelebb.")
+            at.y > area.height * 0.68f -> tr("No need to dig: it only needs time.", "Ásni nem kell, csak idő kell neki.")
+            at.y < area.height * 0.42f -> if (now.size <= 2) tr("Gently, it's still small!", "Óvatosan, még pici!") else tr("You're tickling its petals!", "Csiklandozod a szirmait!")
+            lean > 1f || lean < -1f -> tr("Whoa, it nearly tipped over!", "Hűha, majdnem eldőlt!")
+            dx < 0 -> tr("It leans your way. It likes you.", "Feléd hajol. Szeret téged.")
+            else -> if (now.size <= 2) tr("Gently, it's still small!", "Óvatosan, még pici!") else tr("Lovely, isn't it?", "Ugye milyen szép?")
+        }
+        awakeUntil = t + 20_000
     }
     // When it gets finer, Bo goes over and waters it, then back to his place.
     val walk = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
@@ -529,7 +548,7 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                     }
                     androidx.compose.foundation.Canvas(
                         Modifier.fillMaxSize(0.86f).clearAndSetSemantics { contentDescription = "${species.title}, ${now.title.lowercase()}" }
-                            .pointerInput(Unit) { detectTapGestures { pokePlant() } },
+                            .pointerInput(Unit) { detectTapGestures { at -> pokePlant(at, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())) } },
                     ) {
                         withTransform({ rotate(sway * 1.6f + plantWiggle.value * 9f, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height * 0.72f)) }) {
                             plantOnIsland(species, now.size, size.width, size.height, 3, growth = 0.55f + 0.45f * progress, cxFrac = 0.4f, scale = 1.35f)
