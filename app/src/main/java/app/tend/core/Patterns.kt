@@ -113,3 +113,37 @@ object WeekOverview {
         return WeekView(week, avg(week.dropLast(1)), avg(span(13, 7)))
     }
 }
+
+/**
+ * What the Megállító did in a stretch: how often it stopped an app, and how often that app then wasn't
+ * opened ("Not now", left for the home screen, or something else instead) or was.
+ */
+data class PauseEffect(val shown: Int, val kept: Int, val opened: Int) {
+    /** Kept away, as a share of the pauses that ended either way (null: none). */
+    val share: Int? get() = (kept + opened).takeIf { it > 0 }?.let { kept * 100 / it }
+
+    companion object {
+        fun of(answers: List<Answer>, range: ClosedRange<java.time.LocalDate>): PauseEffect {
+            val week = answers.filter { it.kind == "pause" && it.time.toLocalDate() in range }
+            val opened = week.count { it.answer.startsWith("open") }
+            val kept = week.count { it.answer == "not_now" || it.answer == "left" || it.answer == "instead" }
+            return PauseEffect(week.size, kept, opened)
+        }
+    }
+}
+
+/** Hungarian suffixes after a number, by how the number is said: "12-ből", "3-ból"; "9-szer", "5-ször", "3-szor". */
+object HuNum {
+    /** 0 back (a, o, u), 1 front (e, i), 2 front rounded (ö, ü): the last word's vowels. */
+    private fun harmony(n: Int): Int {
+        if (n == 0) return 1
+        if (n % 1000 == 0) return 1 // ezer
+        if (n % 100 == 0) return 0 // száz
+        if (n % 10 == 0) return when ((n / 10) % 10) { 2, 3, 6, 8 -> 0; else -> 1 } // húsz, harminc, hatvan, nyolcvan; tíz, negyven, ötven…
+        return when (n % 10) { 3, 6, 8 -> 0; 5 -> 2; else -> 1 } // három, hat, nyolc; öt; egy, kettő, négy, hét, kilenc
+    }
+    /** "12-ből" / "3-ból". */
+    fun ból(n: Int) = "$n-" + if (harmony(n) == 0) "ból" else "ből"
+    /** "9-szer" / "3-szor" / "5-ször". */
+    fun szor(n: Int) = "$n-" + when (harmony(n)) { 0 -> "szor"; 2 -> "ször"; else -> "szer" }
+}

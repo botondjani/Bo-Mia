@@ -33,7 +33,11 @@ enum class SpecialTime(val title: String, private val from: MonthDay, private va
  * What can grow: three are everyone's from the start (price 0); the rest are bought with coins. A season's
  * seed is sold only in its season, a special time's only then; once bought, it can be planted any time.
  */
-enum class Species(val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null, val together: Boolean = false) {
+enum class Species(
+    val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null, val together: Boolean = false,
+    /** Never sold: a gift for bringing a friend to tend (both of you get its seed). */
+    val gift: Boolean = false,
+) {
     // Three to start with; then prices for a buy every few days of use (a 45-minute plant pays 30).
     DAISY(tr("Daisy", "Százszorszép"), 0),
     LAVENDER(tr("Lavender", "Levendula"), 0),
@@ -67,10 +71,11 @@ enum class Species(val title: String, val price: Int, val season: Season? = null
     MARIGOLD(tr("Marigold", "Körömvirág"), 180),
     IRIS(tr("Iris", "Írisz"), 300),
     HEATHER(tr("Heather", "Hanga"), 240, season = Season.AUTUMN),
+    BLEEDING_HEART(tr("Bleeding heart", "Szívvirág"), 0, gift = true),
     ;
 
     /** Can be bought on [date]: always, in its season, or during its special time. */
-    fun forSale(date: LocalDate): Boolean = !together && soldOn(date, season, special)
+    fun forSale(date: LocalDate): Boolean = !together && !gift && soldOn(date, season, special)
 
     /** "the tulip", "az eper": the name with its article, in lower case. */
     val the: String

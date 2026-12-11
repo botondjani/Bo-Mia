@@ -64,7 +64,11 @@ object Friends {
         fireCount = Account.rpc(c, "tend_fire_count")?.takeIf { it.ok }?.body?.trim()?.toIntOrNull()
         // Kept, so the friends page shows them at once next time (then refreshes).
         prefs(c).edit().putString("friends_cache", reply.body).apply()
-        return parse(reply.body).also { keepAtFire(c, it); celebrate(c, it) }
+        return parse(reply.body).also {
+            keepAtFire(c, it); celebrate(c, it)
+            // A friend in tend (through an invite, the only way to be friends): both get the bleeding heart's seed.
+            if (it.isNotEmpty()) TendStore(c).giftSeed(app.tend.core.Species.BLEEDING_HEART)
+        }
     }
 
     /** The friends as last heard from the server (instantly, before [list] answers); null if never. */

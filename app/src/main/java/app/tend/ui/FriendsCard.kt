@@ -137,6 +137,34 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             SecondaryButton(tr("Invite a friend", "Meghívás"), { inviteFrom = "invite"; inviting = true }, modifier = Modifier.weight(1f).origin(origins, "invite"))
             SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f).origin(origins, "code"))
         }
+        // The invite's gift: the bleeding heart, a plant only ever given (both of you get its seed).
+        if (signedIn) {
+            val store = remember { app.tend.data.TendStore(context) }
+            var giftNew by remember(friends) { mutableStateOf(store.giftNew) }
+            val have = remember(friends) { app.tend.core.Species.BLEEDING_HEART in store.seeds }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (giftNew) Color(0xFFFDE3EC) else Brand.Card)
+                    .tappable(label = if (have) tr("Got it", "Rendben") else tr("Invite a friend", "Meghívás")) {
+                        if (have) { giftNew = false; store.giftNew = false } else { inviteFrom = "gift"; inviting = true }
+                    }
+                    .origin(origins, "gift").padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SpeciesIcon(app.tend.core.Species.BLEEDING_HEART, 48.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when { giftNew -> tr("A gift: the bleeding heart!", "Ajándék: Szívvirág!"); have -> tr("Your bleeding heart", "A Szívvirágod"); else -> tr("A plant you can't buy", "Egy növény, amit nem lehet megvenni") },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        if (have) tr("For bringing a friend to tend. Pick it the next time you plant.", "Azért, mert elhoztál egy barátot. A következő ültetésnél választhatod.")
+                        else tr("Invite a friend: when you're friends in tend, you both get the bleeding heart's seed.", "Hívj meg egy barátot: ha barátok lesztek a tendben, mindketten megkapjátok a Szívvirág magját."),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
         if (signedIn) {
             val list = friends.orEmpty()
             Box(Modifier.origin(origins, "goal")) { WeekGoalCard(list, onInvite = { inviteFrom = "goal"; inviting = true }) { coins -> note = tr("The shared goal is reached: +$coins coins!", "Megvan a közös cél: +$coins érme!"); onChanged() } }

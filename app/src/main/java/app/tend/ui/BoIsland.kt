@@ -90,6 +90,7 @@ internal fun speciesLine(s: Species): String = when (s) {
     Species.MARIGOLD -> tr("Marigolds: a little sun on a stem.", "Körömvirág: egy kis nap a száron.")
     Species.IRIS -> tr("An iris stands tall. Straight back, like you.", "Az írisz egyenesen áll. Mint te most.")
     Species.HEATHER -> tr("Heather keeps the hills purple all autumn.", "A hanga egész ősszel lilán tartja a dombokat.")
+    Species.BLEEDING_HEART -> tr("A bleeding heart: for the friend you brought along.", "Szívvirág: azért a barátért, akit elhoztál.")
 }
 
 /** What Bo says about the season. */

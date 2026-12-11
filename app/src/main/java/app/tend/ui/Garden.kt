@@ -652,7 +652,7 @@ fun ShopScreen(
             androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-        val special_ = remember(today) { Species.entries.filter { !it.together && (it.season != null || it.special != null) } }
+        val special_ = remember(today) { Species.entries.filter { !it.together && !it.gift && (it.season != null || it.special != null) } }
         // Switching tabs: the new one slides in from its side.
         androidx.compose.animation.AnimatedContent(
             tab, label = "shopTab",
@@ -667,7 +667,7 @@ fun ShopScreen(
             // Sold all year, not yet yours. (Your seeds are where you plant.)
             0 -> {
                 Text(tr("The longer a plant grows, the more coins. What you buy stays yours.", "Minél tovább nő egy növény, annál több érme. Amit veszel, megmarad."), style = MaterialTheme.typography.bodySmall)
-                val left = Species.entries.filter { it !in seeds && !it.together && it.season == null && it.special == null }
+                val left = Species.entries.filter { it !in seeds && !it.together && !it.gift && it.season == null && it.special == null }
                 if (left.isEmpty()) Text(tr("You have every seed sold all year. Look in Special for the season's.", "Minden egész évben kapható magod megvan. A Különleges fülön találod az évszak újdonságait."), style = MaterialTheme.typography.bodyMedium, color = Brand.Moss)
                 else Items(left.sortedBy { it.price })
             }

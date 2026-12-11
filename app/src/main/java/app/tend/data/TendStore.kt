@@ -172,6 +172,11 @@ class TendStore(private val context: Context) {
         set(v) = edit { putBoolean("overlay_tip_seen", v) }
 
     /** The settings were moved to the new shape and that hasn't been said yet (a card says it once). */
+    /** The week whose look back was opened ("2026-W50"): the weekend card on home goes once it has. */
+    var recapSeenWeek: String
+        get() = prefs.getString("recap_seen", "")!!
+        set(v) = edit { putString("recap_seen", v) }
+
     var settingsMovedNote: Boolean
         get() = prefs.getBoolean("settings_moved_note", false)
         set(v) = edit { putBoolean("settings_moved_note", v) }
@@ -414,7 +419,7 @@ class TendStore(private val context: Context) {
 
     /** Seeds that can be planted: the free ones, and every one bought (never the twinflower: it only grows together). */
     val seeds: Set<app.tend.core.Species>
-        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 && !it.together }
+        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 && !it.together && !it.gift }
 
     /** A goal for the whole phone: at most this many minutes a day on average; 0 = no goal. */
     var screenGoal: Int
@@ -434,6 +439,19 @@ class TendStore(private val context: Context) {
     }
 
     /** Buys [s] (when it's for sale now and there are coins for it); false when it can't be bought. */
+    /** A seed given, not bought (the bleeding heart, for a friend in tend); true the first time. */
+    fun giftSeed(s: app.tend.core.Species): Boolean {
+        if (s in seeds) return false
+        edit { putStringSet("seeds", seeds.map { it.name }.toSet() + s.name).putBoolean("gift_new", true) }
+        Stats.log(context, "seed_gift", mapOf("species" to s.name.lowercase()))
+        return true
+    }
+
+    /** A gift seed just came, not yet said on the friends page. */
+    var giftNew: Boolean
+        get() = prefs.getBoolean("gift_new", false)
+        set(v) = edit { putBoolean("gift_new", v) }
+
     fun buySeed(s: app.tend.core.Species, today: LocalDate = LocalDate.now()): Boolean {
         if (s in seeds || !pay(s.price, s.forSale(today), "seed")) return false
         edit { putStringSet("seeds", seeds.map { it.name }.toSet() + s.name) }

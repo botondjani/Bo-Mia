@@ -415,7 +415,14 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(openRecap) { if (openRecap) { screen = Screen.HOME; openRecap = false } }
         LaunchedEffect(openHome) { if (openHome) { screen = Screen.HOME; openHome = false } }
-        LaunchedEffect(openWeek) { if (openWeek) { statsWeek = true; screen = Screen.GARDEN; openWeek = false } }
+        // The week looked back on (from the Sunday letter, the weekend card on home, or the stats' week).
+        var recapWeek by rememberSaveable { mutableStateOf<Long?>(null) }
+        val openRecap: (LocalDate) -> Unit = { d ->
+            recapWeek = d.toEpochDay()
+            if (d >= app.tend.core.Period.WEEK.range(LocalDate.now()).start) store.recapSeenWeek = app.tend.core.WeeklyGoal.key(LocalDate.now())
+            refresh++
+        }
+        LaunchedEffect(openWeek) { if (openWeek) { statsWeek = true; screen = Screen.GARDEN; openWeek = false; openRecap(LocalDate.now()) } }
         LaunchedEffect(openFriends) { if (openFriends) { screen = Screen.FRIENDS; openFriends = false } }
 
         // The shared campfire: who's phone-free now (heard every minute while tend is open), and joining them.
@@ -619,6 +626,7 @@ class MainActivity : ComponentActivity() {
                 goal = store.screenGoal.takeIf { it > 0 },
                 openDay = statsDay?.let { LocalDate.ofEpochDay(it) },
                 startWeek = statsWeek,
+                onRecap = openRecap,
                 onShop = { shopBack = Screen.GARDEN; screen = Screen.SHOP },
             ) { screen = Screen.SETTINGS }
 
@@ -684,6 +692,8 @@ class MainActivity : ComponentActivity() {
                 onResume = { store.resume(); refresh++ },
                 settingsMoved = store.settingsMovedNote,
                 onSettingsMoved = { store.settingsMovedNote = false; screen = Screen.SETTINGS; refresh++ },
+                recapReady = LocalDate.now().dayOfWeek.value >= 6 && store.recapSeenWeek != app.tend.core.WeeklyGoal.key(LocalDate.now()),
+                onRecap = { openRecap(LocalDate.now()) },
                 atFire = atFire,
                 onJoin = join,
                 strict = store.isStrict,
@@ -824,6 +834,11 @@ class MainActivity : ComponentActivity() {
         // Said on home (where the garden is), not over settings or another page: it waits until then.
         news?.takeIf { page == "HOME" }?.let { (p, more, with) ->
             app.tend.ui.PlantNewsSheet(p, more, onAgain = { news = null; plantWith = null; quickPlant = true }, onDismiss = { news = null }, avatar = store.avatar, together = with)
+        }
+        recapWeek?.let { w ->
+            app.tend.ui.WeekRecapSheet(
+                LocalDate.ofEpochDay(w), gardenNow, screenDays, remember(refresh) { appDays() }, remember(refresh) { store.answers() }, store.avatar,
+            ) { recapWeek = null }
         }
         if (signUp) androidx.compose.ui.window.Dialog(onDismissRequest = { signUp = false }) {
             androidx.compose.foundation.layout.Column(

@@ -105,6 +105,9 @@ fun HomeScreen(
     /** The settings were rearranged and that hasn't been said yet; [onSettingsMoved] opens them and it's said. */
     settingsMoved: Boolean = false,
     onSettingsMoved: () -> Unit = {},
+    /** The weekend: the week's look back is ready (until it's opened). */
+    recapReady: Boolean = false,
+    onRecap: () -> Unit = {},
     /** Friends phone-free right now, and joining them. */
     atFire: List<app.tend.data.Friends.AtFire> = emptyList(),
     onJoin: (app.tend.data.Friends.AtFire) -> Unit = {},
@@ -268,6 +271,7 @@ fun HomeScreen(
         if (main != "fire" && focusSecondsLeft == null) atFire.firstOrNull()?.let { f ->
             todo += { Notice("friends", tr("${f.name} is planting", "${f.name} most ültet"), tr("Plant alongside them.", "Ültess mellé."), { onJoin(f) }) }
         }
+        if (recapReady) todo += { Notice("sparkle", tr("Your week, looked back on", "Kész a heti visszatekintőd"), tr("How it went, what the pause did, and a card to share.", "Hogy ment a heted, mit ért a Megállító, és egy megosztható kártya."), onRecap) }
         if (settingsMoved) todo += { Notice("sparkle", tr("Settings, rearranged", "Átrendeztük a beállításokat"), tr("Everything's still there, in a clearer place. Tap to have a look.", "Minden megvan, csak logikusabb helyen. Koppints, és megnézheted."), onSettingsMoved) }
         // Android 15 and later: once, how to quiet Android's own "displaying over other apps" note.
         if (overlayNoteTip) todo += { Notice("sparkle", tr("Android's \"over other apps\" note bothers you?", "Zavar az Android „other apps” értesítése?"), tr("Tap to see how to hide it.", "Koppints, és megmutatjuk, hogyan rejtheted el."), { overlayHelp = true }) }

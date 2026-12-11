@@ -64,7 +64,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** "nov. 30. – dec. 6.", "2026. december", "2026": the period in a few words. */
-private fun label(p: Period, day: LocalDate): String {
+internal fun label(p: Period, day: LocalDate): String {
     val r = p.range(day)
     val loc = app.tend.core.Lang.locale
     return when (p) {
@@ -110,6 +110,8 @@ fun OverviewScreen(
     openDay: LocalDate? = null,
     /** Opened on the week (from the Sunday letter); else on the day, today by default. */
     startWeek: Boolean = false,
+    /** The week looked back on (its stats, the Megállító, a card to share). */
+    onRecap: (LocalDate) -> Unit = {},
     onShop: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -266,6 +268,11 @@ fun OverviewScreen(
                 contentAlignment = Alignment.Center,
             ) { Icon(TendIcons.vector("share"), null, tint = if (canShare) Brand.Moss else Brand.Muted.copy(alpha = 0.3f), modifier = Modifier.size(20.dp)) }
             }
+            // A week: its look back, with the Megállító and a card to share.
+            if (!dayMode && period == Period.WEEK) Text(
+                tr("The week, looked back on ›", "A hét visszatekintése ›"), style = MaterialTheme.typography.labelLarge, color = Brand.Moss,
+                modifier = Modifier.clip(RoundedCornerShape(50)).tappable(label = tr("The week, looked back on", "A hét visszatekintése")) { onRecap(day) }.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
 
         // Below the island: a day's details, or the collection and the chart; switching zooms like the island.

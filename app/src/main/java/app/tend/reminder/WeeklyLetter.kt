@@ -48,6 +48,10 @@ object WeeklyLetter {
             append(if (cur.grown > 0) tr("${cur.grown} plants grew, ${h(cur.phoneDown)} with the phone down", "${cur.grown} növény nőtt ki, ${h(cur.phoneDown)} telefon nélkül") else tr("Nothing grew this week", "A héten nem nőtt semmi"))
             if (prev.phoneDown > 0) append(tr(" (last week ${h(prev.phoneDown)})", " (múlt héten ${h(prev.phoneDown)})"))
             append(".")
+            // What the Megállító did: how often the app then stayed closed.
+            app.tend.core.PauseEffect.of(store.answers(), p.range(today)).takeIf { it.share != null }?.let { e ->
+                append(tr(" After the pause you left the app ${e.kept} of ${e.kept + e.opened} times.", " A Megállító után ${app.tend.core.HuNum.ból(e.kept + e.opened)} ${app.tend.core.HuNum.szor(e.kept)} nem nyitottad meg az appot."))
+            }
             cur.screenPerDay?.let { append(tr(" On the phone ${h(it)} a day.", " Telefonon naponta ${h(it)}.")) }
             // The goal, said by Bo: under it, a well done; over it, how far, kindly.
             val goal = store.screenGoal

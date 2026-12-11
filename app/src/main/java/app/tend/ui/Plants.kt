@@ -534,6 +534,28 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
                 drawCircle(bells[0], unit * 0.008f, tip)
             }
         }
+        Species.BLEEDING_HEART -> {
+            // Soft, deeply cut leaves low down, and arching stems hung with a row of pink hearts, each
+            // with a white drop at its point, smaller toward the end of the arch.
+            for (i in 0 until 6) leaf(at, -75f + i * 30f + rng.pm(6f), unit * (0.11f + 0.012f * size), unit * 0.06f, Color(0xFFA3CF8E), Color(0xFF3F7445), serrate = true)
+            val arches = when (size) { 1, 2 -> 1; 3, 4 -> 2; else -> 3 }
+            for (k in 0 until arches) {
+                val dir = if (k % 2 == 0) 1f else -1f
+                val top = Offset(cx + dir * unit * (0.03f + 0.05f * k), ground - h * (0.85f - 0.14f * k))
+                val tip = Offset(top.x + dir * unit * (0.22f - 0.02f * k), top.y + h * 0.22f)
+                val arch = Path().apply { moveTo(cx, ground); quadraticTo(cx + dir * unit * 0.01f, top.y + h * 0.1f, top.x, top.y); quadraticTo(top.x + dir * unit * 0.12f, top.y - h * 0.06f, tip.x, tip.y) }
+                drawPath(arch, StemDark, style = Stroke(sw * 0.7f, cap = StrokeCap.Round))
+                val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(arch, false) }
+                val n = 2 + size.coerceAtMost(3)
+                for (j in 0 until n) {
+                    val p = m.getPosition(m.length * (0.55f + 0.42f * j / (n - 1).coerceAtLeast(1)))
+                    val hr = r * (0.62f - 0.25f * j / n.toFloat()) * (if (size == 1) 0.75f else 1f)
+                    val hang = p + Offset(0f, hr * 0.95f)
+                    drawLine(StemDark, p, hang - Offset(0f, hr * 0.45f), sw * 0.3f)
+                    heart(hang, hr)
+                }
+            }
+        }
         Species.LILY_OF_THE_VALLEY -> {
             // Two broad leaves standing up, and arching stems hung with small white bells, the biggest lowest.
             leaf(at, -12f, h * 0.78f, unit * 0.12f, Color(0xFF8CC874), Color(0xFF2F6A3A)); leaf(at, 16f, h * 0.68f, unit * 0.11f, Color(0xFF8CC874), Color(0xFF2F6A3A))
@@ -667,6 +689,18 @@ private fun DrawScope.plantBody(species: Species, size: Int, cx: Float, ground: 
     }
     // Low ones keep their butterfly close.
     if (size >= 5 && flourish) splendid(cx, ground, if (species == Species.STRAWBERRY || species == Species.PUMPKIN || species == Species.HEATHER) unit * 0.32f else h, unit, rng)
+}
+
+/** A bleeding-heart flower hanging point down: a pink heart, a white drop below its point. */
+private fun DrawScope.heart(c: Offset, r: Float) {
+    val shape = Path().apply {
+        moveTo(c.x, c.y + r * 0.75f)
+        cubicTo(c.x - r * 1.2f, c.y - r * 0.05f, c.x - r * 0.7f, c.y - r * 0.95f, c.x, c.y - r * 0.4f)
+        cubicTo(c.x + r * 0.7f, c.y - r * 0.95f, c.x + r * 1.2f, c.y - r * 0.05f, c.x, c.y + r * 0.75f)
+        close()
+    }
+    drawPath(shape, Brush.radialGradient(listOf(Color(0xFFFFB3CC), Color(0xFFE8618C), Color(0xFFB8335E)), c - Offset(r * 0.3f, r * 0.3f), r * 1.4f))
+    drawOval(Color.White, Offset(c.x - r * 0.14f, c.y + r * 0.55f), Size(r * 0.28f, r * 0.42f))
 }
 
 /** A closed bud: a small ball of [c] held by green sepals. */
@@ -890,6 +924,7 @@ private fun petalColor(species: Species) = when (species) {
     Species.MARIGOLD -> Color(0xFFF08A1C)
     Species.IRIS -> Color(0xFF7A5CC8)
     Species.HEATHER -> Color(0xFFC86AA8)
+    Species.BLEEDING_HEART -> Color(0xFFE8618C)
 }.let { lerp(it, Dry, 0.5f) }
 
 // The dry palette, lit from the upper left like everything else.
