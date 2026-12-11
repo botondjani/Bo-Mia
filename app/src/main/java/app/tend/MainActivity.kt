@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Installed from an invite (through Google Play): the invite waits in Friends.
+        InviteFromInstall.check(applicationContext)
         // The plant icons the shop and the collection show, made ahead (off the main thread).
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { app.tend.ui.PlantIcons.warm(this@MainActivity) } }
         // tend is always light: dark status-bar icons even when the phone is in dark mode.
@@ -326,6 +328,8 @@ class MainActivity : ComponentActivity() {
         if (store.onboarded) lifecycleScope.launch { app.tend.data.Backup.uploadIfDue(this@MainActivity) }
         // What friends see, and what they sent.
         if (store.onboarded) saveProfile()
+        // An invite waiting (from a link, or from installing through one): Friends, where it's answered.
+        if (store.onboarded && app.tend.data.Account.user(this) != null && app.tend.data.Friends.pendingCode(this) != null) openFriends = true
         if (store.onboarded) lifecycleScope.launch { if (app.tend.data.Friends.syncInbox(this@MainActivity)) { refresh++; app.tend.widget.Widgets.refresh(this@MainActivity) } }
         if (store.onboarded && permissions().usageAccess) {
             MonitorService.start(this)

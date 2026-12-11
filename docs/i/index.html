@@ -25,19 +25,28 @@ a.alt { color:var(--moss); display:block; margin-top:12px; }
 <body>
 <main>
   <img src="../img/bo.png" alt="">
-  <h1>Let's put our phones down together</h1>
-  <p>A friend invited you to tend. Open it in the app to add each other.</p>
+  <h1 data-hu="Tegyük le együtt a telefont" data-en="Let's put our phones down together">Let's put our phones down together</h1>
+  <p data-hu="Egy barátod meghívott a tendbe. Nyisd meg az appban, és barátok lesztek." data-en="A friend invited you to tend. Open it in the app, and you'll be friends.">A friend invited you to tend.</p>
   <div class="code" id="code"></div>
-  <a class="btn" id="open" href="../">Open in tend</a>
-  <p>No tend yet? Get it, then in tend: Friends → Enter a code.</p>
-  <a class="alt" href="../">Get tend</a>
+  <a class="btn" id="open" href="#" data-hu="Megnyitás a tendben" data-en="Open in tend">Open in tend</a>
+  <p data-hu="Még nincs meg a tend? Töltsd le: a meghívód megvárja, a tendben a Barátoknál találod." data-en="No tend yet? Get it: your invite waits for you in tend, under Friends.">No tend yet?</p>
+  <a class="btn" id="play" href="#" data-hu="Letöltés a Google Playről" data-en="Get it on Google Play">Get it on Google Play</a>
+  <p style="font-size:.9rem" data-hu="A tend most tesztelés alatt áll: ha a Play nem engedi letölteni, jelentkezz tesztelőnek." data-en="tend is in testing: if Play won't let you install it, join the testers.">tend is in testing.</p>
+  <a class="alt" href="https://tally.so/r/dbEARd?ref=invite" data-hu="Tesztelőnek jelentkezem" data-en="Join the testers">Join the testers</a>
 </main>
 <script>
+var hu = (navigator.language || '').toLowerCase().indexOf('hu') === 0;
+document.documentElement.lang = hu ? 'hu' : 'en';
+document.querySelectorAll('[data-hu]').forEach(function (e) { e.textContent = hu ? e.dataset.hu : e.dataset.en; });
 var c = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
-if (/^[A-Z2-9]{6}$/.test(c)) {
+var valid = /^[A-Z2-9]{6}$/.test(c);
+// Google Play, carrying the code: once installed, tend reads it back and the invite waits in Friends.
+var play = 'https://play.google.com/store/apps/details?id=hu.tend' + (valid ? '&referrer=' + encodeURIComponent('c=' + c) : '');
+document.getElementById('play').href = play;
+if (valid) {
   document.getElementById('code').textContent = c.slice(0, 3) + ' ' + c.slice(3);
-  var fallback = encodeURIComponent(new URL('../', location.href).href);
-  document.getElementById('open').href = 'intent://invite?c=' + c + '#Intent;scheme=tend;S.browser_fallback_url=' + fallback + ';end';
+  // In tend if it's there; else straight to Google Play.
+  document.getElementById('open').href = 'intent://invite?c=' + c + '#Intent;scheme=tend;package=hu.tend;S.browser_fallback_url=' + encodeURIComponent(play) + ';end';
 } else {
   document.getElementById('open').style.display = 'none';
 }

@@ -86,6 +86,8 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     // In-app review prompt (Play build only).
     "playImplementation"("com.google.android.play:review-ktx:2.0.2")
+    // The invite code through a Play install (the invite page links to Play with it).
+    "playImplementation"("com.android.installreferrer:installreferrer:2.2")
     // The review library brings an old Fragment; activity-result calls need 1.3+.
     "playImplementation"("androidx.fragment:fragment:1.8.5")
     debugImplementation(libs.compose.ui.tooling)

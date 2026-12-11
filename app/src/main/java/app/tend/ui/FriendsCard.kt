@@ -197,21 +197,41 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
     if (typing) ExpandFrom(origins, "code", onClosed = { typing = false }, overPage = true, color = Brand.Card) { close ->
         EnterCodeDialog(onDismiss = close) { code -> close(); note = null; scope.launch { lookUp(code) } }
     }
+    // Someone's invite (a QR code scanned, a link, a code typed): who they are, as a small profile —
+    // their companion, name, garden and week — and becoming friends with one tap.
     asking?.let { (code, owner) ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { asking = null },
-            icon = { Face(owner.companion, 72) },
-            title = { Text(tr("Add ${owner.name} as a friend?", "Felveszed barátnak: ${owner.name}?")) },
-            text = { Text(tr("You'll see each other's name, companion and garden, and when the other one puts the phone down. Nothing else: not your apps or minutes.", "Látjátok majd egymás nevét, társát és kertjét, és azt, ha a másik leteszi a telefont. Mást nem: sem az appjaidat, sem a perceidet.")) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    asking = null
-                    scope.launch { if (Friends.accept(context, code)) reload() else note = tr("Couldn't add them. Try again in a moment.", "Nem sikerült felvenni. Próbáld újra egy pillanat múlva.") }
-                }) { Text(tr("Add", "Hozzáadás"), color = Brand.Moss) }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text(tr("Not now", "Most nem")) } },
-            containerColor = Brand.Card,
-        )
+        PopupSheet(onDismiss = { asking = null }, centered = true) {
+            val shared = remember(owner.garden) { app.tend.core.GardenShare.decode(owner.garden) }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Face(owner.companion, 80)
+                Text(owner.name, style = MaterialTheme.typography.headlineSmall)
+                Text(tr("invites you to tend", "meghívott a tendbe"), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
+                if (shared.plants.isNotEmpty()) GardenBed(finest(shared.plants, 12), Modifier.width(200.dp))
+                Text(weekLine(owner), style = MaterialTheme.typography.bodySmall, color = Brand.Moss)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFFDE3EC)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SpeciesIcon(app.tend.core.Species.BLEEDING_HEART, 36.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(tr("As friends, you both get the bleeding heart's seed.", "Barátként mindketten megkapjátok a Szívvirág magját."), style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    tr("You'll see each other's name, companion and garden, and when the other one puts the phone down. Not your apps or minutes.", "Látjátok egymás nevét, társát és kertjét, és azt, ha a másik leteszi a telefont. Az appjaidat és a perceidet nem."),
+                    style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(tr("Not now", "Most nem"), { asking = null }, modifier = Modifier.weight(1f))
+                    PrimaryButton(tr("Be friends", "Barátok leszünk"), {
+                        asking = null
+                        scope.launch {
+                            if (Friends.accept(context, code)) { reload(); note = tr("You're friends with ${owner.name} now.", "Mostantól barátok vagytok: ${owner.name}.") }
+                            else note = tr("Couldn't add them. Try again in a moment.", "Nem sikerült felvenni. Próbáld újra egy pillanat múlva.")
+                        }
+                    }, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
     blocking?.let { f ->
         androidx.compose.material3.AlertDialog(
