@@ -543,15 +543,24 @@ private fun ShopTile(
     when {
         owned -> Text(ownedLabel, style = MaterialTheme.typography.labelMedium, color = Brand.Moss, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(vertical = 4.dp))
         !forSale -> Text(tr("Not now", "Most nem"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1, modifier = Modifier.padding(vertical = 4.dp))
+        // Not enough coins yet: only the price, faint, no button (the tile opens it, with what's missing).
+        coins < price -> Row(
+            Modifier.heightIn(min = 32.dp).clearAndSetSemantics { contentDescription = tr("$price coins, ${price - coins} more needed", "$price érme, még ${price - coins} kell") }.padding(horizontal = 10.dp, vertical = 5.dp).graphicsLayer { alpha = 0.5f },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoinIcon(13.dp)
+            Spacer(Modifier.width(4.dp))
+            Text("$price", style = MaterialTheme.typography.labelMedium, color = Brand.Muted)
+        }
         else -> Row(
-            Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (coins >= price) Brand.Moss else Brand.Mint.copy(alpha = 0.3f))
+            Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(Brand.Moss)
                 .clearAndSetSemantics { contentDescription = tr("Buy $title, $price coins", "$title megvétele, $price érme") }
                 .tappable(onClick = onBuy).padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CoinIcon(13.dp)
             Spacer(Modifier.width(4.dp))
-            Text("$price", style = MaterialTheme.typography.labelMedium, color = if (coins >= price) Brand.OnMoss else Brand.Moss)
+            Text("$price", style = MaterialTheme.typography.labelMedium, color = Brand.OnMoss)
         }
     }
 }
@@ -591,7 +600,6 @@ fun ShopScreen(
     // Seeds first; what's only now has its own tab, marked. Kept while tend runs: back from the
     // collection (or elsewhere), the shop is on the tab it was left on.
     var tab by ShopTab::value
-    var note by remember { mutableStateOf<String?>(null) }
     // A seed opened: how it grows, bloom by bloom.
     var detail by remember { mutableStateOf<Species?>(null) }
     // It opens out of its tile, and closes back into it.
@@ -605,11 +613,10 @@ fun ShopScreen(
         detail = sp
         onShown()
     }
-    fun buy(price: Int, ok: Boolean) { note = if (ok) null else tr("Not enough coins yet: ${price - coins} more.", "Még nincs elég érméd: hiányzik ${price - coins}.") }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)
     @Composable fun Items(list: List<Species>) = TileGrid(list, columns = 4) { item, m ->
-        ShopTile(item.title, item.whenSold.takeIf { tab == 1 && !item.forSale(today) }, item.price, coins, item in seeds, item.forSale(today), m.origin(origins, item), onBuy = { buy(item.price, onBuySeed(item)) }, onOpen = { detail = item }) { SpeciesIcon(item, 44.dp) }
+        ShopTile(item.title, item.whenSold.takeIf { tab == 1 && !item.forSale(today) }, item.price, coins, item in seeds, item.forSale(today), m.origin(origins, item), onBuy = { onBuySeed(item) }, onOpen = { detail = item }) { SpeciesIcon(item, 44.dp) }
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
     val screenH = maxHeight
@@ -626,7 +633,7 @@ fun ShopScreen(
                 Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
                         .background(if (on) Brand.Moss else if (gold) Color(0xFFF2B51E).copy(alpha = 0.16f) else Color.Transparent)
-                        .semantics { selected = on }.tappable(role = Role.Tab) { tab = i; note = null }.heightIn(min = 38.dp),
+                        .semantics { selected = on }.tappable(role = Role.Tab) { tab = i }.heightIn(min = 38.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (gold) { Text("✦", style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else Color(0xFFC98A0E)); Spacer(Modifier.width(6.dp)) }
@@ -651,7 +658,6 @@ fun ShopScreen(
             }
             androidx.compose.material3.Icon(TendIcons.vector("chevron"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
         }
-        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         val special_ = remember(today) { Species.entries.filter { !it.together && !it.gift && (it.season != null || it.special != null) } }
         // Switching tabs: the new one slides in from its side.
         androidx.compose.animation.AnimatedContent(
@@ -704,7 +710,7 @@ fun ShopScreen(
     // A seed, as it grows: the bloom it reaches at each length, and buying it.
     detail?.let { sp ->
         ExpandFrom(origins, sp, onClosed = { detail = null }) { close ->
-            SpeciesDetail(sp, coins, owned = sp in seeds, forSale = sp.forSale(today), onBuy = { buy(sp.price, onBuySeed(sp)); close() })
+            SpeciesDetail(sp, coins, owned = sp in seeds, forSale = sp.forSale(today), onBuy = { onBuySeed(sp); close() })
         }
     }
     }
@@ -798,7 +804,7 @@ fun PlantCard(
         Box(
             Modifier.size(if (compact) 92.dp else 116.dp).clip(RoundedCornerShape(if (compact) 20.dp else 24.dp))
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(if (Brand.dark) listOf(Color(0xFF233A2E), Color(0xFF1A2A21)) else listOf(Color(0xFFE6F3FA), Color(0xFFF1F8EC))))
-                .then(if (chosen.gift) Modifier else Modifier.tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }),
+                .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true },
         ) {
             androidx.compose.animation.Crossfade(app.tend.core.Bloom.of(chosen, minutes) to chosen, label = "preview") { (b, sp) ->
                 Canvas(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "${sp.title}, ${b.title.lowercase()}" }) { plantOnIsland(sp, b.size, size.width, size.height, 3) }
@@ -808,7 +814,7 @@ fun PlantCard(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
             Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.bodySmall)
             Text(lengthText(minutes), style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            // A friend's gift: it grows splendid however long, and can't be swapped for another seed.
+            // A friend's gift: it grows splendid however long.
             Text("${chosen.title} · " + if (chosen.gift) tr("a gift, splendid", "ajándék, pompás") else bloom.title.lowercase(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
@@ -825,7 +831,7 @@ fun PlantCard(
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(if (compact) 52.dp else 56.dp).origin(origins, "seeds").clip(CircleShape)
-                .then(if (chosen.gift) Modifier else Modifier.tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true })
+                .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,
         ) {
@@ -890,14 +896,24 @@ internal fun SeedSheet(seeds: List<Species>, chosen: Species, bloom: app.tend.co
 ) {
     Text(tr("What will you plant?", "Mit ültetsz?"), style = MaterialTheme.typography.headlineSmall)
     Text(tr("Your seeds, as each would grow now: ${bloom.title.lowercase()}.", "A magjaid, ahogy most nőnének: ${bloom.title.lowercase()}."), style = MaterialTheme.typography.bodySmall)
+    // A friend's gift waiting: what it is, and that it can wait.
+    if (seeds.any { it.gift }) Text(
+        tr("A gift for the friend you brought: the bleeding heart grows splendid however long. If it wilts, it's gone. Planting something else first? It waits.", "Ajándék a meghívott barátért: a Szívvirág bármeddig növeszted, pompás lesz. Ha elhervad, elveszik. Most mást ültetnél? Megvár."),
+        style = MaterialTheme.typography.bodySmall, color = Color(0xFF9C2F55),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFDE3EC)).padding(10.dp),
+    )
     // The seeds you have; the chosen one on a soft green, with a tick (no frame).
-    TileGrid(seeds) { sp, m ->
+    TileGrid(seeds.sortedBy { !it.gift }) { sp, m ->
         val on = sp == chosen
         Box(m.clip(RoundedCornerShape(20.dp)).background(if (on) Brand.Picked else Brand.Card).semantics { selected = on }.tappable(role = Role.RadioButton) { onPick(sp) }) {
             Column(Modifier.padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) { plantOnIsland(sp, bloom.size, size.width, size.height, sp.ordinal) }
+                Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) { plantOnIsland(sp, if (sp.gift) app.tend.core.Bloom.SPLENDID.size else bloom.size, size.width, size.height, sp.ordinal) }
                 Text(sp.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, color = if (on) Brand.Moss else Brand.Ink)
             }
+            if (sp.gift) Text(
+                tr("Gift", "Ajándék"), style = MaterialTheme.typography.labelSmall, color = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50)).background(Color(0xFFD9467A)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
             if (on) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp).clip(CircleShape).background(Brand.Moss), contentAlignment = Alignment.Center) {
                 Icon(TendIcons.vector("check"), null, tint = Brand.OnMoss, modifier = Modifier.size(14.dp))
             }

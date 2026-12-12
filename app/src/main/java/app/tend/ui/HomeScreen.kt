@@ -273,7 +273,6 @@ fun HomeScreen(
         if (main != "fire" && focusSecondsLeft == null) atFire.firstOrNull()?.let { f ->
             todo += { Notice("friends", tr("${f.name} is planting", "${f.name} most ültet"), tr("Plant alongside them.", "Ültess mellé."), { onJoin(f) }) }
         }
-        if (recapReady) todo += { Notice("sparkle", tr("Your week, looked back on", "Kész a heti visszatekintőd"), tr("How it went, what the pause did, and a card to share.", "Hogy ment a heted, mit ért a Megállító, és egy megosztható kártya."), onRecap) }
         if (settingsMoved) todo += { Notice("sparkle", tr("Settings, rearranged", "Átrendeztük a beállításokat"), tr("Everything's still there, in a clearer place. Tap to have a look.", "Minden megvan, csak logikusabb helyen. Koppints, és megnézheted."), onSettingsMoved) }
         // Android 15 and later: once, how to quiet Android's own "displaying over other apps" note.
         if (overlayNoteTip) todo += { Notice("sparkle", tr("Android's \"over other apps\" note bothers you?", "Zavar az Android „other apps” értesítése?"), tr("Tap to see how to hide it.", "Koppints, és megmutatjuk, hogyan rejtheted el."), { overlayHelp = true }) }
@@ -305,6 +304,8 @@ fun HomeScreen(
                 tr("Your phone may stop tend in the background. Tap to allow it to run.", "A telefonod leállíthatja a tendet a háttérben. Koppints, és engedélyezd."), onKeepAwake,
             )
         }
+        // Sunday's look back on the week: on its own, never folded into the to-dos.
+        if (recapReady) Notice("sparkle", tr("Your week, looked back on", "Kész a heti visszatekintőd"), tr("How it went, what the pause did, and a card to share.", "Hogy ment a heted, mit ért a Megállító, és egy megosztható kártya."), onRecap)
         TodoList(todo)
 
         if (main != "phone") PhoneDown()

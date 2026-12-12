@@ -35,7 +35,7 @@ enum class SpecialTime(val title: String, private val from: MonthDay, private va
  */
 enum class Species(
     val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null, val together: Boolean = false,
-    /** Never sold: a gift for bringing a friend to tend (both your next plants grow into a splendid one). */
+    /** Never sold: a gift for bringing a friend to tend (both of you get one to plant, splendid however long it grows). */
     val gift: Boolean = false,
 ) {
     // Three to start with; then prices for a buy every few days of use (a 45-minute plant pays 30).

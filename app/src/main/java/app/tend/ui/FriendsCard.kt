@@ -158,8 +158,8 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        if (have) tr("For bringing a friend: your next plant grows into a splendid bleeding heart, however long. If it wilts, it's gone.", "Azért, mert elhoztál egy barátot: a következő növényed pompás Szívvirág lesz, bármeddig növeszted. Ha elhervad, elveszik.")
-                        else tr("Invite a friend: when you're friends in tend, both your next plants grow into a splendid bleeding heart.", "Hívj meg egy barátot: ha barátok lesztek a tendben, mindkettőtök következő növénye pompás Szívvirág lesz."),
+                        if (have) tr("For bringing a friend. It's among your seeds: however long it grows, it's splendid. If it wilts, it's gone.", "Azért, mert elhoztál egy barátot. Ott van a magjaid között: bármeddig növeszted, pompás lesz. Ha elhervad, elveszik.")
+                        else tr("Invite a friend: when you're friends in tend, you both get a bleeding heart to plant, splendid however long it grows.", "Hívj meg egy barátot: ha barátok lesztek a tendben, mindketten kaptok egy Szívvirágot, ami bármeddig növesztitek, pompás lesz."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -214,7 +214,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 ) {
                     SpeciesIcon(app.tend.core.Species.BLEEDING_HEART, 36.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(tr("As friends, both your next plants grow into a splendid bleeding heart.", "Barátként mindkettőtök következő növénye pompás Szívvirág lesz."), style = MaterialTheme.typography.bodySmall)
+                    Text(tr("As friends, you both get a bleeding heart: splendid however long it grows.", "Barátként mindketten kaptok egy Szívvirágot: bármeddig növesztitek, pompás lesz."), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(
                     tr("You'll see each other's name, companion and garden, and when the other one puts the phone down. Not your apps or minutes.", "Látjátok egymás nevét, társát és kertjét, és azt, ha a másik leteszi a telefont. Az appjaidat és a perceidet nem."),

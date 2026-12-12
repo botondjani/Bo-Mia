@@ -371,8 +371,8 @@ class TendStore(private val context: Context) {
 
     /** What the running session grows. */
     var focusSpecies: app.tend.core.Species
-        // A friend's gift waiting: the next one is the bleeding heart, whatever was picked.
-        get() = if (giftPending > 0) app.tend.core.Species.BLEEDING_HEART else enumPref("focus_species", app.tend.core.Species.DAISY).takeIf { it in seeds } ?: app.tend.core.Species.DAISY
+        // Once a gift is planted, the seed picked before it comes back.
+        get() = enumPref("focus_species", app.tend.core.Species.DAISY).takeIf { it in seeds } ?: enumPref("focus_before_gift", app.tend.core.Species.DAISY).takeIf { it in seeds } ?: app.tend.core.Species.DAISY
         set(v) = edit { putString("focus_species", v.name) }
 
     // ---- The shop: decorations and outfits ----
@@ -422,7 +422,9 @@ class TendStore(private val context: Context) {
 
     /** Seeds that can be planted: the free ones, and every one bought (never the twinflower: it only grows together). */
     val seeds: Set<app.tend.core.Species>
-        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.filter { !it.gift }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 && !it.together && !it.gift }
+        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.filter { !it.gift }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 && !it.together && !it.gift } +
+            // A friend's gift waiting: its seed, until it's planted.
+            app.tend.core.Species.entries.filter { it.gift && giftPending > 0 }
 
     /** A goal for the whole phone: at most this many minutes a day on average; 0 = no goal. */
     var screenGoal: Int
@@ -451,11 +453,14 @@ class TendStore(private val context: Context) {
         val fresh = if (known == null) (if (prefs.getStringSet("seeds", emptySet())!!.contains(app.tend.core.Species.BLEEDING_HEART.name)) 1 else 0) else (ids - known).size
         edit { putStringSet("gift_friends", (known.orEmpty() + ids)) }
         if (fresh == 0) return
+        val before = focusSpecies
         giftPending += fresh; giftNew = true
+        // Picked for the next plant (another can still be picked: the gift waits).
+        if (!before.gift) edit { putString("focus_before_gift", before.name).putString("focus_species", app.tend.core.Species.BLEEDING_HEART.name) }
         Stats.log(context, "gift_given", mapOf("count" to fresh))
     }
 
-    /** Gifts waiting: so many next plants are splendid bleeding hearts. */
+    /** Gifts waiting: so many bleeding hearts to plant, each splendid however long it grows. */
     var giftPending: Int
         get() = prefs.getInt("gift_pending", 0)
         set(v) = edit { putInt("gift_pending", v) }

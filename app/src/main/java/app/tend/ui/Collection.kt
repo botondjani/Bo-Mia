@@ -189,7 +189,8 @@ private fun Tile(sp: Species, c: Collected, owned: Boolean, modifier: Modifier, 
 /** How a kind still to find is got, in a few words. */
 private fun howToGet(sp: Species, owned: Boolean, short: Boolean): String = when {
     sp.together -> if (short) tr("With a friend", "Barátokkal") else tr("Plant at the same time as a friend: it grows beside your plant.", "Ültess egyszerre egy barátoddal: a növényed mellett nő ki.")
-    sp.gift && !owned -> if (short) tr("Invite a friend", "Hívj meg valakit") else tr("Only as a gift: bring a friend to tend, and both your next plants grow into a splendid one. If it wilts, it's gone.", "Csak ajándékba jár: hívj meg egy barátot a tendbe, és mindkettőtök következő növénye pompás Szívvirág lesz. Ha elhervad, elveszik.")
+    sp.gift && !owned -> if (short) tr("Invite a friend", "Hívj meg valakit") else tr("Only as a gift: bring a friend to tend, and you both get one to plant, splendid however long it grows. If it wilts, it's gone.", "Csak ajándékba jár: hívj meg egy barátot a tendbe, és mindketten kaptok egyet, ami bármeddig növesztitek, pompás lesz. Ha elhervad, elveszik.")
+    sp.gift -> if (short) tr("Gift waiting", "Ajándék vár") else tr("A gift for a friend you brought: plant it whenever you like, it grows splendid. If it wilts, it's gone.", "Ajándék egy meghívott barátért: ültesd el, amikor szeretnéd, pompás lesz. Ha elhervad, elveszik.")
     owned -> if (short) tr("Seed's yours", "Megvan a magja") else tr("You have its seed: pick it the next time you plant.", "Megvan a magja: a következő ültetésnél válaszd ki.")
     sp.price == 0 -> tr("Free", "Ingyenes")
     sp.whenSold != null -> if (short) sp.whenSold!!.replaceFirstChar { it.uppercase() } else tr("Sold: ${sp.whenSold}, ${sp.price} coins.", "Kapható: ${sp.whenSold}, ${sp.price} érme.")
