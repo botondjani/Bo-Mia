@@ -67,11 +67,13 @@ object Widgets {
         val remaining = Budget.remainingMinutes(cfg, day).coerceAtLeast(0)
         val night = Budget.isEvening(store.eveningFrom, java.time.LocalTime.now().hour)
         val mood = Moods.atNight(Moods.of(cfg, day), night)
+        // Few minutes left: Bo holds an hourglass.
+        val low = Moods.low(cfg, day)
         // Phone down now: minutes to go (redrawn each minute the store is written).
         val growing = TaskSync.focusSecondsLeft(store, System.currentTimeMillis())?.takeIf { it > 0 }?.let { ((it + 59) / 60).toInt() }
         val today = java.time.LocalDate.now()
         val plants = app.tend.core.Garden.between(store.garden(), today, today)
-        val shown = listOf(store.avatar, mood, remaining, night, store.worn, growing, plants.size, plants.lastOrNull()?.start, today, store.focusSpecies).joinToString("|")
+        val shown = listOf(store.avatar, mood, low, remaining, night, store.worn, growing, plants.size, plants.lastOrNull()?.start, today, store.focusSpecies).joinToString("|")
         if (!force && shown == lastShown) return
         lastShown = shown
 
@@ -90,7 +92,7 @@ object Widgets {
         val bg = if (night) R.drawable.widget_bg_night else R.drawable.widget_bg
 
         if (wide.isNotEmpty()) manager.updateAppWidget(wide, RemoteViews(context.packageName, R.layout.widget).apply {
-            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (growing != null) app.tend.core.Mood.HAPPY else mood, 160, store.wornAccessories))
+            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (growing != null) app.tend.core.Mood.HAPPY else mood, 160, store.wornAccessories, if (growing == null && low) app.tend.ui.Prop.HOURGLASS else app.tend.ui.Prop.NONE))
             // Narrow: two short lines. "45 min / left today", or while it grows, "12 min / and it's grown".
             setTextViewText(R.id.minutes, "${growing ?: remaining}")
             setTextViewText(R.id.caption, tr("min", "perc"))
@@ -124,8 +126,8 @@ object Widgets {
             setTextColor(R.id.sub, muted)
         })
         if (face.isNotEmpty()) manager.updateAppWidget(face, RemoteViews(context.packageName, R.layout.widget_face).apply {
-            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (growing != null) app.tend.core.Mood.HAPPY else mood, 192, store.wornAccessories))
-            setContentDescription(R.id.face, if (growing != null) todayLine else Moods.status(store.avatar.displayName, mood))
+            setImageViewBitmap(R.id.face, CharacterPainter.bitmap(store.avatar, if (growing != null) app.tend.core.Mood.HAPPY else mood, 192, store.wornAccessories, if (growing == null && low) app.tend.ui.Prop.HOURGLASS else app.tend.ui.Prop.NONE))
+            setContentDescription(R.id.face, if (growing != null) todayLine else if (low) tr("${store.avatar.displayName} watches the time", "${store.avatar.displayName} figyeli az időt") else Moods.status(store.avatar.displayName, mood))
             setOnClickPendingIntent(R.id.root, open)
         })
     }

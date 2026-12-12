@@ -12,11 +12,12 @@ enum class Avatar(val displayName: String) { BO("Bo") }
 object Moods {
     const val LOW_BUDGET_MINUTES = 10
 
-    /** Mood for home screen and widget. SCROLLING is only shown on the delayed-open screen. */
-    fun of(cfg: BudgetConfig, day: DayState): Mood = when {
-        Budget.remainingMinutes(cfg, day) < LOW_BUDGET_MINUTES -> Mood.TIRED
-        else -> Mood.HAPPY
-    }
+    /** Mood for home screen and widget: always content (few minutes left shows as [low], an hourglass). */
+    @Suppress("UNUSED_PARAMETER")
+    fun of(cfg: BudgetConfig, day: DayState): Mood = Mood.HAPPY
+
+    /** Few minutes left today: Bo holds an hourglass with little sand left (not a book, as before). */
+    fun low(cfg: BudgetConfig, day: DayState): Boolean = Budget.remainingMinutes(cfg, day) < LOW_BUDGET_MINUTES
 
     /** In the evening a content companion is sleepy instead (the widget and home say so). */
     fun atNight(mood: Mood, night: Boolean): Mood =

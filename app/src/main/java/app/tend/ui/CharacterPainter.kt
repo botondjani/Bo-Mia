@@ -15,7 +15,7 @@ import app.tend.core.Mood
  * Coordinates are in a 100x100 box.
  */
 /** What the companion holds or wears during a timer; the number is the rig's "prop" input. */
-enum class Prop { NONE, DUMBBELL, HEARTS, PALETTE, BROOM, CHEF_HAT }
+enum class Prop { NONE, DUMBBELL, HEARTS, PALETTE, BROOM, CHEF_HAT, /** Few minutes left today: a little sand left at the top. */ HOURGLASS }
 
 object CharacterPainter {
     private const val MINT = 0xFF7ECAA3.toInt()
@@ -55,9 +55,9 @@ object CharacterPainter {
     }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = 9f; isFakeBoldText = true }
 
-    fun bitmap(avatar: Avatar, mood: Mood, sizePx: Int, accessories: Set<Accessory> = emptySet()): Bitmap =
+    fun bitmap(avatar: Avatar, mood: Mood, sizePx: Int, accessories: Set<Accessory> = emptySet(), prop: Prop = Prop.NONE): Bitmap =
         Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).also {
-            draw(Canvas(it), avatar, mood, sizePx.toFloat(), accessories = accessories)
+            draw(Canvas(it), avatar, mood, sizePx.toFloat(), pose = Pose(prop = prop), accessories = accessories)
         }
 
     /** Animation pose for the fallback character; the widget uses the resting pose. */
@@ -155,6 +155,20 @@ object CharacterPainter {
                 stroke.color = CORAL; stroke.strokeWidth = 1.6f; c.drawLine(70f, 84f, 82f, 84f, stroke)
                 stroke.color = INK; stroke.strokeWidth = 2.6f
                 fill.color = body; c.drawCircle(82f, 64f, 4.2f, fill)
+            }
+            Prop.HOURGLASS -> {
+                // Held in front, a little to the side: wooden caps, the glass, the sand nearly all run down.
+                val wood = 0xFFB07E4A.toInt()
+                val glass = Path().apply { moveTo(64f, 60f); lineTo(84f, 60f); lineTo(76f, 74f); lineTo(84f, 88f); lineTo(64f, 88f); lineTo(72f, 74f); close() }
+                fill.color = 0x55E3F1F8; c.drawPath(glass, fill)
+                fill.color = SUNNY
+                c.drawPath(Path().apply { moveTo(71f, 66f); lineTo(77f, 66f); lineTo(74.6f, 71f); lineTo(73.4f, 71f); close() }, fill)
+                c.drawPath(Path().apply { moveTo(66f, 88f); lineTo(82f, 88f); lineTo(78.5f, 80f); lineTo(69.5f, 80f); close() }, fill)
+                c.drawLine(74f, 72f, 74f, 80f, Paint(fill).apply { strokeWidth = 0.9f })
+                stroke.color = 0xAA5A7D8C.toInt(); stroke.strokeWidth = 1.2f; c.drawPath(glass, stroke)
+                fill.color = wood; c.drawRoundRect(RectF(61f, 56f, 87f, 61f), 1.5f, 1.5f, fill); c.drawRoundRect(RectF(61f, 87f, 87f, 92f), 1.5f, 1.5f, fill)
+                stroke.color = INK; stroke.strokeWidth = 2.6f
+                fill.color = body; c.drawCircle(62f, 74f, 4.2f, fill)
             }
             Prop.CHEF_HAT -> {
                 fill.color = COAT

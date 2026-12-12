@@ -87,7 +87,11 @@ fun WeekRecapSheet(
             PrimaryButton(tr("Share", "Megosztás"), {
                 ShareCard.share(
                     context, avatar, tr("My week", "A hetem"), dates, inWeek, minOf(range.endInclusive, today),
-                    tr("${cur.grown} grown · ${h(cur.phoneDown)} with the phone down", "${cur.grown} növény · ${h(cur.phoneDown)} telefon nélkül"),
+                    listOfNotNull(
+                        "${cur.grown}" to tr("grown", "kinőtt"),
+                        h(cur.phoneDown) to tr("phone down", "telefon nélkül"),
+                        pause.share?.let { "$it%" to tr("kept closed", "zárva maradt") } ?: cur.screenPerDay?.let { h(it) to tr("on the phone a day", "telefonon naponta") },
+                    ),
                     pause.share?.let { tr("After the pause, I left the app ${pause.kept} of ${pause.kept + pause.opened} times", "A Megállító után ${app.tend.core.HuNum.ból(pause.kept + pause.opened)} ${app.tend.core.HuNum.szor(pause.kept)} nem nyitottam meg") },
                 )
             }, modifier = Modifier.weight(1f))

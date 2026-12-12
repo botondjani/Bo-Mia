@@ -35,7 +35,7 @@ enum class SpecialTime(val title: String, private val from: MonthDay, private va
  */
 enum class Species(
     val title: String, val price: Int, val season: Season? = null, val special: SpecialTime? = null, val together: Boolean = false,
-    /** Never sold: a gift for bringing a friend to tend (both of you get its seed). */
+    /** Never sold: a gift for bringing a friend to tend (both your next plants grow into a splendid one). */
     val gift: Boolean = false,
 ) {
     // Three to start with; then prices for a buy every few days of use (a 45-minute plant pays 30).
@@ -88,7 +88,7 @@ enum class Species(
 /** One planted session: when it started, how long it ran, what grew, and whether it made it (or wilted). */
 data class Plant(val start: Long, val minutes: Int, val species: Species, val grown: Boolean) {
     /** How fine it grew, by the minutes: 1 (a small one) to 5 (a splendid one, at two hours). */
-    val size: Int get() = Bloom.of(minutes).size
+    val size: Int get() = Bloom.of(species, minutes).size
 
     fun date(zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): LocalDate = java.time.Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
 
@@ -121,6 +121,8 @@ enum class Bloom(val from: Int, val title: String, val coins: Int) {
 
     companion object {
         fun of(minutes: Int): Bloom = entries.last { minutes >= it.from }
+        /** As [species] grows in [minutes]: a gift always grows splendid. */
+        fun of(species: Species, minutes: Int): Bloom = if (species.gift) entries.last() else of(minutes)
     }
 }
 

@@ -76,7 +76,7 @@ data class Collected(val species: Species, val grown: Int, val minutes: Int, val
             val by = plants.filter { it.grown }.groupBy { it.species }
             return Species.entries.associateWith { sp ->
                 val mine = by[sp].orEmpty()
-                Collected(sp, mine.size, mine.sumOf { it.minutes }, mine.maxOfOrNull { it.minutes }?.let { Bloom.of(it) }, mine.minByOrNull { it.start }?.date())
+                Collected(sp, mine.size, mine.sumOf { it.minutes }, mine.maxOfOrNull { it.minutes }?.let { Bloom.of(sp, it) }, mine.minByOrNull { it.start }?.date())
             }
         }
     }

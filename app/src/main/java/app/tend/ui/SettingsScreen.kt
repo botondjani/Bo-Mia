@@ -111,6 +111,8 @@ fun SettingsScreen(
     onShop: () -> Unit = {},
     /** Open on this part (e.g. "apps"), not the list. */
     openSection: String? = null,
+    /** Opens the look back on the week of that day. */
+    onRecap: (java.time.LocalDate) -> Unit = {},
 ) {
     // One short list; each part opens as its own page (back returns to the list). "widget": the app part.
     // One list, grouped like the app works; two parts open as their own page: the picked apps, and the account.
@@ -209,6 +211,7 @@ fun SettingsScreen(
         else -> {
             var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             AccountCard(onAccountChanged, onRestored, onStartOver = { confirmReset = true })
+            PastWeeks(onRecap)
             if (confirmReset) androidx.compose.material3.AlertDialog(
                 onDismissRequest = { confirmReset = false },
                 title = { Text(tr("Start over?", "Újrakezded?")) },
@@ -734,3 +737,22 @@ internal fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (S
 internal fun Divider() = Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Brand.Sage))
 
 
+
+/** The weeks looked back on: each finished week since setup (this one too on Sunday), newest first. */
+@Composable
+private fun PastWeeks(onRecap: (java.time.LocalDate) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val weeks = remember {
+        val today = java.time.LocalDate.now()
+        val since = app.tend.data.TendStore(ctx).onboardedAt.takeIf { it > 0 }?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() } ?: today.minusWeeks(4)
+        var w = app.tend.core.Period.WEEK.range(today).start.let { if (today.dayOfWeek == java.time.DayOfWeek.SUNDAY) it else it.minusWeeks(1) }
+        buildList { while (w.plusDays(6) >= since && size < 8) { add(w); w = w.minusWeeks(1) } }
+    }
+    if (weeks.isEmpty()) return
+    Group(tr("YOUR WEEKS", "A HETEID")) {
+        weeks.forEachIndexed { i, w ->
+            if (i > 0) Divider()
+            SettingItem("calendar", label(app.tend.core.Period.WEEK, w), onClick = { onRecap(w) }) { Chevron() }
+        }
+    }
+}

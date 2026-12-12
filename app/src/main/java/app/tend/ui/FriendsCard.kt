@@ -137,11 +137,11 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
             SecondaryButton(tr("Invite a friend", "Meghívás"), { inviteFrom = "invite"; inviting = true }, modifier = Modifier.weight(1f).origin(origins, "invite"))
             SecondaryButton(tr("Enter a code", "Kód megadása"), { typing = true }, modifier = Modifier.weight(1f).origin(origins, "code"))
         }
-        // The invite's gift: the bleeding heart, a plant only ever given (both of you get its seed).
+        // The invite's gift: a splendid bleeding heart as both of your next plants (lost if it wilts).
         if (signedIn) {
             val store = remember { app.tend.data.TendStore(context) }
             var giftNew by remember(friends) { mutableStateOf(store.giftNew) }
-            val have = remember(friends) { app.tend.core.Species.BLEEDING_HEART in store.seeds }
+            val have = remember(friends) { store.giftPending > 0 }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (giftNew) Color(0xFFFDE3EC) else Brand.Card)
                     .tappable(label = if (have) tr("Got it", "Rendben") else tr("Invite a friend", "Meghívás")) {
@@ -154,12 +154,12 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        when { giftNew -> tr("A gift: the bleeding heart!", "Ajándék: Szívvirág!"); have -> tr("Your bleeding heart", "A Szívvirágod"); else -> tr("A plant you can't buy", "Egy növény, amit nem lehet megvenni") },
+                        when { giftNew -> tr("A gift: the bleeding heart!", "Ajándék: Szívvirág!"); have -> tr("Your bleeding heart is waiting", "Vár a Szívvirágod"); else -> tr("A plant you can't buy", "Egy növény, amit nem lehet megvenni") },
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        if (have) tr("For bringing a friend to tend. Pick it the next time you plant.", "Azért, mert elhoztál egy barátot. A következő ültetésnél választhatod.")
-                        else tr("Invite a friend: when you're friends in tend, you both get the bleeding heart's seed.", "Hívj meg egy barátot: ha barátok lesztek a tendben, mindketten megkapjátok a Szívvirág magját."),
+                        if (have) tr("For bringing a friend: your next plant grows into a splendid bleeding heart, however long. If it wilts, it's gone.", "Azért, mert elhoztál egy barátot: a következő növényed pompás Szívvirág lesz, bármeddig növeszted. Ha elhervad, elveszik.")
+                        else tr("Invite a friend: when you're friends in tend, both your next plants grow into a splendid bleeding heart.", "Hívj meg egy barátot: ha barátok lesztek a tendben, mindkettőtök következő növénye pompás Szívvirág lesz."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -214,7 +214,7 @@ fun FriendsCard(onOpenSettings: () -> Unit, onChanged: () -> Unit = {}, openInvi
                 ) {
                     SpeciesIcon(app.tend.core.Species.BLEEDING_HEART, 36.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(tr("As friends, you both get the bleeding heart's seed.", "Barátként mindketten megkapjátok a Szívvirág magját."), style = MaterialTheme.typography.bodySmall)
+                    Text(tr("As friends, both your next plants grow into a splendid bleeding heart.", "Barátként mindkettőtök következő növénye pompás Szívvirág lesz."), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(
                     tr("You'll see each other's name, companion and garden, and when the other one puts the phone down. Not your apps or minutes.", "Látjátok egymás nevét, társát és kertjét, és azt, ha a másik leteszi a telefont. Az appjaidat és a perceidet nem."),

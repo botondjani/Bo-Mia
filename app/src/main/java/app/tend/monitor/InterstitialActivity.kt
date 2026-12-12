@@ -296,7 +296,7 @@ class InterstitialActivity : ComponentActivity() {
                 val grown = (1f - secs / total).coerceIn(0.4f, 1f)
                 app.tend.ui.PauseRound(1f - secs / total) {
                     androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                        plantOnIsland(sp, app.tend.core.Bloom.of(store.focusTask.target).size, size.width, size.height, 3, growth = grown, scale = 1.25f)
+                        plantOnIsland(sp, app.tend.core.Bloom.of(sp, store.focusTask.target).size, size.width, size.height, 3, growth = grown, scale = 1.25f)
                     }
                 }
             },

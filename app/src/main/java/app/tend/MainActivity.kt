@@ -603,6 +603,7 @@ class MainActivity : ComponentActivity() {
                 // Settings opened from the shop: its coins just go back there (no round between the two).
                 onShop = { if (settingsBack == Screen.SHOP) { settingsSection = null; screen = Screen.SHOP } else { shopBack = Screen.SETTINGS; screen = Screen.SHOP } },
                 openSection = settingsSection,
+                onRecap = openRecap,
             )
 
             p == "FRIENDS" -> app.tend.ui.FriendsScreen(
@@ -696,7 +697,7 @@ class MainActivity : ComponentActivity() {
                 onResume = { store.resume(); refresh++ },
                 settingsMoved = store.settingsMovedNote,
                 onSettingsMoved = { store.settingsMovedNote = false; screen = Screen.SETTINGS; refresh++ },
-                recapReady = LocalDate.now().dayOfWeek.value >= 6 && store.recapSeenWeek != app.tend.core.WeeklyGoal.key(LocalDate.now()),
+                recapReady = LocalDate.now().dayOfWeek == java.time.DayOfWeek.SUNDAY,
                 onRecap = { openRecap(LocalDate.now()) },
                 atFire = atFire,
                 onJoin = join,

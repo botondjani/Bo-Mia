@@ -261,8 +261,12 @@ fun OverviewScreen(
                         if (dayMode) (if (day == today) tr("My day's garden", "A mai kertem") else tr("My garden that day", "A kertem aznap"))
                         else when (period) { Period.WEEK -> tr("My week's garden", "A heti kertem"); Period.MONTH -> tr("My month's garden", "A havi kertem"); Period.YEAR -> tr("My year's garden", "Az évem kertje") },
                         if (dayMode) dayLabel(day, today) else label(period, day), shown, minOf(range.endInclusive, today),
-                        tr("${cur.grown} grown · ${InsightsOf.hours(cur.phoneDown)} with the phone down", "${cur.grown} növény · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül"),
-                        cur.screenPerDay?.let { tr("On the phone ${InsightsOf.hours(it)} a day", "Telefonon napi ${InsightsOf.hours(it)}") },
+                        listOfNotNull(
+                            "${cur.grown}" to tr("grown", "kinőtt"),
+                            InsightsOf.hours(cur.phoneDown) to tr("phone down", "telefon nélkül"),
+                            cur.screenPerDay?.let { InsightsOf.hours(it) to if (dayMode) tr("on the phone", "telefonon") else tr("on the phone a day", "telefonon naponta") },
+                        ),
+                        null,
                     )
                 } else Modifier),
                 contentAlignment = Alignment.Center,

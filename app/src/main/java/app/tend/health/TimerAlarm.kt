@@ -35,8 +35,8 @@ object TimerAlarm {
         if (!RecapReminder.canNotify(context)) return
         val store = TendStore(context)
         val task = store.focusTask
-        val sp = store.focusSpecies
-        val bloom = app.tend.core.Bloom.of(task.target)
+        val sp = store.garden().lastOrNull()?.species ?: store.focusSpecies
+        val bloom = app.tend.core.Bloom.of(sp, task.target)
         val grown = result != TaskSync.TimerResult.BROKEN
         val name = sp.the.replaceFirstChar { it.uppercase() }
         // Grown with a friend: the twinflower and the bonus said too.
@@ -44,7 +44,7 @@ object TimerAlarm {
         val (title, text) = if (!grown)
             tr("$name wilted", "$name elhervadt") to tr("The phone came back a little early. No worries: plant another whenever you like.", "Kicsit korán került elő a telefon. Semmi baj: bármikor ültethetsz újat.")
         else tr("$name grew!", "$name kinőtt!") to (
-            tr("${bloom.title} · ${task.target} min with the phone down · +${bloom.coins} coins", "${bloom.title} · ${task.target} perc telefon nélkül · +${bloom.coins} érme") +
+            tr("${bloom.title} · ${task.target} min with the phone down · +${app.tend.core.Bloom.of(task.target).coins} coins", "${bloom.title} · ${task.target} perc telefon nélkül · +${app.tend.core.Bloom.of(task.target).coins} érme") +
                 (with?.let { tr(". A twinflower grew too, with ${it.joinToString()}.", ". Ikervirág is nőtt, ${it.joinToString()} veled ültetett.") } ?: "")
             )
         val nm = context.getSystemService(NotificationManager::class.java)

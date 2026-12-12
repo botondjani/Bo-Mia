@@ -371,7 +371,8 @@ class TendStore(private val context: Context) {
 
     /** What the running session grows. */
     var focusSpecies: app.tend.core.Species
-        get() = enumPref("focus_species", app.tend.core.Species.DAISY).takeIf { it in seeds } ?: app.tend.core.Species.DAISY
+        // A friend's gift waiting: the next one is the bleeding heart, whatever was picked.
+        get() = if (giftPending > 0) app.tend.core.Species.BLEEDING_HEART else enumPref("focus_species", app.tend.core.Species.DAISY).takeIf { it in seeds } ?: app.tend.core.Species.DAISY
         set(v) = edit { putString("focus_species", v.name) }
 
     // ---- The shop: decorations and outfits ----
@@ -409,6 +410,8 @@ class TendStore(private val context: Context) {
     /** A session ended: its plant goes into the garden, and a grown one gives its coins. */
     fun plant(p: app.tend.core.Plant) {
         append("garden.csv", p.line())
+        // The gift is used up, grown or wilted.
+        if (p.species.gift) giftPending = maxOf(0, giftPending - 1)
         // A grown one opens as many minutes in the picked apps today: counted again from the garden.
         prefs.edit().remove("earned_day").apply()
         val coins = app.tend.core.Garden.coinsFor(p)
@@ -419,7 +422,7 @@ class TendStore(private val context: Context) {
 
     /** Seeds that can be planted: the free ones, and every one bought (never the twinflower: it only grows together). */
     val seeds: Set<app.tend.core.Species>
-        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 && !it.together && !it.gift }
+        get() = prefs.getStringSet("seeds", emptySet())!!.mapNotNull { n -> runCatching { app.tend.core.Species.valueOf(n) }.getOrNull() }.filter { !it.gift }.toSet() + app.tend.core.Species.entries.filter { it.price == 0 && !it.together && !it.gift }
 
     /** A goal for the whole phone: at most this many minutes a day on average; 0 = no goal. */
     var screenGoal: Int
@@ -439,15 +442,25 @@ class TendStore(private val context: Context) {
     }
 
     /** Buys [s] (when it's for sale now and there are coins for it); false when it can't be bought. */
-    /** A seed given, not bought (the bleeding heart, for a friend in tend); true the first time. */
-    fun giftSeed(s: app.tend.core.Species): Boolean {
-        if (s in seeds) return false
-        edit { putStringSet("seeds", seeds.map { it.name }.toSet() + s.name).putBoolean("gift_new", true) }
-        Stats.log(context, "seed_gift", mapOf("species" to s.name.lowercase()))
-        return true
+    /**
+     * For each new friend (the friends' [ids] as last heard), a gift: the next plant is a splendid bleeding
+     * heart. The first time, the friends there already count as given (one gift, if the old gift seed came).
+     */
+    fun giftFor(ids: Set<String>) {
+        val known = prefs.getStringSet("gift_friends", null)
+        val fresh = if (known == null) (if (prefs.getStringSet("seeds", emptySet())!!.contains(app.tend.core.Species.BLEEDING_HEART.name)) 1 else 0) else (ids - known).size
+        edit { putStringSet("gift_friends", (known.orEmpty() + ids)) }
+        if (fresh == 0) return
+        giftPending += fresh; giftNew = true
+        Stats.log(context, "gift_given", mapOf("count" to fresh))
     }
 
-    /** A gift seed just came, not yet said on the friends page. */
+    /** Gifts waiting: so many next plants are splendid bleeding hearts. */
+    var giftPending: Int
+        get() = prefs.getInt("gift_pending", 0)
+        set(v) = edit { putInt("gift_pending", v) }
+
+    /** A gift just came, not yet said on the friends page. */
     var giftNew: Boolean
         get() = prefs.getBoolean("gift_new", false)
         set(v) = edit { putBoolean("gift_new", v) }

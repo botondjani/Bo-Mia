@@ -39,9 +39,10 @@ class BudgetTest {
         assertEquals(0, Budget.unusedMinutesAtClose(cfg, day.copy(usedSeconds = 60 * 60L)))
     }
 
-    @Test fun `mood follows the day`() {
-        assertEquals(Mood.HAPPY, Moods.of(cfg, day))
-        assertEquals(Mood.TIRED, Moods.of(cfg, day.copy(usedSeconds = 40 * 60L)))
+    @Test fun `bo stays happy, and holds an hourglass when few minutes are left`() {
+        assertEquals(Mood.HAPPY, Moods.of(cfg, day.copy(usedSeconds = 40 * 60L)))
+        assertFalse(Moods.low(cfg, day))
+        assertTrue(Moods.low(cfg, day.copy(usedSeconds = 40 * 60L)))
     }
 
     @Test fun `companion line says what today's minutes mean`() {

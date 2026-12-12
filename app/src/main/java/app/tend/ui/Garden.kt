@@ -798,9 +798,9 @@ fun PlantCard(
         Box(
             Modifier.size(if (compact) 92.dp else 116.dp).clip(RoundedCornerShape(if (compact) 20.dp else 24.dp))
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(if (Brand.dark) listOf(Color(0xFF233A2E), Color(0xFF1A2A21)) else listOf(Color(0xFFE6F3FA), Color(0xFFF1F8EC))))
-                .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true },
+                .then(if (chosen.gift) Modifier else Modifier.tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }),
         ) {
-            androidx.compose.animation.Crossfade(bloom to chosen, label = "preview") { (b, sp) ->
+            androidx.compose.animation.Crossfade(app.tend.core.Bloom.of(chosen, minutes) to chosen, label = "preview") { (b, sp) ->
                 Canvas(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "${sp.title}, ${b.title.lowercase()}" }) { plantOnIsland(sp, b.size, size.width, size.height, 3) }
             }
         }
@@ -808,7 +808,8 @@ fun PlantCard(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
             Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.bodySmall)
             Text(lengthText(minutes), style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Text("${chosen.title} · ${bloom.title.lowercase()}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            // A friend's gift: it grows splendid however long, and can't be swapped for another seed.
+            Text("${chosen.title} · " + if (chosen.gift) tr("a gift, splendid", "ajándék, pompás") else bloom.title.lowercase(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
                 Text(
@@ -824,7 +825,7 @@ fun PlantCard(
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(if (compact) 52.dp else 56.dp).origin(origins, "seeds").clip(CircleShape)
-                .tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true }
+                .then(if (chosen.gift) Modifier else Modifier.tappable(label = tr("Choose a seed", "Mag választása")) { choosing = true })
                 .semantics { contentDescription = tr("Seed: ${chosen.title}", "Mag: ${chosen.title}") },
             contentAlignment = Alignment.Center,
         ) {

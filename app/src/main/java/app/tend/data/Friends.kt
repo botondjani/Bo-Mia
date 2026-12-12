@@ -66,8 +66,8 @@ object Friends {
         prefs(c).edit().putString("friends_cache", reply.body).apply()
         return parse(reply.body).also {
             keepAtFire(c, it); celebrate(c, it)
-            // A friend in tend (through an invite, the only way to be friends): both get the bleeding heart's seed.
-            if (it.isNotEmpty()) TendStore(c).giftSeed(app.tend.core.Species.BLEEDING_HEART)
+            // A new friend in tend (through an invite, the only way to be friends): both next plants are splendid bleeding hearts.
+            TendStore(c).giftFor(it.map { f -> f.id }.toSet())
         }
     }
 

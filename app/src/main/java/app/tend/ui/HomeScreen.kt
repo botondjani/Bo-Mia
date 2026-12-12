@@ -205,7 +205,9 @@ fun HomeScreen(
         if (welcomeBack || left < app.tend.core.Moods.LOW_BUDGET_MINUTES) Row(
             Modifier.fillMaxWidth().surface(radius = 20.dp).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            CharacterView(avatar, app.tend.core.Moods.atNight(Moods.of(cfg, day), isEvening), 48.dp)
+            // Few minutes left: the hourglass, nearly run down (drawn: it's Bo's own prop).
+            val low = Moods.low(cfg, day)
+            CharacterView(avatar, app.tend.core.Moods.atNight(Moods.of(cfg, day), isEvening), 48.dp, lightweight = low, prop = if (low) app.tend.ui.Prop.HOURGLASS else app.tend.ui.Prop.NONE)
             Spacer(Modifier.width(10.dp))
             Text(Moods.line(cfg, day, welcomeBack, canClose = permissions.overlay, unlockable = unlockable), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, modifier = Modifier.weight(1f))
         }
@@ -355,13 +357,15 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
     val total = task.target * 60L
     val elapsedMin = ((total - secondsLeft) / 60).toInt()
     val progress = ((total - secondsLeft).toFloat() / total).coerceIn(0f, 1f)
-    val target = app.tend.core.Bloom.of(task.target)
-    val now = app.tend.core.Bloom.entries.last { elapsedMin >= it.from && it.ordinal <= target.ordinal }
+    val target = app.tend.core.Bloom.of(species, task.target)
+    // A gift grows splendid however long: through every stage, by how far along it is.
+    val now = if (species.gift) app.tend.core.Bloom.entries[(progress * (app.tend.core.Bloom.entries.size - 1)).toInt()]
+        else app.tend.core.Bloom.entries.last { elapsedMin >= it.from && it.ordinal <= target.ordinal }
 
     // Bo. A tap: he hops, a heart rises, and he answers, by how far along it is. Tap him fast, and it
     // tickles. Tap the plant, and it wiggles while he says it's still small, or shows it off. He speaks up
     // himself when it gets finer, at halfway and near the end. At night he dozes off, until you tap him.
-    val next = now.next?.takeIf { it.ordinal <= target.ordinal }
+    val next = now.next?.takeIf { it.ordinal <= target.ordinal && !species.gift }
     val lines = listOfNotNull(
         tr("Shh, it's growing.", "Psszt, nő."),
         next?.let { n -> tr("${app.tend.core.InsightsOf.hours(n.from - elapsedMin)} more, and it's ${n.title.lowercase()}.", "Még ${app.tend.core.InsightsOf.hours(n.from - elapsedMin)}, és ${n.title.lowercase()} lesz.") },
@@ -524,7 +528,7 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                 Text(tr("Growing: ${species.title.lowercase()}", "Nő: ${species.title.lowercase()}"), style = MaterialTheme.typography.labelMedium, color = sky.ink)
                 Spacer(Modifier.width(10.dp))
                 CoinIcon(14.dp); Spacer(Modifier.width(4.dp))
-                Text("+${target.coins}", style = MaterialTheme.typography.labelMedium, color = sky.ink)
+                Text("+${app.tend.core.Bloom.of(task.target).coins}", style = MaterialTheme.typography.labelMedium, color = sky.ink)
             }
             Spacer(Modifier.height(18.dp))
             val minutesLeft = ((secondsLeft + 59) / 60).toInt()
