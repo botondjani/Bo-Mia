@@ -484,6 +484,12 @@ class MainActivity : ComponentActivity() {
                 store.blockedPackages = if (pkg in b) b - pkg else b + pkg
                 // Taken off: picked again later, it starts with the Megállító, like any newly picked app.
                 if (pkg in b && pkg in store.appModes) store.setAppMode(pkg, app.tend.core.AppMode.STOP)
+                if (pkg in b) store.noteTakenOff(pkg)
+                // Picked (after setup): what it was used today already comes off today's minutes.
+                else if (store.onboarded && !store.takenOffToday(pkg)) app.tend.monitor.ScreenTime.minutes(this, LocalDate.now(), pkg)?.takeIf { it > 0 }?.let { m ->
+                    store.update { it.copy(usedSeconds = it.usedSeconds + m * 60L) }
+                    app.tend.widget.Widgets.refresh(this)
+                }
                 refresh++
             }
         }

@@ -514,6 +514,14 @@ class TendStore(private val context: Context) {
     @Synchronized
     fun update(change: (DayState) -> DayState): DayState = change(today()).also { writeDay(it) }
 
+    /** Apps taken off the picked ones today: picked again today, their use isn't charged twice. */
+    fun takenOffToday(pkg: String): Boolean = prefs.getString("off_day", "")!!.split("|").let { it[0] == LocalDate.now().toString() && pkg in it.drop(1) }
+    fun noteTakenOff(pkg: String) {
+        val now = LocalDate.now().toString()
+        val kept = prefs.getString("off_day", "")!!.split("|").takeIf { it[0] == now }?.drop(1).orEmpty()
+        edit { putString("off_day", (listOf(now) + kept + pkg).joinToString("|")) }
+    }
+
     // ---- Limits for single apps ----
 
     // ---- Strict mode ----

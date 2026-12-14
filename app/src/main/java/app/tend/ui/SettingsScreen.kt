@@ -616,6 +616,9 @@ internal fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (S
     var editing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var modes by remember { androidx.compose.runtime.mutableStateOf(store.appModes) }
     var askShorts by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // Taking one off: asked first, and only by holding for a while (not in a quick moment).
+    var takingOff by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val origins = rememberOrigins()
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     fun usage(pkg: String) = catalog.dailyMinutes[pkg]?.let { m -> tr("${app.tend.core.InsightsOf.hours(m)} a day", "napi ${app.tend.core.InsightsOf.hours(m)}") }
     @Composable fun Icon(pkg: String) {
@@ -638,6 +641,21 @@ internal fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (S
         }
     }
 
+    takingOff?.let { pkg ->
+        // Out of its ✕, on the page's own layer (over the list, not inside it).
+        ExpandFrom(origins, pkg, onClosed = { takingOff = null }, overPage = true, color = Brand.Card) { close ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(22.dp)) {
+                Icon(pkg)
+                Text(tr("Take ${catalog.label(pkg)} off?", "Kiveszed: ${catalog.label(pkg)}?"), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(
+                    tr("Its time won't come off your minutes any more, and the pause won't greet you when you open it.", "Az ideje többé nem fogy a keretedből, és megnyitáskor nem fogad a Megállító."),
+                    style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                HoldToConfirm(tr("Hold for 10 seconds to take it off", "Tartsd nyomva 10 másodpercig"), seconds = 10f) { onToggleApp(pkg); close() }
+                SecondaryButton(tr("Keep it", "Maradjon"), close, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
     Text(tr("Their time comes off your daily minutes, and the pause greets you when you open one.", "Az idejük a napi keretedből fogy, és megnyitáskor a Megállító fogad."), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, modifier = Modifier.padding(horizontal = 4.dp))
     Group(if (blocked.isEmpty()) tr("PICKED", "KIVÁLASZTVA") else tr("PICKED · ${blocked.size}", "KIVÁLASZTVA · ${blocked.size}")) {
         if (blocked.isEmpty()) Text(tr("None yet. Add some below.", "Még egy sincs. Adj hozzá lent."), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 14.dp))
@@ -656,7 +674,7 @@ internal fun AppsPage(catalog: AppCatalog, blocked: Set<String>, onToggleApp: (S
                 }
                 // Taking one off: not while strict holds.
                 if (strict) TendIcons.Glyph("lock", 18.dp, tint = Brand.Muted)
-                else Box(Modifier.size(40.dp).clip(CircleShape).tappable(label = tr("Take ${catalog.label(pkg)} off", "${catalog.label(pkg)} elvétele")) { onToggleApp(pkg) }, contentAlignment = Alignment.Center) {
+                else Box(Modifier.size(40.dp).origin(origins, pkg).clip(CircleShape).tappable(label = tr("Take ${catalog.label(pkg)} off", "${catalog.label(pkg)} elvétele")) { takingOff = pkg }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(TendIcons.vector("close"), null, tint = Brand.Muted, modifier = Modifier.size(18.dp))
                 }
             }

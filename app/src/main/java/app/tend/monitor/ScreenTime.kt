@@ -9,8 +9,8 @@ import java.time.ZoneId
 
 /** The phone's whole screen time (every app but the home screen), as Android's own events tell it. */
 object ScreenTime {
-    /** Minutes on [date] (up to now for today); null without usage access. */
-    fun minutes(context: Context, date: LocalDate): Int? = runCatching {
+    /** Minutes on [date] (up to now for today), of every app or only [pkg]; null without usage access. */
+    fun minutes(context: Context, date: LocalDate, pkg: String? = null): Int? = runCatching {
         val zone = ZoneId.systemDefault()
         val from = date.atStartOfDay(zone).toInstant().toEpochMilli()
         val to = minOf(System.currentTimeMillis(), date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
@@ -28,7 +28,7 @@ object ScreenTime {
             when (e.eventType) {
                 UsageEvents.Event.MOVE_TO_FOREGROUND -> {
                     if (cur != null) total += e.timeStamp - start
-                    cur = e.packageName.takeIf { it != home }; start = e.timeStamp
+                    cur = e.packageName.takeIf { it != home && (pkg == null || it == pkg) }; start = e.timeStamp
                 }
                 UsageEvents.Event.MOVE_TO_BACKGROUND -> if (e.packageName == cur) { total += e.timeStamp - start; cur = null }
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.KEYGUARD_SHOWN -> { if (cur != null) total += e.timeStamp - start; cur = null }
