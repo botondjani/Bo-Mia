@@ -14,6 +14,11 @@ on:
         type: choice
         options: [internal, alpha, production]
         default: internal
+      status:
+        description: "draft: finished by hand in Play Console (the only way while the app itself is a draft there)"
+        type: choice
+        options: [completed, draft]
+        default: completed
       notes:
         description: "What's new (Hungarian; English is the same text)"
         default: "Javítások és apró fejlesztések."
@@ -46,5 +51,5 @@ jobs:
           packageName: hu.tend
           releaseFiles: app/build/outputs/bundle/playRelease/app-play-release.aab
           track: ${{ inputs.track }}
-          status: completed
+          status: ${{ inputs.status }}
           whatsNewDirectory: whatsnew
