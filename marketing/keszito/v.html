@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Fr;src:url(fredoka.ttf);font-weight:300 700}@font-face{font-family:Nu;src:url(nunito.ttf);font-weight:200 900}body{margin:0}</style><canvas id=c width=1080 height=1920></canvas>
+<script>
+const W=1080,H=1920,x=c.getContext('2d');
+const K={bg:'#F1F4ED',ink:'#1D2A23',mut:'#5E6B63',moss:'#2F6A4A',mint:'#7ECAA3',soft:'#E2F1E8',coral:'#D9583B',card:'#fff',line:'#DCE6DE'};
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), P=(t,a,d=.45)=>cl((t-a)/d), out=p=>1-(1-p)**3, back=p=>{const s=1.5;return 1+(s+1)*(p-1)**3+s*(p-1)**2}, io=p=>p<.5?4*p**3:1-(-2*p+2)**3/2;
+const cache=new Map();
+async function I(p){if(cache.has(p)){const v=cache.get(p);cache.delete(p);cache.set(p,v);return v}const i=new Image();i.src=p;await i.decode();cache.set(p,i);if(cache.size>40)cache.delete(cache.keys().next().value);return i}
+const F=(d,n,e='webp')=>`f/${d}/${String(Math.round(n)).padStart(3,'0')}.${e}`;
+const rr=(a,b,w,h,r)=>{x.beginPath();x.roundRect(a,b,w,h,r)};
+function txt(s,px,py,size,col=K.ink,w=600,al='center',fam='Fr'){x.font=`${w} ${size}px ${fam}`;x.fillStyle=col;x.textAlign=al;x.textBaseline='alphabetic';x.fillText(s,px,py)}
+function bg(a=K.bg,b=K.soft){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,W,H)}
+// Caption: lines by \n, *marked* words in colour; pops in at a, gone at b.
+function cap(t,a,b,s,{y=250,size=86,col=K.moss}={}){if(t<a||t>=b)return;const p=back(P(t,a,.32)),o=P(t,a,.15)*(1-P(t,b-.12,.12));x.save();x.globalAlpha=o;x.translate(W/2,y);x.scale(.86+.14*p,.86+.14*p);
+ s.split('\n').forEach((l,i)=>{x.font=`600 ${size}px Fr`;const parts=l.split('*');let w=parts.reduce((q,r)=>q+x.measureText(r).width,0);if(w>960)console.log('WIDE '+l+' '+w);let px=-w/2;parts.forEach((r,j)=>{x.textAlign='left';x.fillStyle=j%2?col:K.ink;x.fillText(r,px,i*size*1.16);px+=x.measureText(r).width})});x.restore()}
+async function phone(draw,{px=W/2,y=560,w=600,s=1,rot=0}={}){const h=w*1560/720;x.save();x.translate(px,y+h/2);x.rotate(rot);x.scale(s,s);x.translate(-w/2,-h/2);x.shadowColor='rgba(20,40,30,.35)';x.shadowBlur=70;x.shadowOffsetY=34;x.fillStyle=K.ink;rr(-14,-14,w+28,h+28,74);x.fill();x.shadowColor='transparent';rr(0,0,w,h,60);x.clip();x.scale(w/720,w/720);await draw();x.restore()}
+const shot=async(p,al=1)=>{x.save();x.globalAlpha=al;x.drawImage(await I(p),0,0,720,1560);x.restore()};
+async function pic(p,cx,cy,w,al=1,rot=0){const i=await I(p),h=w*i.height/i.width;x.save();x.globalAlpha*=al;x.translate(cx,cy);x.rotate(rot);x.drawImage(i,-w/2,-h/2,w,h);x.restore()}
+const bo=(m,t,cx,cy,w)=>pic(F('bo-'+m,Math.floor(t*30)%90),cx,cy,w);
+// A made-up feed (no real app's look): cards rushing by.
+function feed(off){x.fillStyle='#fff';x.fillRect(0,0,720,1560);const cs=[['#F6B8A6','#E8725C'],['#A9C9F2','#5C86D6'],['#F3D58A','#E0A43A'],['#C9B4EE','#8A68CC'],['#A8DDBF','#4FA47B']];const h=760;const k0=Math.floor(off/h);for(let k=k0;k<k0+4;k++){const y=k*h-off+90,[a,b]=cs[((k%5)+5)%5];x.fillStyle='#E4E7E5';x.beginPath();x.arc(64,y+44,30,0,7);x.fill();rr(110,y+26,220,16,8);x.fill();rr(110,y+52,130,12,6);x.fill();const g=x.createLinearGradient(0,y+90,720,y+640);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;rr(24,y+92,672,540,28);x.fill();x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.moveTo(330,y+312);x.lineTo(410,y+362);x.lineTo(330,y+412);x.fill();x.fillStyle='#E4E7E5';rr(24,y+656,300,16,8);x.fill();rr(24,y+684,190,14,7);x.fill()}x.fillStyle='#fff';x.fillRect(0,0,720,84);txt('9:41',70,56,28,K.ink,600,'center','Nu')}
+function tap(t,a,px,py){const p=P(t,a,.5);if(t<a||p>=1)return;x.save();x.globalAlpha=(1-p)*.8;x.lineWidth=10;x.strokeStyle=K.ink;x.beginPath();x.arc(px,py,20+70*out(p),0,7);x.stroke();x.fillStyle='rgba(29,42,35,.35)';x.beginPath();x.arc(px,py,34,0,7);x.fill();x.restore()}
+async function cta(t,a,h='Kipróbálnád?',s='Tesztelőket keresek.'){if(t<a)return;const q=t-a,p=out(P(q,0,.35));x.save();x.globalAlpha=p;bg(K.soft,'#CFE8DA');x.restore();x.save();x.translate(0,(1-back(P(q,.05,.5)))*160);x.globalAlpha=p;await bo('happy',q,W/2,600+Math.sin(q*5)*8,400);txt('tend',W/2,965,150,K.moss);x.restore();
+ x.save();x.globalAlpha=P(q,.35,.3);txt(h,W/2,1085,72);txt(s,W/2,1165,50,K.mut,500);x.restore();const b=back(P(q,.6,.4));if(q>.6){x.save();x.translate(W/2,1310);const z=b*(1+.025*Math.sin(q*6));x.scale(z,z);x.fillStyle=K.moss;rr(-290,-66,580,132,66);x.fill();txt('Link a bióban',0,20,58,'#fff');x.restore()}x.save();x.globalAlpha=P(q,.8,.3);txt('Ingyenes · reklám nélkül · Androidra',W/2,1445,42,K.mut,700,'center','Nu');x.restore()}
+const gardenN=(t,a,step)=>cl(Math.floor((t-a)/step)+1,0,12);
+async function garden(t,a,step,cx,cy,w){const n=gardenN(t,a,step),q=P(t,a+(n-1)*step,.3);x.fillStyle='rgba(20,40,30,.08)';const z=n&&n<=12?1+.03*Math.sin(Math.PI*q):1;await pic(F('garden',Math.max(0,n-1)),cx,cy,w);if(n)await pic(F('garden',n),cx,cy,w*z,P(t,a+(n-1)*step,Math.min(.2,step*.9)))}
+function chip(s,cx,cy,al=1,col=K.moss,size=48){x.save();x.globalAlpha=al;x.font=`600 ${size}px Fr`;const w=x.measureText(s).width+72;x.fillStyle=col;rr(cx-w/2,cy-size*.85,w,size*1.7,size);x.fill();txt(s,cx,cy+size*.34,size,'#fff');x.restore()}
+const slide=(t,a,d=.5)=>(1-out(P(t,a,d)))*1500;
+const V={
+1:{dur:16,sfx:[0,2.9,5.4,10.2,13],async f(t){bg();
+ if(t<2.9)await phone(async()=>feed(2600*t+900*t*t));
+ else if(t<5.4)await phone(async()=>{feed(15000);await shot(F('home',0,'jpg'),1)},{y:560+slide(t,2.9)*.6});
+ else if(t<10.2)await phone(()=>shot(F('grow45',cl((t-5.4)*32,0,149),'jpg')));
+ else if(t<13)await garden(t,10.3,.17,W/2,1130,960);
+ cap(t,0,2.9,'Újévi fogadalmam:\n*kevesebb görgetés.*');cap(t,2.9,5.4,'Akaraterő helyett\ncsináltam rá *egy appot.*');cap(t,5.4,10.2,'Leteszem a telefont,\nés *nő valami.*');cap(t,10.2,13,'A hét végére\nebből *kert* lesz.');await cta(t,13)}},
+2:{dur:16.5,sfx:[0,3,5.8,9,11.6,13.5],async f(t){bg();
+ if(t<5.8)await phone(async()=>{await shot(F('grow45',30+t*12,'jpg'));if(t>3){const y=-150+out(P(t,3.1,.35))*180;x.save();x.shadowColor='rgba(0,0,0,.25)';x.shadowBlur=30;x.fillStyle='#fff';rr(24,y,672,132,36);x.fill();x.restore();x.fillStyle=K.coral;x.beginPath();x.arc(90,y+66,36,0,7);x.fill();txt('1',90,y+80,40,'#fff');txt('Új üzenet',150,y+58,32,K.ink,800,'left','Nu');txt('„Láttad ezt a videót??”',150,y+98,28,K.mut,600,'left','Nu')}});
+ else if(t<9)await phone(async()=>{feed(300);await shot(F('popup',cl((t-5.8)*30,0,39)));tap(t,8.3,360,1108)});
+ else if(t<13.5){const w=t<11.6;const g=w?61:cl((t-11.6)/1.5*60,1,60);const z=w?back(P(t,9,.4)):1;await pic(F('plant',g),W/2,1080,900*z);await bo(w?'sleepy':'happy',t,845,1180,210)}
+ cap(t,0,3,'Ez a növény *elpusztul,*\nha megnézem az Instát.',{col:K.coral});cap(t,3,5.8,'Naná, hogy\n*pont most* írnak.');cap(t,5.8,9,'Az app rákérdez:\n*tényleg megéri?*');cap(t,9,11.6,'Megnyitottam.\n*Elhervadt.*',{col:K.coral});cap(t,11.6,13.5,'Na jó.\n*Újra.*');await cta(t,13.5)}},
+3:{dur:16,sfx:[0,2,4.6,7.2,9.6,12.6],async f(t){bg();
+ if(t<9.6)await phone(async()=>{feed(t<1.2?0:0);if(t<2){x.fillStyle='#DDEBE3';x.fillRect(0,0,720,1560);txt('9:41',70,56,28,K.ink,600,'center','Nu');const cs=['#E8725C','#5C86D6','#E0A43A','#8A68CC','#4FA47B','#7A8A82','#D9583B','#6FA8B8'];for(let i=0;i<8;i++){x.fillStyle=cs[i];rr(62+(i%4)*158,900+Math.floor(i/4)*190,120,120,32);x.fill()}tap(t,1.2,122,960)}else await shot(F('pause',cl((t-2)*30,0,233)));tap(t,9.05,360,PB)});
+ else if(t<12.6)await bo('happy',t,W/2,1080+Math.sin(t*4)*10,620*back(P(t,9.6,.45)));
+ cap(t,0,2,'Reflexből nyitom meg\n*az Instát.*');cap(t,2,4.6,'De most jön\n*7 másodperc* szünet.');cap(t,4.6,7.2,'Miért is\n*nyitottam meg?*');cap(t,7.2,9.6,'Igazából\n*nem is akartam.*');cap(t,9.6,12.6,'Ennyi az egész.\n*Egy lélegzetnyi idő.*');await cta(t,12.6)}},
+4:{dur:16,sfx:[0,2.8,4.9,7.4,10.4,12.6],async f(t){bg();const reel=(k)=>{const g=x.createLinearGradient(0,0,720,1560);g.addColorStop(0,'#5B4B8A');g.addColorStop(1,'#E8725C');x.fillStyle=g;x.fillRect(0,0,720,1560);x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.moveTo(310,680);x.lineTo(440,760);x.lineTo(310,840);x.fill();for(let i=0;i<3;i++){x.beginPath();x.arc(650,900+i*120,34,0,7);x.fill()}};
+ const chat=()=>{x.fillStyle='#fff';x.fillRect(0,0,720,1560);txt('Üzenetek',40,150,56,K.ink,600,'left');[['Anna','Akkor hétkor nálatok?','#E8725C'],['Csapat','Dávid: küldöm a jegyzetet','#5C86D6'],['Máté','😂😂','#E0A43A'],['Zsófi','Köszi, meglett!','#8A68CC'],['Edzés','Holnap 8:00','#4FA47B']].forEach(([n,m,cc],i)=>{const y=240+i*170;x.fillStyle=cc;x.beginPath();x.arc(96,y+50,52,0,7);x.fill();txt(n[0],96,y+68,50,'#fff');txt(n,176,y+40,36,K.ink,800,'left','Nu');txt(m,176,y+86,32,K.mut,500,'left','Nu')})};
+ const bar=(on)=>{x.fillStyle='#fff';x.fillRect(0,1400,720,160);x.fillStyle=K.line;x.fillRect(0,1400,720,3);['Üzenetek','Rövid videók','Keresés'].forEach((s,i)=>txt(s,130+i*230,1480,29,on==i?K.moss:K.mut,800,'center','Nu'))};
+ if(t<12.6)await phone(async()=>{chat();let on=0;if(t>=3.6&&t<5.3){const p=out(P(t,3.6,.25))*(1-out(P(t,4.95,.3)));x.save();x.translate(720*(1-p),0);reel();x.restore();on=p>.5?1:0}bar(on);tap(t,3.2,360,1470);if(t>7.4)tap(t,8.2,360,310)},{w:560,y:600});
+ if(t>4.9&&t<7.4)await bo('happy',t,200,1560,300*back(P(t,4.95,.4)));
+ cap(t,0,2.8,'Eltüntettem a *Reelst,*\nde az üzenetek\n*megmaradtak.*',{y:220,size:80});cap(t,2.8,4.9,'Rányomok a\nrövid videókra…',{y:270});cap(t,4.9,7.4,'…és a tend\n*visszaléptet.*',{y:270});cap(t,7.4,10.4,'Az üzenetek, a keresés\nés a sima videók *mennek.*',{y:270,size:80});cap(t,10.4,12.6,'Instagram, YouTube,\nFacebook. *Te kapcsolod be.*',{y:270,size:76});await cta(t,12.6)}},
+5:{dur:16.5,sfx:[0,2.6,4.4,5.9,8.2,11.4,13.2],async f(t){bg();const g=cl((t-2.6)/8.8),m=g*120;
+ if(t<13.2)await phone(()=>shot(F('grow120',g*269,'jpg')));
+ cap(t,0,2.6,'Mi nő ki abból, ha\n*2 óráig* nem nyúlok\na telefonhoz?',{y:200,size:80});
+ const st=[[0,'Kicsi'],[25,'Bimbós'],[45,'Csokor'],[75,'Bokor'],[119.9,'Pompás']];if(t>=2.6&&t<13.2){const k=st.filter(s=>m>=s[0]).length-1;const ta=k?2.6+st[k][0]/120*8.8:2.6;const z=back(P(t,ta,.35));x.save();x.translate(W/2,300);x.scale(.8+.2*z,.8+.2*z);txt(st[k][1],0,0,120,K.moss);x.restore();txt(`${Math.round(m)} perc telefon nélkül`,W/2,410,58,K.ink,500)}await cta(t,13.2,'Te mit növesztenél?')}},
+6:{dur:16,sfx:[0,2.4,5,8,10.6,12.8],async f(t){bg();const y0=1010,bw=860,bx=110,U=v=>bw*v/90;
+ if(t<2.4){await phone(async()=>feed(1500*t))}
+ else if(t<12.8){let v=30*out(P(t,2.7,.7));v+=45*io(P(t,8.2,1.4));txt(`${Math.round(v)} perc`,W/2,y0-120,170,K.moss);txt('nyitva a mai 90 percből',W/2,y0-40,50,K.mut,600,'center','Nu');x.fillStyle='#fff';rr(bx,y0,bw,84,42);x.fill();x.save();rr(bx,y0,bw,84,42);x.clip();x.fillStyle=K.mint;x.fillRect(bx,y0,U(v),84);x.fillStyle=K.moss;x.fillRect(bx,y0,Math.min(U(v),U(30)),84);x.restore();
+ if(t>5){const g=cl((t-5)/3*60,1,60);await pic(F('plant',g),420,1400,520);await bo('happy',t,740,1420,240);if(t>8)chip('+45 perc',420,1690,P(t,8,.2))}else await bo('happy',t,W/2,1420,340)}
+ cap(t,0,2.4,'Nem tiltom le\na TikTokot.');cap(t,2.4,5,'Reggel csak\n*egy kis rész* nyílik meg.');cap(t,5,8,'Leteszem a telefont\n*45 percre…*');cap(t,8,10.6,'…és *45 perccel*\ntöbb nyílik meg.');cap(t,10.6,12.8,'Megszerzett idő.\n*Bűntudat nélkül.*');await cta(t,12.8)}},
+7:{dur:16,sfx:[0,2.4,3.5,4.6,5.7,6.8,9,12.6],async f(t){bg();
+ if(t<9){await garden(t,2.4,.52,W/2,1060,1000);const d=['Hétfő','Kedd','Szerda','Csütörtök','Péntek','Szombat'],n=gardenN(t,2.4,.52);if(n)chip(d[Math.floor((n-1)/2)],W/2,1590,1,K.moss,60)}
+ else if(t<12.6)await phone(async()=>{x.fillStyle='#C9DDD1';x.fillRect(0,0,720,1560);await shot(F('recap',0))},{y:520+slide(t,9)*.5});
+ cap(t,0,2.4,'Egy hét kevesebb\ngörgetés, *kertben mérve.*',{size:82});cap(t,2.4,9,'Minden letett telefon\n*egy növény.*');cap(t,9,12.6,'Vasárnap megmutatja,\n*mit nyertél.*');if(t<12.6)txt('Példa adatokkal',W/2,440,34,K.mut,600,'center','Nu');await cta(t,12.6,'Nálad mi nőne ki?')}},
+8:{dur:17,sfx:[0,3,6.2,9,11.4,13.8],async f(t){bg();
+ if(t<3)await bo('sleepy',t,W/2,1080,620);
+ else if(t<9)await garden(3,99,1,W/2,1080,1000);
+ else if(t<11.4)await garden(t,9.2,.16,W/2,1080,1000);
+ else if(t<13.8)await phone(()=>shot(F('grow45',60+(t-11.4)*30,'jpg')));
+ if(t>6.2&&t<9){const n=cl(Math.floor((t-6.3)*12)+1,0,14);txt(`${n}. nap`,W/2,560,90,K.moss)}
+ cap(t,0,3,'Csináltam egy appot,\nde még *nem adhatom ki.*',{col:K.coral,size:82});cap(t,3,6.2,'A Google szabálya:\nelőbb kell *12 tesztelő…*');cap(t,6.2,9,'…akik *14 napig*\nbenne maradnak.');cap(t,9,11.4,'Androidod van?\n*Te lehetsz az egyik.*');cap(t,11.4,13.8,'Letöltöd, használod,\n*elmondod, milyen.*');await cta(t,13.8,'Segítesz?','12 tesztelőt keresek.')}}
+};
+let PB=1045;window.V=V;window.frame=async(n,t)=>{x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;await V[n].f(t);return c.toDataURL('image/jpeg',.93).slice(23)};
+</script>
