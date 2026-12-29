@@ -65,6 +65,8 @@ import app.tend.ui.TendTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(base); app.tend.ui.capLetters(this, base) }
+
     private val store by lazy { TendStore(this) }
     private val handler = Handler(Looper.getMainLooper())
 

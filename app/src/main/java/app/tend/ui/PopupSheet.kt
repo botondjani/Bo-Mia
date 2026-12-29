@@ -85,6 +85,7 @@ fun PopupSheet(
                     // Swallow taps so they don't reach the scrim.
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 // With a minimum height, the first child sits at the top and the last at the bottom.
                 verticalArrangement = if (minHeightFraction > 0f) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp),

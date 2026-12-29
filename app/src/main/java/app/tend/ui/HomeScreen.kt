@@ -180,22 +180,26 @@ fun HomeScreen(
     val screenH = maxHeight
     FillLastColumn(
         // Small enough that the page fits the screen with the week row too (only a small phone scrolls).
-        Space.m, minLast = 200.dp,
+        Space.m, minLast = 200.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f),
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(top = Space.xs, bottom = Space.m).heightIn(min = screenH - Space.xs - Space.m),
     ) {
         // The same header as every page; here the small line also says today's minutes (a tap: how they work).
         PageHeader(greeting(), coins, onOpenShop, onOpenSettings) {
             Row(Modifier.origin(origins, "minutes").tappable(label = tr("How the minutes work", "Hogyan működnek a percek")) { explain = true }, verticalAlignment = Alignment.CenterVertically) {
-                Text(day.date.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · ", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                Text(
-                    when {
-                        remaining > 0 -> tr("$remaining min left", "$remaining perc maradt")
-                        // More opens with the phone down: not "gone".
-                        unlockable > 0 -> tr("more opens with the phone down", "a letett telefon nyit többet")
-                        else -> tr("no minutes left", "elfogyott a keret")
+                val left = when {
+                    remaining > 0 -> tr("$remaining min left", "$remaining perc maradt")
+                    // More opens with the phone down: not "gone".
+                    unlockable > 0 -> tr("more opens with the phone down", "a letett telefon nyit többet")
+                    else -> tr("no minutes left", "elfogyott a keret")
+                }
+                FitText(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(day.date.format(DateTimeFormatter.ofPattern(tr("MMM d", "MMM d."), app.tend.core.Lang.locale)) + " · ")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(if (remaining > 0 || unlockable > 0) Brand.Moss else Brand.Coral, fontWeight = androidx.compose.ui.text.font.FontWeight(700)))
+                        append(left)
                     },
-                    style = MaterialTheme.typography.labelLarge, color = if (remaining > 0 || unlockable > 0) Brand.Moss else Brand.Coral, maxLines = 1,
+                    MaterialTheme.typography.bodyMedium,
                 )
             }
         }
@@ -590,14 +594,15 @@ fun FocusTimerScreen(avatar: Avatar, task: TaskDef, species: app.tend.core.Speci
                             modifier = Modifier.align(Alignment.TopCenter).graphicsLayer { translationY = -44f * density * heart.value; alpha = 1f - heart.value; scaleX = 0.8f + 0.5f * heart.value; scaleY = scaleX },
                         )
                     }
+                    // Over his head, beside the flower: longer words (or larger letters) grow upward.
                     androidx.compose.animation.AnimatedVisibility(
-                        said != null, Modifier.align(Alignment.Center).offset(x = d * 0.12f, y = -d * 0.12f),
+                        said != null, Modifier.align(Alignment.BottomCenter).offset(x = d * 0.2f, y = -d * 0.57f),
                         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
                         exit = androidx.compose.animation.fadeOut(tween(150)),
                     ) {
                         Text(
                             said.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Brand.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.widthIn(max = 190.dp).shadow(6.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color.White)
+                            modifier = Modifier.widthIn(max = d * 0.56f).shadow(6.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color.White)
                                 .padding(horizontal = 14.dp, vertical = 9.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
@@ -652,8 +657,8 @@ private fun WeekStrip(plants: List<app.tend.core.Plant>, modifier: Modifier, onO
     val days = (0..6).count { byDay[week.start.plusDays(it.toLong())] != null }
     // Days in a row something grew: kind, never lost before the day is over (see [app.tend.core.Streak]).
     val streak = androidx.compose.runtime.remember(plants) { app.tend.core.Streak.current(plants, today) }
-    Column(Modifier.width(78.dp).semantics(mergeDescendants = true) {}) {
-        Text(if (streak >= 2) tr("IN A ROW", "SOROZAT") else tr("THIS WEEK", "A HÉTEN"), style = MaterialTheme.typography.labelSmall, color = Brand.Muted)
+    Column(Modifier.width(78.dp).padding(end = 6.dp).semantics(mergeDescendants = true) {}) {
+        FitText(if (streak >= 2) tr("IN A ROW", "SOROZAT") else tr("THIS WEEK", "A HÉTEN"), MaterialTheme.typography.labelSmall, color = Brand.Muted)
         Text(
             if (streak >= 2) tr("$streak days", "$streak nap") else tr("$days day${if (days == 1) "" else "s"}", "$days nap"),
             style = MaterialTheme.typography.titleMedium, color = Brand.Moss,
@@ -677,9 +682,9 @@ private fun WeekStrip(plants: List<app.tend.core.Plant>, modifier: Modifier, onO
                 ) {
                     DayDot(grew = best != null, today = date == today, size = 30.dp)
                 }
-                Text(
+                FitText(
                     date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale).take(3),
-                    style = MaterialTheme.typography.labelSmall, color = if (date == today) Brand.Ink else Brand.Muted,
+                    MaterialTheme.typography.labelSmall, color = if (date == today) Brand.Ink else Brand.Muted,
                 )
             }
         }
@@ -724,9 +729,9 @@ private fun StreakCard(plants: List<app.tend.core.Plant>, onClose: () -> Unit) =
     val first = app.tend.core.Period.WEEK.range(today).start.minusWeeks(4)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row {
-            for (d in 0..6) Text(
+            for (d in 0..6) FitText(
                 first.plusDays(d.toLong()).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.tend.core.Lang.locale).take(3),
-                style = MaterialTheme.typography.labelSmall, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
+                MaterialTheme.typography.labelSmall, color = Brand.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
             )
         }
         for (w in 0..4) Row {

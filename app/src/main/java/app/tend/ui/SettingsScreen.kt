@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
@@ -180,10 +181,10 @@ fun SettingsScreen(
             Group(tr("SHORTCUTS", "GYORSELÉRÉS")) {
                 // The widget: placed from here where the launcher allows it, else how to do it by hand.
                 val placed = remember { WidgetKind.anyPlaced(ctx) }
-                SettingItem("sprout", tr("Home-screen widget", "Widget a kezdőképernyőre"), if (placed) tr("On your home screen", "Kint van a kezdőképernyődön") else tr("Bo, today's island, and Plant", "Bo, a mai sziget és Ültetés"), onClick = { if (!onAddWidget()) widgetGuide = true }) { Value(tr("Add", "Hozzáadás")) }
+                SettingItem("sprout", tr("Home-screen widget", "Widget a kezdőképernyőre"), if (placed) tr("On your home screen", "Kint van a kezdőképernyődön") else tr("Bo, today's island, and Plant", "Bo, a mai sziget és Ültetés"), onClick = { if (!onAddWidget()) widgetGuide = true }) { if (roomy()) Value(tr("Add", "Hozzáadás")) else Chevron() }
                 Divider()
                 // The tile: Android asks itself where it can; where it can't (or says no), how to add it by hand.
-                SettingItem("hourglass", tr("Quick settings tile", "Gyorsbeállítás csempe"), tr("Swipe down, and plant", "Lehúzod, és ültetsz"), onClick = { if (onAddTile == null) tileGuide = true else onAddTile { ok -> if (!ok) tileGuide = true } }) { Value(tr("Add", "Hozzáadás")) }
+                SettingItem("hourglass", tr("Quick settings tile", "Gyorsbeállítás csempe"), tr("Swipe down, and plant", "Lehúzod, és ültetsz"), onClick = { if (onAddTile == null) tileGuide = true else onAddTile { ok -> if (!ok) tileGuide = true } }) { if (roomy()) Value(tr("Add", "Hozzáadás")) else Chevron() }
             }
             if (widgetGuide) WidgetGuideDialog(avatar) { widgetGuide = false }
             if (tileGuide) androidx.compose.material3.AlertDialog(
@@ -246,13 +247,13 @@ fun SettingsScreen(
     ) {
         val title = SETTINGS_PAGES.firstOrNull { it.first == shown }?.second ?: tr("Settings", "Beállítások")
         // The same height and place as every page's header.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).heightIn(min = 64.dp)) {
             IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), if (shown != null && openSection == null) ({ page = null }) else onDone)
             Spacer(Modifier.width(Space.m))
-            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            FitText(title, MaterialTheme.typography.headlineMedium, Modifier.weight(1f))
             // As on every page: the coins (the shop) and the gear (here it closes settings, back into itself).
             if (shown == null) {
-                CoinPill(coins, Modifier.height(40.dp).pageOrigin("shop").clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása")) { ShopFromCoins.on = true; onShop() })
+                if (!tight()) CoinPill(coins, Modifier.height(40.dp).pageOrigin("shop").clip(RoundedCornerShape(50)).tappable(label = tr("Open the shop", "A bolt megnyitása")) { ShopFromCoins.on = true; onShop() })
                 Spacer(Modifier.width(8.dp))
                 IconButtonSoft(TendIcons.vector("gear"), tr("Close settings", "Beállítások bezárása"), onDone, Modifier.pageOrigin("settings"))
             }
@@ -286,7 +287,7 @@ fun SettingsScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(user?.name?.ifBlank { null } ?: user?.email ?: tr("Your account", "Fiókod"), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    Text(if (user != null) tr("Backup on · friends", "Mentés bekapcsolva · barátok") else tr("Log in: backup and friends", "Belépés: mentés és barátok"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+                    Text(if (user != null) tr("Backup on · friends", "Mentés bekapcsolva · barátok") else tr("Log in: backup and friends", "Belépés: mentés és barátok"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                 }
                 Chevron()
             }
@@ -378,7 +379,7 @@ internal fun SwitchItem(icon: String, title: String, sub: String?, checked: Bool
 /** A row's value on the right, with an arrow in. */
 @Composable
 internal fun Value(text: String) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = Brand.Moss, maxLines = 1)
+    FitText(text, MaterialTheme.typography.labelLarge, if (roomy()) Modifier else Modifier.widthIn(max = 96.dp), color = Brand.Moss)
     Spacer(Modifier.width(2.dp))
     Chevron()
 }
@@ -411,8 +412,8 @@ internal fun SettingItem(icon: String, title: String, sub: String? = null, onCli
     Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Brand.Sage), contentAlignment = Alignment.Center) { TendIcons.Glyph(icon, 18.dp) }
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) Brand.Warn else Brand.Ink, maxLines = 1)
-        sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 2) }
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) Brand.Warn else Brand.Ink)
+        sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Brand.Muted) }
     }
     Spacer(Modifier.width(8.dp))
     trailing()

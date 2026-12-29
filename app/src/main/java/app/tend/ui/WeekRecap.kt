@@ -102,10 +102,10 @@ fun WeekRecapSheet(
 /** One number of the week, and how it went against the week before (▲/▼, coloured by good or not). */
 @Composable
 private fun Tile(title: String, value: String, change: Pair<String, Boolean>?, modifier: Modifier) = Column(
-    modifier.clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(vertical = 10.dp, horizontal = 6.dp),
+    modifier.clip(RoundedCornerShape(16.dp)).background(Brand.Card).padding(vertical = 10.dp, horizontal = 3.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    FitText(value, MaterialTheme.typography.titleMedium)
     Text(title, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, textAlign = TextAlign.Center, maxLines = 2)
     change?.let { (t, good) -> Text(t, style = MaterialTheme.typography.labelSmall, color = if (good) Brand.Moss else Brand.Warn) }
 }

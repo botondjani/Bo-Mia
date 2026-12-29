@@ -535,7 +535,7 @@ private fun ShopTile(
 ) {
     picture()
     // Small enough that a long name ("Mikulásvirág") stays whole on a narrow tile.
-    Text(title, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontSize = 11.sp, lineHeight = 13.sp), textAlign = TextAlign.Center, maxLines = 2)
+    NameText(title, MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontSize = 11.sp, lineHeight = 13.sp))
     // Only what's seasonal says when; the rest is sold all year.
     whenSold?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 12.sp), color = Brand.Muted, textAlign = TextAlign.Center, maxLines = 2) }
     // Tiles side by side are the same height: the price sits at the bottom of both.
@@ -565,9 +565,10 @@ private fun ShopTile(
     }
 }
 
-/** Tiles [columns] to a row (four in the shop, three where there's more to say). */
+/** Tiles [usual] to a row (four in the shop, three where there's more to say). */
 @Composable
-private fun <T> TileGrid(items: List<T>, columns: Int = 3, tile: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun <T> TileGrid(items: List<T>, usual: Int = 3, tile: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val columns = tilesInRow(usual)
     items.chunked(columns).forEach { row ->
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
@@ -615,7 +616,7 @@ fun ShopScreen(
     }
     val season = app.tend.core.Season.of(today)
     val special = SpecialTime.on(today)
-    @Composable fun Items(list: List<Species>) = TileGrid(list, columns = 4) { item, m ->
+    @Composable fun Items(list: List<Species>) = TileGrid(list, usual = 4) { item, m ->
         ShopTile(item.title, item.whenSold.takeIf { tab == 1 && !item.forSale(today) }, item.price, coins, item in seeds, item.forSale(today), m.origin(origins, item), onBuy = { onBuySeed(item) }, onOpen = { detail = item }) { SpeciesIcon(item, 44.dp) }
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Sage)) {
@@ -637,7 +638,7 @@ fun ShopScreen(
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (gold) { Text("✦", style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else Color(0xFFC98A0E)); Spacer(Modifier.width(6.dp)) }
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else if (gold) Color(0xFF9A6A08) else Brand.Moss, maxLines = 1)
+                    FitText(label, MaterialTheme.typography.labelMedium, color = if (on) Brand.OnMoss else if (gold) Color(0xFF9A6A08) else Brand.Moss)
                     if (gold && special != null && !on) { Spacer(Modifier.width(6.dp)); Box(Modifier.size(7.dp).clip(CircleShape).background(Brand.Coral)) }
                 }
             }
@@ -815,12 +816,12 @@ fun PlantCard(
             Text(tr("Put the phone down", "Tedd le a telefont"), style = MaterialTheme.typography.bodySmall)
             Text(lengthText(minutes), style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium, color = Brand.Moss, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             // A friend's gift: it grows splendid however long.
-            Text("${chosen.title} · " + if (chosen.gift) tr("a gift, splendid", "ajándék, pompás") else bloom.title.lowercase(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            FitText("${chosen.title} · " + if (chosen.gift) tr("a gift, splendid", "ajándék, pompás") else bloom.title.lowercase(), MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoinIcon(14.dp); Spacer(Modifier.width(5.dp))
-                Text(
+                FitText(
                     if (unlocks > 0) tr("+${bloom.coins} coins · +$unlocks min open", "+${bloom.coins} érme · +$unlocks perc nyílik") else tr("+${bloom.coins} coins if it grows", "+${bloom.coins} érme, ha kinő"),
-                    style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                    MaterialTheme.typography.bodySmall,
                 )
             }
         }
@@ -908,7 +909,7 @@ internal fun SeedSheet(seeds: List<Species>, chosen: Species, bloom: app.tend.co
         Box(m.clip(RoundedCornerShape(20.dp)).background(if (on) Brand.Picked else Brand.Card).semantics { selected = on }.tappable(role = Role.RadioButton) { onPick(sp) }) {
             Column(Modifier.padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) { plantOnIsland(sp, if (sp.gift) app.tend.core.Bloom.SPLENDID.size else bloom.size, size.width, size.height, sp.ordinal) }
-                Text(sp.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, color = if (on) Brand.Moss else Brand.Ink)
+                FitText(sp.title, MaterialTheme.typography.labelMedium, Modifier.padding(horizontal = 4.dp), color = if (on) Brand.Moss else Brand.Ink)
             }
             if (sp.gift) Text(
                 tr("Gift", "Ajándék"), style = MaterialTheme.typography.labelSmall, color = Color.White,

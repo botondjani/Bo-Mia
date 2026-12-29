@@ -185,7 +185,7 @@ fun Onboarding(
                 // The switches tend needs, one at a time: only what's still missing shows.
                 Step.PERMS -> StepPage(
                     cta = if (perms.permissions.allGranted) tr("Continue", "Tovább") else tr("One more step", "Még egy lépés"),
-                    ctaEnabled = perms.permissions.allGranted, onCta = next, scroll = false,
+                    ctaEnabled = perms.permissions.allGranted, onCta = next,
                 ) {
                     var askSkip by rememberSaveable { mutableStateOf(false) }
                     if (askSkip) LimitedModeDialog(perms.permissions, onConfirm = { askSkip = false; next() }, onDismiss = { askSkip = false })
@@ -251,7 +251,7 @@ fun Onboarding(
                 }
 
                 // How much a day: one number.
-                Step.MINUTES -> StepPage(cta = tr("Continue", "Tovább"), onCta = next, scroll = false) {
+                Step.MINUTES -> StepPage(cta = tr("Continue", "Tovább"), onCta = next) {
                     val now = blocked.sumOf { catalog.dailyMinutes[it] ?: 0 }
                     Says(avatar,
                         tr("How much time a day for them?", "Mennyi idő jár rájuk naponta?"),
@@ -262,7 +262,7 @@ fun Onboarding(
                 }
 
                 // The first plant, there and then: what grows, and the phone goes down.
-                Step.PLANT -> StepPage(cta = tr("Plant it · 25 min", "Elültetem · 25 perc"), onCta = onFirstPlant, scroll = false) {
+                Step.PLANT -> StepPage(cta = tr("Plant it · 25 min", "Elültetem · 25 perc"), onCta = onFirstPlant) {
                     Says(avatar, tr("Plant your first seed!", "Ültesd el az első magod!"), tr("25 minutes without the phone, and a daisy grows. Open an app meanwhile, and it wilts.", "25 perc telefon nélkül, és nő egy százszorszép. Ha közben megnyitsz egy appot, elhervad."), figure = 0.dp, smallLines = 2)
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxHeight().aspectRatio(1f)) { plantOnIsland(app.tend.core.Species.DAISY, app.tend.core.Bloom.of(25).size, size.width, size.height, 3) }
@@ -298,16 +298,17 @@ private fun StepPage(
     onCta: () -> Unit,
     ctaEnabled: Boolean = true,
     centered: Boolean = false,
-    /** False for pages made to fit: nothing to scroll. */
-    scroll: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-    Column(
-        Modifier.weight(1f).fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = if (centered) Arrangement.Center else Arrangement.spacedBy(12.dp),
-        content = content,
-    )
+    // Fills the page; what doesn't fit (large letters, a small phone) scrolls.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+            verticalArrangement = if (centered) Arrangement.Center else Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
     PrimaryButton(cta, onCta, ctaEnabled, Modifier.padding(vertical = 20.dp))
 }
 
@@ -458,7 +459,7 @@ fun WidgetGuideDialog(avatar: Avatar, onDone: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.ui.window.Dialog(onDismissRequest = onDone) {
         Column(
-            Modifier.fillMaxWidth().surface(radius = 28.dp).padding(24.dp),
+            Modifier.fillMaxWidth().surface(radius = 28.dp).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(Space.m),
         ) {
             Text(tr("Put ${avatar.displayName} on your home screen", "Tedd ki a kezdőképernyődre: ${avatar.displayName}"), style = MaterialTheme.typography.titleLarge)
@@ -500,7 +501,7 @@ fun LinkText(text: String, onClick: () -> Unit) = Text(
 fun LimitedModeDialog(p: Permissions, onConfirm: () -> Unit, onDismiss: () -> Unit) =
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().surface(radius = 28.dp).padding(24.dp),
+            Modifier.fillMaxWidth().surface(radius = 28.dp).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(Space.m),
         ) {
             Text(tr("Continue in limited mode?", "Folytatod korlátozott módban?"), style = MaterialTheme.typography.titleLarge)
@@ -545,21 +546,25 @@ private fun Point(icon: String, text: String) = Row(Modifier.fillMaxWidth().clip
 
 /** One switch to turn on: what it's for, and one button (or, when Android keeps it closed, the way to App info). */
 @Composable
-private fun OneSwitch(title: String, why: String, done: Boolean, next: Boolean, blocked: Boolean, onAllow: () -> Unit, onAppInfo: () -> Unit) = Row(
+private fun OneSwitch(title: String, why: String, done: Boolean, next: Boolean, blocked: Boolean, onAllow: () -> Unit, onAppInfo: () -> Unit) {
+    // The button beside the words, or under them where they need the width.
+    val beside = roomy() || done
+    androidx.compose.foundation.layout.FlowRow(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (done) Brand.Mint.copy(alpha = 0.25f) else Brand.Card)
         .border(2.dp, if (next) Brand.Moss else Color.Transparent, RoundedCornerShape(22.dp)).padding(16.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    itemVerticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(if (beside) Modifier.weight(1f) else Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(why, style = MaterialTheme.typography.bodyMedium, color = Brand.Muted)
     }
-    Spacer(Modifier.width(12.dp))
     androidx.compose.animation.AnimatedContent(done, label = "switch") { on ->
         if (on) Box(Modifier.size(40.dp).clip(CircleShape).background(Brand.Moss), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(TendIcons.vector("check"), tr("On", "Bekapcsolva"), tint = Brand.OnMoss, modifier = Modifier.size(22.dp))
         }
         else ChipButton(if (blocked) tr("App info", "Alkalmazásinfó") else tr("Allow", "Engedélyezem"), if (blocked) onAppInfo else onAllow, filled = next)
+    }
     }
 }
 

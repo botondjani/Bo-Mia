@@ -81,12 +81,13 @@ fun CollectionScreen(plants: List<Plant>, seeds: Set<Species>, onShop: (Species)
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = Space.xl).heightIn(min = screenH),
             verticalArrangement = Arrangement.spacedBy(Space.m),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).heightIn(min = 64.dp)) {
                 IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
                 Spacer(Modifier.width(Space.m))
-                Text(tr("Collection", "Gyűjtemény"), style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
+                FitText(tr("Collection", "Gyűjtemény"), MaterialTheme.typography.headlineMedium, Modifier.weight(1f).semantics { heading() })
                 // As on every page: the coins (back to the shop the collection belongs to) and the gear.
-                CoinPill(coins, Modifier.height(40.dp).clip(RoundedCornerShape(50)).tappable(label = tr("Back to the shop", "Vissza a boltba"), onClick = onBack))
+                // No room for them beside the title: back is the same way.
+                if (!tight()) CoinPill(coins, Modifier.height(40.dp).clip(RoundedCornerShape(50)).tappable(label = tr("Back to the shop", "Vissza a boltba"), onClick = onBack))
                 Spacer(Modifier.width(8.dp))
                 IconButtonSoft(TendIcons.vector("gear"), tr("Settings", "Beállítások"), onSettings, Modifier.pageOrigin("settings"))
             }
@@ -151,9 +152,9 @@ private fun Stat(icon: String, value: String, caption: String, modifier: Modifie
     Row(verticalAlignment = Alignment.CenterVertically) {
         TendIcons.Glyph(icon, 14.dp, tint = Brand.Moss)
         Spacer(Modifier.width(5.dp))
-        Text(value, style = MaterialTheme.typography.titleSmall, color = Brand.Moss, maxLines = 1)
+        FitText(value, MaterialTheme.typography.titleSmall, color = Brand.Moss)
     }
-    Text(caption, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+    FitText(caption, MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }
 
 @Composable
@@ -161,11 +162,12 @@ private fun Label(text: String) = Text(text, style = MaterialTheme.typography.la
 
 @Composable
 private fun Grid(items: List<Species>, tile: @Composable (Species, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    items.chunked(3).forEach { row ->
+    val columns = tilesInRow(3)
+    items.chunked(columns).forEach { row ->
         // Tiles of a row as tall as the tallest (a two-line name).
         Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -178,7 +180,7 @@ private fun Tile(sp: Species, c: Collected, owned: Boolean, modifier: Modifier, 
     verticalArrangement = Arrangement.spacedBy(4.dp),
 ) {
     if (c.found) SpeciesIcon(sp, 52.dp) else Silhouette(sp, 52.dp)
-    Text(sp.title, style = MaterialTheme.typography.labelLarge, color = if (c.found) Brand.Ink else Brand.Muted, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    NameText(sp.title, MaterialTheme.typography.labelLarge, color = if (c.found) Brand.Ink else Brand.Muted)
     Text(
         // How many of this kind have grown so far, in all.
         if (c.found) tr("${c.grown} grown in all", "Összesen ${c.grown} nőtt") else howToGet(sp, owned, short = true),
@@ -248,6 +250,6 @@ private fun Fact(title: String, value: String, modifier: Modifier) = Column(
     modifier.surface(radius = 16.dp).padding(vertical = 10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    Text(value, style = MaterialTheme.typography.titleMedium, color = Brand.Moss, maxLines = 1)
-    Text(title, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+    FitText(value, MaterialTheme.typography.titleMedium, color = Brand.Moss)
+    FitText(title, MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }

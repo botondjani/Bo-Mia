@@ -100,7 +100,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, mo
         .background(if (enabled) Brand.Moss else Brand.Moss.copy(alpha = 0.25f))
         .then(if (enabled) Modifier.tappable(onClick = onClick) else Modifier),
     contentAlignment = Alignment.Center,
-) { Text(text, style = MaterialTheme.typography.titleMedium, color = Brand.OnMoss, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+) { NameText(text, MaterialTheme.typography.titleMedium, Modifier.padding(12.dp), Brand.OnMoss) }
 
 /** Quiet alternative to the primary action: tonal, never grey outlines. */
 @Composable
@@ -109,7 +109,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, 
         .background(Brand.Mint.copy(alpha = if (enabled) 0.22f else 0.1f))
         .then(if (enabled) Modifier.tappable(onClick = onClick) else Modifier),
     contentAlignment = Alignment.Center,
-) { Text(text, style = MaterialTheme.typography.titleMedium, color = if (enabled) Brand.Moss else Brand.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+) { NameText(text, MaterialTheme.typography.titleMedium, Modifier.padding(12.dp), if (enabled) Brand.Moss else Brand.Muted) }
 
 /** Small pill-shaped action at the end of a row ("Done", "Start"). */
 @Composable
@@ -248,7 +248,7 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) = Box(Modifier.fillMaxWidth()
                 Box(Modifier.size(width = 48.dp, height = 28.dp).clip(RoundedCornerShape(50)).background(if (on) Brand.Picked else Color.Transparent), contentAlignment = Alignment.Center) {
                     TendIcons.Glyph(t.icon, 21.dp, tint = if (on) Brand.Moss else Brand.Muted)
                 }
-                Text(t.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)), color = if (on) Brand.Moss else Brand.Muted, maxLines = 1)
+                FitText(t.label, MaterialTheme.typography.labelMedium.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)), Modifier.padding(horizontal = 4.dp), color = if (on) Brand.Moss else Brand.Muted)
             }
         }
     }
@@ -289,11 +289,11 @@ fun PageHeader(
     coins: Int,
     onCoins: (() -> Unit)?,
     onSettings: () -> Unit,
-    overline: @Composable () -> Unit = { Text(dateLine(), style = MaterialTheme.typography.bodyMedium, maxLines = 1) },
-) = Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
+    overline: @Composable () -> Unit = { FitText(dateLine(), MaterialTheme.typography.bodyMedium) },
+) = Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(end = 8.dp)) {
         overline()
-        Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        FitText(title, MaterialTheme.typography.headlineMedium)
     }
     // The shop grows out of the coins, and closes back into them.
     CoinPill(

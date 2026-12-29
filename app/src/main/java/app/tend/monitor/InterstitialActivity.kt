@@ -64,6 +64,8 @@ import kotlinx.coroutines.delay
 
 /** The delay screen shown when a blocked app is opened. */
 class InterstitialActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(base); app.tend.ui.capLetters(this, base) }
+
     private val store by lazy { TendStore(this) }
 
     /** What the card shows; refreshed once the background sync has run. */

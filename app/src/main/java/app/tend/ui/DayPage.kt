@@ -100,7 +100,7 @@ fun DayDetails(date: LocalDate, plants: List<Plant>, onInOrder: () -> Unit, modi
             Label(tr("USED MOST", "LEGTÖBBET HASZNÁLT"))
             val six = used.map { it.key to it.value } + List(6 - used.size) { null }
             six.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(48.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { item ->
                         if (item == null) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Brand.Card.copy(alpha = 0.45f)))
                         else {
@@ -145,7 +145,7 @@ fun DayInOrderPage(date: LocalDate, plants: List<Plant>, onBack: () -> Unit) {
     val dayPlants = remember(plants, date) { app.tend.core.Garden.between(plants, date, date).filter { !it.species.together }.sortedBy { it.start } }
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(Brand.Sage).padding(horizontal = 20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).height(64.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs).heightIn(min = 64.dp)) {
             IconButtonSoft(TendIcons.vector("back"), tr("Back", "Vissza"), onBack)
             Spacer(Modifier.width(Space.m))
             Column {
@@ -182,8 +182,11 @@ private fun InOrder(list: List<DayLog.Use>, dayPlants: List<Plant>, apps: AppNam
             if (rows.isEmpty()) Text(tr("Only short glances today.", "Ma csak rövid pillantások."), style = MaterialTheme.typography.bodyMedium, color = Brand.Muted, modifier = Modifier.padding(vertical = 12.dp))
             rows.forEachIndexed { i, (start, what, end) ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Brand.Sage))
+                val time = "${at(start)}–${at(end)}"
+                // Beside the name, or over it where there's no room.
+                if (!roomy()) Text(time, style = MaterialTheme.typography.labelMedium, color = Brand.Muted, modifier = Modifier.padding(top = 8.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${at(start)}–${at(end)}", style = MaterialTheme.typography.labelMedium, color = Brand.Muted, modifier = Modifier.width(88.dp))
+                    if (roomy()) Text(time, style = MaterialTheme.typography.labelMedium, color = Brand.Muted, modifier = Modifier.width(88.dp))
                     when (what) {
                         is DayLog.Use -> {
                             AppIcon(apps.icon(what.pkg), 28.dp)
@@ -195,9 +198,9 @@ private fun InOrder(list: List<DayLog.Use>, dayPlants: List<Plant>, apps: AppNam
                         is Plant -> {
                             SpeciesIcon(what.species, 28.dp)
                             Spacer(Modifier.width(10.dp))
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                Text(what.species.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                Text(if (what.grown) tr(" · grew", " · kinőtt") else tr(" · wilted", " · elhervadt"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+                            androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), itemVerticalAlignment = Alignment.CenterVertically) {
+                                FitText(what.species.title + " ", MaterialTheme.typography.bodyLarge)
+                                Text(if (what.grown) tr("· grew", "· kinőtt") else tr("· wilted", "· elhervadt"), style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
                             }
                             Text(InsightsOf.hours(what.minutes), style = MaterialTheme.typography.labelLarge, color = Brand.Ink)
                         }
@@ -315,8 +318,8 @@ private fun Fact(title: String, value: String, modifier: Modifier) = Column(
     modifier.surface(radius = 16.dp).padding(vertical = 10.dp).semantics(mergeDescendants = true) {},
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    Text(value, style = MaterialTheme.typography.titleMedium, color = Brand.Moss, maxLines = 1)
-    Text(title, style = MaterialTheme.typography.bodySmall, color = Brand.Muted, maxLines = 1)
+    FitText(value, MaterialTheme.typography.titleMedium, color = Brand.Moss)
+    FitText(title, MaterialTheme.typography.bodySmall, color = Brand.Muted)
 }
 
 @Composable

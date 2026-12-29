@@ -25,6 +25,8 @@ import app.tend.ui.TendTheme
 
 /** What tend uses, and why. */
 class PrivacyActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(base); app.tend.ui.capLetters(this, base) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // tend is always light: dark status-bar icons even when the phone is in dark mode.

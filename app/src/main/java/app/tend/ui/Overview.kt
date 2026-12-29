@@ -247,11 +247,11 @@ fun OverviewScreen(
             val context = androidx.compose.ui.platform.LocalContext.current
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(40.dp))
-            Text(
+            FitText(
                 // A day: the phone down and on (its plants are right above).
                 if (dayMode) tr("${InsightsOf.hours(cur.phoneDown)} down", "${InsightsOf.hours(cur.phoneDown)} letéve") + (cur.screenPerDay?.let { tr(" · ${InsightsOf.hours(it)} on the phone", " · ${InsightsOf.hours(it)} telefonon") } ?: "")
                 else tr("${cur.grown} grown", "${cur.grown} kinőtt") + tr(" · ${InsightsOf.hours(cur.phoneDown)} phone down", " · ${InsightsOf.hours(cur.phoneDown)} telefon nélkül"),
-                style = MaterialTheme.typography.labelMedium, color = Brand.Moss, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                MaterialTheme.typography.labelMedium, color = Brand.Moss, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
             val canShare = shown.any { it.grown }
             Box(
@@ -533,11 +533,11 @@ fun TodayGardenCard(plants: List<Plant>, screen: Map<LocalDate, Int>, modifier: 
 @Composable
 private fun Mini(title: String, value: String, now: Int?, before: Int?, moreIsBetter: Boolean, modifier: Modifier = Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        FitText(value, MaterialTheme.typography.titleMedium)
         if (now != null && before != null && now != before && before > 0) {
             val good = (now > before) == moreIsBetter
             Text(if (now > before) " ▲" else " ▼", style = MaterialTheme.typography.labelMedium, color = if (good) Brand.Moss else Brand.Warn)
         }
     }
-    Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1, textAlign = TextAlign.Center)
+    FitText(title, MaterialTheme.typography.bodySmall, Modifier.padding(horizontal = 2.dp), textAlign = TextAlign.Center)
 }

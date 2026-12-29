@@ -92,7 +92,7 @@ private fun PauseApp(pkg: String?, label: String, note: String?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Image(icon, null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))); Spacer(Modifier.width(8.dp)) }
-        Text(listOfNotNull(label, note).joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = Brand.Ink, maxLines = 1)
+        FitText(listOfNotNull(label, note).joinToString(" · "), MaterialTheme.typography.labelLarge, color = Brand.Ink)
     }
 }
 
